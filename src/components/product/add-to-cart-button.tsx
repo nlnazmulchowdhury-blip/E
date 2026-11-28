@@ -8,6 +8,12 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { addToCart } from "@/lib/actions/cart";
 
+// Next.js-এর redirect() ভেতরে NEXT_REDIRECT digest সহ এরর ছোঁড়ে
+function isRedirectError(error: unknown) {
+  const digest = (error as { digest?: unknown } | null)?.digest;
+  return typeof digest === "string" && digest.startsWith("NEXT_REDIRECT");
+}
+
 export function AddToCartButton({
   productId,
   disabled = false,
@@ -56,6 +62,9 @@ export function AddToCartButton({
         toast.success(toastMessage);
         setTimeout(() => setAdded(false), 1500);
       } catch (e) {
+        // সেশন না থাকলে অ্যাকশন redirect("/login") করে — ওই সংকেতটা toast না করে
+        // Next.js-কে নেভিগেশন করতে দিতে হয়
+        if (isRedirectError(e)) throw e;
         toast.error(e instanceof Error ? e.message : "কিছু ভুল হয়েছে");
       }
     });
