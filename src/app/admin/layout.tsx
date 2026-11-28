@@ -79,11 +79,11 @@ export default async function AdminLayout({
             href: item.href,
             label: item.label,
             exact: item.exact,
-            icon: <item.icon className="size-3.5" />,
+            icon: <item.icon className="size-4" />,
           })        )}
         />
         {/* ফোনে নেভ ফিক্সড থাকায় কনটেন্ট যেন তার নিচে শুরু হয় */}
-        <div aria-hidden className="h-16 md:hidden" />
+        <div aria-hidden className="h-12 md:hidden" />
         {children}
       </div>
     </div>
