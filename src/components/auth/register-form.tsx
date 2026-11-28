@@ -145,7 +145,6 @@ export function RegisterForm() {
               placeholder="পাসওয়ার্ড"
               {...bind("password")}
               aria-invalid={errors?.password ? true : undefined}
-              aria-describedby="password-hint"
               className={cn(authFieldClass, "pr-14", errors?.password && authFieldErrorClass)}
             />
             <EyeButton
@@ -154,12 +153,8 @@ export function RegisterForm() {
               label={showPassword ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখান"}
             />
           </div>
-          {errors?.password ? (
+          {errors?.password && (
             <p className="mt-1.5 pl-4 text-xs text-destructive">{errors.password[0]}</p>
-          ) : (
-            <p id="password-hint" className="mt-1.5 pl-4 text-xs text-muted-foreground">
-              কমপক্ষে ৬ অক্ষর — একটি ইংরেজি অক্ষর ও একটি সংখ্যা সহ
-            </p>
           )}
         </div>
 
