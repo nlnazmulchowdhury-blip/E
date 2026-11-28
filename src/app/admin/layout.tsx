@@ -79,7 +79,7 @@ export default async function AdminLayout({
             href: item.href,
             label: item.label,
             exact: item.exact,
-            icon: <item.icon className="size-4" />,
+            icon: <item.icon className="size-5" />,
           })        )}
         />
         {/* ফোনে নেভ ফিক্সড থাকায় কনটেন্ট যেন তার নিচে শুরু হয় */}

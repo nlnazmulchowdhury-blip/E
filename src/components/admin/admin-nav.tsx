@@ -65,23 +65,23 @@ export function AdminNav({ items }: { items: AdminNavItem[] }) {
           />
           <div
             id="admin-nav-menu"
-            className="max-h-[70vh] overflow-y-auto border-t bg-background shadow-lg"
+            className="max-h-[70vh] overflow-y-auto border-t border-white/10 bg-[#141414] shadow-lg"
           >
-            <div className="mx-auto grid max-w-7xl gap-0.5 px-2 py-2">
+            <div className="mx-auto grid max-w-7xl grid-cols-3 gap-2 px-3 py-3">
               {items.map((item) => (
                 <Link
                   key={item.href}
                   href={item.href}
                   onClick={() => setOpen(false)}
                   className={cn(
-                    "flex items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors",
+                    "flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl px-1.5 py-3 text-center text-xs leading-tight font-medium transition-colors",
                     isActive(item)
-                      ? "bg-primary/10 font-medium text-primary"
-                      : "text-muted-foreground hover:bg-muted"
+                      ? "bg-primary text-white"
+                      : "bg-[#3a3a3a] text-white hover:bg-[#4a4a4a]"
                   )}
                 >
                   {item.icon}
-                  {item.label}
+                  <span>{item.label}</span>
                 </Link>
               ))}
             </div>
