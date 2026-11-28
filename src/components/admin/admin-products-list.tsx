@@ -7,7 +7,8 @@ import {
   ChevronDown,
   EyeOff,
   Filter,
-  MoreVertical,
+  MoreHorizontal,
+  PackageSearch,
   Pencil,
   Search,
   Trash2,
@@ -22,6 +23,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
 
 export type ProductStatus = "APPROVED" | "PENDING" | "REJECTED" | "INACTIVE";
 
@@ -44,32 +46,39 @@ const STATUS_LABELS: Record<ProductStatus, string> = {
   INACTIVE: "নিষ্ক্রিয়",
 };
 
+const STATUS_DOT: Record<ProductStatus, string> = {
+  APPROVED: "bg-emerald-500",
+  PENDING: "bg-amber-500",
+  REJECTED: "bg-red-500",
+  INACTIVE: "bg-gray-400",
+};
+
+const STATUS_TEXT: Record<ProductStatus, string> = {
+  APPROVED: "text-emerald-700",
+  PENDING: "text-amber-700",
+  REJECTED: "text-red-700",
+  INACTIVE: "text-muted-foreground",
+};
+
 const STATUS_ORDER: ProductStatus[] = ["APPROVED", "PENDING", "REJECTED", "INACTIVE"];
 
-// ক্যাটাগরি চিপের প্যাস্টেল রঙ — নাম থেকে স্থিরভাবে বেছে নেওয়া হয়
-const CHIP_STYLES = [
-  "bg-[#e8f0fe] text-[#1a56b0]",
-  "bg-[#fdf0cf] text-[#8a5a00]",
-  "bg-[#efe9fe] text-[#5b3ea8]",
-  "bg-[#e0f4ee] text-[#0f6b52]",
-  "bg-[#fde9e9] text-[#a12424]",
-];
+// ফোনে ক্যাটাগরি, দাম ও স্টক নামের নিচে/পাশে দেখানো হয়;
+// sm থেকে আসল টেবিল কলাম — সব সারিতে একই ফিক্সড প্রস্থ, তাই হেডার ও সারি মেলে
+const ROW =
+  "flex items-center gap-3 border-b px-3 py-2.5 transition-colors last:border-b-0 hover:bg-muted/40 sm:px-4";
+const CELL_CATEGORY = "hidden w-28 shrink-0 truncate text-xs text-muted-foreground sm:block";
+const CELL_PRICE =
+  "hidden w-20 shrink-0 text-right text-sm font-semibold tabular-nums sm:block";
+const CELL_STOCK =
+  "hidden w-14 shrink-0 text-center text-sm font-medium tabular-nums sm:block";
+const CELL_STATUS = "hidden w-24 shrink-0 sm:block";
+const CELL_MENU = "w-8 shrink-0";
 
-function chipStyle(name: string) {
-  let hash = 0;
-  for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
-  return CHIP_STYLES[hash % CHIP_STYLES.length];
+function stockColor(stock: number) {
+  if (stock <= 0) return "text-red-600";
+  if (stock < 10) return "text-amber-600";
+  return "text-foreground";
 }
-
-function stockStyle(stock: number) {
-  if (stock <= 0) return "bg-[#fee2e2] text-[#b91c1c]";
-  if (stock < 10) return "bg-[#fef3c7] text-[#92600a]";
-  return "bg-[#dcfce7] text-[#166534]";
-}
-
-// ফোনে ক্যাটাগরি কলাম নেই, তাই চিপটা প্রোডাক্ট নামের নিচে দেখানো হয়
-const ROW_GRID =
-  "grid grid-cols-[minmax(0,1fr)_66px_42px_26px] items-center gap-2 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_132px_88px_58px_26px] sm:gap-3 sm:px-4 lg:grid-cols-[minmax(0,1fr)_150px_96px_64px_92px_26px]";
 
 export function AdminProductsList({
   rows,
@@ -94,6 +103,8 @@ export function AdminProductsList({
     });
   }, [rows, query, status]);
 
+  const isFiltered = query.trim() !== "" || status !== "ALL";
+
   const run = (fn: () => Promise<void>) => {
     startTransition(async () => {
       await fn();
@@ -102,24 +113,24 @@ export function AdminProductsList({
 
   return (
     <div>
-      {/* সার্চ + ফিল্টার */}
-      <div className="mb-5 flex items-center gap-2">
+      {/* সার্চ + স্ট্যাটাস ফিল্টার */}
+      <div className="mb-4 flex items-center gap-2">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="প্রোডাক্ট খুঁজুন..."
+            placeholder="প্রোডাক্ট বা ক্যাটাগরি খুঁজুন"
             aria-label="প্রোডাক্ট খুঁজুন"
-            className="h-11 w-full rounded-full border border-input bg-background pr-9 pl-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
+            className="h-10 w-full rounded-lg border border-input bg-background pr-9 pl-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery("")}
               aria-label="সার্চ মুছুন"
-              className="absolute top-1/2 right-2.5 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
+              className="absolute top-1/2 right-2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
             >
               <X className="size-3.5" />
             </button>
@@ -131,17 +142,27 @@ export function AdminProductsList({
             type="button"
             onClick={() => setFilterOpen((v) => !v)}
             aria-expanded={filterOpen}
-            aria-label="ফিল্টার"
+            aria-label="স্ট্যাটাস ফিল্টার"
             className={cn(
-              "flex h-11 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors",
+              "flex h-10 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors",
               status === "ALL"
                 ? "border-input bg-background hover:bg-muted"
-                : "border-primary bg-primary/10 text-foreground"
+                : "border-foreground/25 bg-muted text-foreground"
             )}
           >
-            <Filter className="size-4" />
-            <span className="hidden sm:inline">ফিল্টার</span>
-            <ChevronDown className="size-3.5 text-muted-foreground" />
+            <Filter className="size-4 text-muted-foreground sm:hidden" />
+            <span className="hidden sm:inline">
+              {status === "ALL" ? "সব স্ট্যাটাস" : STATUS_LABELS[status]}
+            </span>
+            <ChevronDown
+              className={cn(
+                "size-4 text-muted-foreground transition-transform",
+                filterOpen && "rotate-180"
+              )}
+            />
+            {status !== "ALL" && (
+              <span className="absolute -top-1 -right-1 size-2 rounded-full bg-primary" />
+            )}
           </button>
 
           {filterOpen && (
@@ -151,9 +172,9 @@ export function AdminProductsList({
                 onClick={() => setFilterOpen(false)}
                 className="fixed inset-0 z-10"
               />
-              <div className="absolute right-0 z-20 mt-2 w-52 overflow-hidden rounded-xl border bg-popover p-1 shadow-lg">
-                <p className="px-2.5 py-1.5 text-xs font-medium text-muted-foreground">
-                  স্ট্যাটাস অনুযায়ী
+              <div className="absolute right-0 z-20 mt-1.5 w-56 overflow-hidden rounded-lg border bg-popover p-1 shadow-md">
+                <p className="px-2.5 py-1.5 text-[11px] font-medium tracking-wide text-muted-foreground">
+                  স্ট্যাটাস অনুযায়ী ফিল্টার
                 </p>
                 {(["ALL", ...STATUS_ORDER] as const).map((value) => (
                   <button
@@ -164,11 +185,18 @@ export function AdminProductsList({
                       setFilterOpen(false);
                     }}
                     className={cn(
-                      "flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted",
-                      status === value && "font-semibold"
+                      "flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-sm transition-colors hover:bg-muted",
+                      status === value ? "font-semibold" : "text-foreground"
                     )}
                   >
-                    {value === "ALL" ? "সব প্রোডাক্ট" : STATUS_LABELS[value]}
+                    <span className="flex items-center gap-2">
+                      {value !== "ALL" && (
+                        <span
+                          className={cn("size-1.5 rounded-full", STATUS_DOT[value])}
+                        />
+                      )}
+                      {value === "ALL" ? "সব প্রোডাক্ট" : STATUS_LABELS[value]}
+                    </span>
                     {status === value && <CheckCircle2 className="size-4 text-primary" />}
                   </button>
                 ))}
@@ -179,98 +207,106 @@ export function AdminProductsList({
       </div>
 
       {/* সেকশন শিরোনাম */}
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <span className="h-5 w-1.5 rounded-full bg-primary" />
-          <h2 className="text-lg font-bold">সব প্রোডাক্ট</h2>
-        </div>
-        <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground">
-          মোট: {query || status !== "ALL" ? filtered.length : totalCount} টি
+      <div className="mb-2.5 flex items-baseline justify-between gap-3">
+        <h2 className="text-sm font-semibold sm:text-base">সব প্রোডাক্ট</h2>
+        <span className="text-xs text-muted-foreground tabular-nums sm:text-sm">
+          {isFiltered ? `${filtered.length} / ${totalCount} টি` : `${totalCount} টি`}
         </span>
       </div>
 
       <div
         className={cn(
-          "overflow-hidden rounded-2xl border bg-card transition-opacity",
-          pending && "opacity-60"
+          "overflow-hidden rounded-xl border bg-card transition-opacity",
+          pending && "pointer-events-none opacity-60"
         )}
       >
         {/* টেবিল হেডার */}
-        <div
-          className={cn(
-            ROW_GRID,
-            "bg-secondary/60 py-2.5 text-[11px] font-medium text-muted-foreground sm:text-xs"
-          )}
-        >
-          <span>প্রোডাক্ট</span>
-          <span className="hidden sm:block">ক্যাটাগরি</span>
-          <span>দাম</span>
-          <span>স্টক</span>
-          <span className="hidden lg:block">স্ট্যাটাস</span>
-          <span />
+        <div className="flex items-center gap-3 border-b bg-muted/50 px-3 py-2 text-[11px] font-medium text-muted-foreground sm:px-4">
+          <span className="min-w-0 flex-1 pl-[52px]">প্রোডাক্ট</span>
+          <span className={CELL_CATEGORY}>ক্যাটাগরি</span>
+          <span className={cn(CELL_PRICE, "font-medium")}>দাম</span>
+          <span className={cn(CELL_STOCK, "font-medium")}>স্টক</span>
+          <span className={CELL_STATUS}>স্ট্যাটাস</span>
+          <span className={CELL_MENU} />
         </div>
 
         {filtered.length === 0 ? (
-          <p className="border-t p-8 text-center text-sm text-muted-foreground">
-            কোনো প্রোডাক্ট পাওয়া যায়নি
-          </p>
+          <div className="flex flex-col items-center gap-1.5 px-4 py-12 text-center">
+            <PackageSearch className="size-8 text-muted-foreground/40" />
+            <p className="text-sm font-medium">কোনো প্রোডাক্ট পাওয়া যায়নি</p>
+            <p className="text-xs text-muted-foreground">
+              সার্চ বা স্ট্যাটাস ফিল্টার পরিবর্তন করে আবার চেষ্টা করুন
+            </p>
+            {isFiltered && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-2"
+                onClick={() => {
+                  setQuery("");
+                  setStatus("ALL");
+                }}
+              >
+                ফিল্টার রিসেট
+              </Button>
+            )}
+          </div>
         ) : (
           filtered.map((row) => (
-            <div key={row.id} className={cn(ROW_GRID, "border-t")}>
-              <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <div key={row.id} className={ROW}>
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={row.image}
                   alt=""
-                  className="size-10 shrink-0 rounded-lg border object-cover sm:size-11"
+                  className="size-10 shrink-0 rounded-md border bg-muted object-cover"
                 />
                 <div className="min-w-0">
                   <p className="line-clamp-2 text-[13px] leading-snug font-medium sm:line-clamp-1 sm:text-sm">
                     {row.title}
                   </p>
-                  <span
-                    className={cn(
-                      "mt-1 inline-block max-w-full truncate rounded-full px-2 py-0.5 text-[10px] font-medium sm:hidden",
-                      chipStyle(row.category)
-                    )}
-                  >
-                    {row.category}
-                  </span>
+                  <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground sm:hidden">
+                    <span
+                      title={STATUS_LABELS[row.status]}
+                      className={cn(
+                        "size-1.5 shrink-0 rounded-full",
+                        STATUS_DOT[row.status]
+                      )}
+                    />
+                    <span className="shrink-0 font-semibold text-foreground tabular-nums">
+                      {row.price}
+                    </span>
+                    <span className="shrink-0 text-muted-foreground/60">·</span>
+                    <span className="min-w-0 truncate">{row.category}</span>
+                    <span className="shrink-0 text-muted-foreground/60">·</span>
+                    <span className="shrink-0 tabular-nums">স্টক</span>
+                    <span
+                      className={cn(
+                        "shrink-0 font-medium tabular-nums",
+                        stockColor(row.stock)
+                      )}
+                    >
+                      {row.stock}
+                    </span>
+                  </p>
                 </div>
               </div>
 
-              <span className="hidden max-w-full truncate sm:block">
+              <span className={CELL_CATEGORY}>{row.category}</span>
+              <span className={CELL_PRICE}>{row.price}</span>
+              <span className={cn(CELL_STOCK, stockColor(row.stock))}>{row.stock}</span>
+
+              <span className={CELL_STATUS}>
                 <span
                   className={cn(
-                    "inline-block max-w-full truncate rounded-full px-2 py-0.5 text-[11px] font-medium",
-                    chipStyle(row.category)
+                    "flex items-center gap-1.5 text-[11px] font-medium",
+                    STATUS_TEXT[row.status]
                   )}
                 >
-                  {row.category}
-                </span>
-              </span>
-
-              <span className="text-[13px] font-semibold sm:text-sm">{row.price}</span>
-
-              <span
-                className={cn(
-                  "inline-flex h-6 min-w-8 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold sm:min-w-9 sm:text-xs",
-                  stockStyle(row.stock)
-                )}
-              >
-                {row.stock}
-              </span>
-
-              <span className="hidden lg:block">
-                <span
-                  className={cn(
-                    "inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium",
-                    row.status === "APPROVED" && "bg-[#dcfce7] text-[#166534]",
-                    row.status === "PENDING" && "bg-[#fef3c7] text-[#92600a]",
-                    row.status === "REJECTED" && "bg-[#fee2e2] text-[#b91c1c]",
-                    row.status === "INACTIVE" && "bg-secondary text-muted-foreground"
-                  )}
-                >
+                  <span
+                    className={cn("size-1.5 rounded-full", STATUS_DOT[row.status])}
+                  />
                   {STATUS_LABELS[row.status]}
                 </span>
               </span>
@@ -280,9 +316,9 @@ export function AdminProductsList({
                   <button
                     type="button"
                     aria-label="প্রোডাক্ট অ্যাকশন"
-                    className="flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted sm:size-8"
+                    className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[state=open]:bg-muted"
                   >
-                    <MoreVertical className="size-4" />
+                    <MoreHorizontal className="size-4" />
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">

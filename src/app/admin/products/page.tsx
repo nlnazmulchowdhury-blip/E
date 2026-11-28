@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { requireAdminOrStaff } from "@/lib/permissions";
 import Link from "next/link";
-import { Box, Plus, ShoppingCart, Tag } from "lucide-react";
+import { Plus, Store } from "lucide-react";
 import {
   approveProduct,
   rejectProduct,
@@ -11,7 +11,6 @@ import {
 import { formatBDT } from "@/lib/format";
 import { stockOf, type InventoryRow } from "@/lib/inventory";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   AdminProductsList,
   type AdminProductRow,
@@ -78,16 +77,21 @@ export default async function AdminProductsPage() {
   }));
 
   const stats = [
-    { label: "মোট প্রোডাক্ট", value: `${totalProducts} টি`, icon: Box },
-    { label: "মোট ক্যাটাগরি", value: `${totalCategories} টি`, icon: Tag },
-    { label: "মোট স্টক", value: `${totalStock.toLocaleString("en-US")}+`, icon: ShoppingCart },
+    { label: "মোট প্রোডাক্ট", value: totalProducts.toLocaleString("en-US"), unit: "টি" },
+    { label: "ক্যাটাগরি", value: totalCategories.toLocaleString("en-US"), unit: "টি" },
+    { label: "মোট স্টক", value: totalStock.toLocaleString("en-US"), unit: "+" },
   ];
 
   return (
     <div>
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <h1 className="text-xl font-bold sm:text-2xl">প্রোডাক্ট ম্যানেজমেন্ট</h1>
-        <Button asChild size="sm">
+      <div className="mb-5 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">প্রোডাক্ট</h1>
+          <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
+            স্টক ও অনুমোদন ম্যানেজ করুন
+          </p>
+        </div>
+        <Button asChild size="sm" className="shrink-0">
           <Link href="/admin/products/new">
             <Plus className="size-4" />
             নতুন প্রোডাক্ট
@@ -96,54 +100,73 @@ export default async function AdminProductsPage() {
       </div>
 
       {/* স্টক সামারি */}
-      <div className="mb-5 grid grid-cols-3 divide-x divide-[#ede0bd] rounded-2xl border border-[#f4e8c8] bg-[#fdf8e9] px-1 py-3 sm:px-2 sm:py-4">
+      <div className="mb-5 grid grid-cols-3 divide-x divide-border rounded-xl border bg-card">
         {stats.map((stat) => (
-          <div key={stat.label} className="flex items-center gap-2 px-2 sm:gap-3 sm:px-4">
-            <stat.icon className="size-5 shrink-0 text-[#f5a623] sm:size-7" />
-            <div className="min-w-0">
-              <p className="truncate text-[10px] leading-tight text-[#8a7a55] sm:text-xs">
-                {stat.label}
-              </p>
-              <p className="text-sm font-bold whitespace-nowrap sm:text-xl">{stat.value}</p>
-            </div>
+          <div key={stat.label} className="min-w-0 px-3 py-3 sm:px-5 sm:py-4">
+            <p className="truncate text-[11px] font-medium text-muted-foreground sm:text-xs">
+              {stat.label}
+            </p>
+            <p className="mt-1 flex items-baseline gap-1">
+              <span className="text-lg leading-none font-semibold tabular-nums sm:text-2xl">
+                {stat.value}
+              </span>
+              <span className="text-[11px] font-medium text-muted-foreground">
+                {stat.unit}
+              </span>
+            </p>
           </div>
         ))}
       </div>
 
       {/* অনুমোদনের অপেক্ষায় থাকা প্রোডাক্ট */}
       {pending.length > 0 && (
-        <div className="mb-5">
-          <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">
-            অনুমোদনের অপেক্ষায়
-            <Badge variant="destructive">{pending.length}</Badge>
-          </h2>
-          <div className="space-y-2">
+        <section className="mb-5 overflow-hidden rounded-xl border bg-card">
+          <header className="flex items-center justify-between gap-3 border-b bg-muted/40 px-4 py-2.5">
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold">অনুমোদনের অপেক্ষায়</h2>
+              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 tabular-nums">
+                {pending.length}
+              </span>
+            </div>
+            <span className="hidden text-[11px] text-muted-foreground sm:block">
+              নতুন প্রোডাক্ট পর্যালোচনা করুন
+            </span>
+          </header>
+          <div className="divide-y">
             {pending.map((p) => (
-              <div
-                key={p.id}
-                className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3"
-              >
+              <div key={p.id} className="flex flex-wrap items-center gap-3 px-3 py-3 sm:px-4">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={p.images[0]?.url ?? "/placeholder.svg"}
                   alt=""
-                  className="size-11 rounded-lg border object-cover"
+                  className="size-10 shrink-0 rounded-md border bg-muted object-cover"
                 />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{p.title}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {p.category.name} • {formatBDT(p.price)} • স্টক: {stockOf(p.inventory)}
-                    {p.seller && ` • সেলার: ${p.seller.shop?.name ?? "-"}`}
+                  <p className="mt-0.5 truncate text-[11px] text-muted-foreground sm:text-xs">
+                    {p.category.name} · {formatBDT(p.price)} · স্টক: {stockOf(p.inventory)}
+                    {p.seller && (
+                      <>
+                        <span className="mx-1">·</span>
+                        <Store className="mr-0.5 inline size-3 align-[-2px]" />
+                        {p.seller.shop?.name ?? "-"}
+                      </>
+                    )}
                   </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex shrink-0 gap-2">
                   <form action={approveProduct.bind(null, p.id)}>
-                    <Button type="submit" size="sm">
+                    <Button type="submit" size="sm" className="h-8 px-3">
                       অনুমোদন
                     </Button>
                   </form>
                   <form action={rejectProduct.bind(null, p.id)}>
-                    <Button type="submit" size="sm" variant="destructive">
+                    <Button
+                      type="submit"
+                      size="sm"
+                      variant="outline"
+                      className="h-8 px-3 text-destructive hover:bg-destructive/5 hover:text-destructive"
+                    >
                       বাতিল
                     </Button>
                   </form>
@@ -151,7 +174,7 @@ export default async function AdminProductsPage() {
               </div>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
       <AdminProductsList rows={rows} totalCount={totalProducts} />
