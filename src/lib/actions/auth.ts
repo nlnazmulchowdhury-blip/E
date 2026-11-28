@@ -7,13 +7,34 @@ import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/password";
 import { adminRequestSchema, loginSchema, registerSchema } from "@/lib/validation";
 import { auth, signIn } from "@/auth";
+import {
+  OTP_RESEND_COOLDOWN_SECONDS,
+  OTP_TTL_MS,
+  clearRegistrationOtp,
+  consumeRegistrationOtp,
+  generateOtp,
+  hashOtp,
+  newOtpSalt,
+  normalizeEmail,
+  readRegistrationOtp,
+  writeRegistrationOtp,
+  type RegistrationOtpRecord,
+} from "@/lib/otp";
+import { sendRegistrationOtpEmail } from "@/lib/mail";
 
 export type AuthState = {
   errors?: Record<string, string[]>;
   message?: string;
+  // রেজিস্ট্রেশন ধাপ ২ (OTP যাচাই)
+  step?: "verify";
+  email?: string;
+  cooldownSeconds?: number;
+  // শুধু ডেভ মোডে — মেইল কনফিগার না থাকলে কোড স্ক্রিনে দেখানো হয়
+  devCode?: string;
 };
 
-export async function registerAction(
+// ধাপ ১ — ফর্ম যাচাই করে OTP তৈরি ও ইমেইলে পাঠায় (এখনো ইউজার তৈরি হয় না)
+export async function requestRegistrationOtp(
   _prevState: AuthState,
   formData: FormData
 ): Promise<AuthState> {
@@ -32,23 +53,156 @@ export async function registerAction(
     };
   }
 
-  const { name, email, phone, password } = parsed.data;
+  const { name, phone, password } = parsed.data;
+  const email = normalizeEmail(parsed.data.email);
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
     return { errors: { email: ["এই ইমেইলে আগে থেকেই অ্যাকাউন্ট আছে"] } };
   }
 
+  // বারবার কোড চাওয়া আটকাতে cooldown — পুরোনো কোডই বৈধ থাকে
+  const previous = await readRegistrationOtp(email);
+  if (previous) {
+    const waited = Date.now() - new Date(previous.sentAt).getTime();
+    if (waited < OTP_RESEND_COOLDOWN_SECONDS * 1000) {
+      return {
+        step: "verify",
+        email,
+        cooldownSeconds: Math.ceil((OTP_RESEND_COOLDOWN_SECONDS * 1000 - waited) / 1000),
+        message: "কোড আগেই পাঠানো হয়েছে — কিছুক্ষণ পরে আবার পাঠাতে পারবেন",
+      };
+    }
+  }
+
+  const code = generateOtp();
+  const salt = newOtpSalt();
+  const now = Date.now();
+  const record: RegistrationOtpRecord = {
+    name,
+    email,
+    phone: phone || null,
+    passwordHash: await hashPassword(password),
+    otpSalt: salt,
+    otpHash: await hashOtp(code, salt),
+    sentAt: new Date(now).toISOString(),
+    expiresAt: new Date(now + OTP_TTL_MS).toISOString(),
+    attempts: 0,
+  };
+  await writeRegistrationOtp(record);
+
+  const mail = await sendRegistrationOtpEmail({ to: email, name, code });
+  if (!mail.ok) {
+    // মেইল সার্ভিস ছাড়া লোকাল ডেভেলপমেন্টে টেস্ট করার সুযোগ
+    if (mail.reason === "not-configured" && process.env.NODE_ENV !== "production") {
+      console.info(`[otp] ${email} → ${code}`);
+      return {
+        step: "verify",
+        email,
+        cooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
+        devCode: code,
+        message: "ডেভ মোডে কোড স্ক্রিনে দেখানো হচ্ছে (মেইল সার্ভিস কনফিগার নেই)",
+      };
+    }
+    await clearRegistrationOtp(email);
+    return {
+      message:
+        mail.reason === "not-configured"
+          ? "ইমেইল সার্ভিস কনফিগার করা নেই — এখন রেজিস্ট্রেশন হচ্ছে না, সাপোর্টে যোগাযোগ করুন"
+          : "ভেরিফিকেশন কোড পাঠানো যায়নি, আবার চেষ্টা করুন",
+    };
+  }
+
+  return {
+    step: "verify",
+    email,
+    cooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
+    message: "ভেরিফিকেশন কোড ইমেইলে পাঠানো হয়েছে",
+  };
+}
+
+// ধাপ ২ — কোড মিললে তবেই ইউজার তৈরি হয়
+const OTP_ERROR_MESSAGES: Record<string, string> = {
+  missing: "কোডের মেয়াদ শেষ — ফর্মটি আবার পূরণ করুন",
+  expired: "কোডের মেয়াদ শেষ — ফর্মটি আবার পূরণ করুন",
+  locked: "অনেকবার ভুল হয়েছে — ফর্মটি আবার পূরণ করুন",
+  mismatch: "কোডটি সঠিক নয় — আবার চেষ্টা করুন",
+};
+
+export async function verifyRegistrationOtp(
+  _prevState: AuthState,
+  formData: FormData
+): Promise<AuthState> {
+  const email = normalizeEmail(String(formData.get("email") ?? ""));
+  const code = String(formData.get("code") ?? "").replace(/\D/g, "");
+
+  if (!email) return { message: "সেশন শেষ — ফর্মটি আবার পূরণ করুন" };
+  if (code.length !== 6) return { step: "verify", email, message: "৬ সংখ্যার কোডটি দিন" };
+
+  const result = await consumeRegistrationOtp(email, code);
+  if (!result.ok) {
+    return { step: "verify", email, message: OTP_ERROR_MESSAGES[result.reason] };
+  }
+
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) {
+    await clearRegistrationOtp(email);
+    return { errors: { email: ["এই ইমেইলে আগে থেকেই অ্যাকাউন্ট আছে"] }, message: "এই ইমেইলে আগে থেকেই অ্যাকাউন্ট আছে" };
+  }
+
   await prisma.user.create({
     data: {
-      name,
+      name: result.record.name,
       email,
-      phone: phone || null,
-      password: await hashPassword(password),
+      phone: result.record.phone,
+      password: result.record.passwordHash,
     },
   });
+  await clearRegistrationOtp(email);
 
   redirect("/login?registered=1");
+}
+
+// ভেরিফাই স্ক্রিন থেকে নতুন কোড চাওয়া
+export async function resendRegistrationOtp(emailInput: string): Promise<AuthState> {
+  const email = normalizeEmail(emailInput);
+  const record = await readRegistrationOtp(email);
+  if (!record) {
+    return { message: "কোডের মেয়াদ শেষ — ফর্মটি আবার পূরণ করুন" };
+  }
+
+  const waited = Date.now() - new Date(record.sentAt).getTime();
+  const remaining = Math.ceil((OTP_RESEND_COOLDOWN_SECONDS * 1000 - waited) / 1000);
+  if (remaining > 0) {
+    return { message: `আর ${remaining} সেকেন্ড পরে আবার পাঠানো যাবে`, cooldownSeconds: remaining };
+  }
+
+  const code = generateOtp();
+  const salt = newOtpSalt();
+  const now = Date.now();
+  await writeRegistrationOtp({
+    ...record,
+    otpSalt: salt,
+    otpHash: await hashOtp(code, salt),
+    attempts: 0,
+    sentAt: new Date(now).toISOString(),
+    expiresAt: new Date(now + OTP_TTL_MS).toISOString(),
+  });
+
+  const mail = await sendRegistrationOtpEmail({ to: email, name: record.name, code });
+  if (!mail.ok) {
+    if (mail.reason === "not-configured" && process.env.NODE_ENV !== "production") {
+      console.info(`[otp] resend ${email} → ${code}`);
+      return {
+        message: "ডেভ মোডে নতুন কোড স্ক্রিনে দেখানো হচ্ছে",
+        cooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
+        devCode: code,
+      };
+    }
+    return { message: "কোড পাঠানো যায়নি, আবার চেষ্টা করুন" };
+  }
+
+  return { message: "নতুন কোড পাঠানো হয়েছে", cooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS };
 }
 
 export async function loginAction(
