@@ -59,7 +59,7 @@ export function LoginForm({ registered }: { registered: boolean }) {
   return (
     <div className="grid w-full max-w-5xl overflow-hidden rounded-[28px] border border-border/70 bg-card shadow-[0_30px_70px_-40px_rgba(26,43,74,0.45)] md:grid-cols-[0.95fr_1fr]">
       {/* হিরো প্যানেল — মোবাইলে উপরে সরু ব্যানার, ডেস্কটপে বাঁ পাশ */}
-      <div className="relative isolate h-48 overflow-hidden bg-[#fbe6d8] sm:h-60 md:h-auto md:min-h-[660px]">
+      <div className="relative isolate h-48 overflow-hidden bg-[#fbe6d8] sm:h-60 md:h-auto md:min-h-[540px]">
         <img
           src="/images/login-courier.jpg"
           alt=""
@@ -93,16 +93,6 @@ export function LoginForm({ registered }: { registered: boolean }) {
 
       {/* ফর্ম প্যানেল — মোবাইলে হিরোর উপরে উঠে আসা সাদা শিট */}
       <div className="relative -mt-7 rounded-t-[28px] bg-card px-5 pb-8 pt-7 shadow-[0_-12px_30px_-24px_rgba(26,43,74,0.45)] sm:px-8 md:mt-0 md:flex md:flex-col md:justify-center md:rounded-none md:px-10 md:py-12 md:shadow-none">
-        <div className="mb-6">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand">
-            Welcome back
-          </p>
-          <h1 className="mt-1.5 text-2xl font-bold text-navy sm:text-3xl">আবার স্বাগতম</h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            ইমেইল ও পাসওয়ার্ড দিয়ে আপনার অ্যাকাউন্টে প্রবেশ করুন।
-          </p>
-        </div>
-
         {registered && (
           <p className="mb-5 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
             রেজিস্ট্রেশন সফল হয়েছে! এখন লগইন করুন।
