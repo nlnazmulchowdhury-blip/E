@@ -9,7 +9,7 @@ export default async function RegisterPage() {
   if (session?.user) redirect("/");
 
   return (
-    <div className="flex min-h-[70vh] items-center justify-center px-4 py-12">
+    <div className="mx-auto flex w-full max-w-6xl items-center justify-center px-4 py-6 sm:py-12">
       <RegisterForm />
     </div>
   );

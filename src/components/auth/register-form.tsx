@@ -1,81 +1,236 @@
 "use client";
 
-import { useActionState } from "react";
+import { useState, useActionState } from "react";
 import Link from "next/link";
-import { registerAction, type AuthState } from "@/lib/actions/auth";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  AlertCircle,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  Mail,
+  Phone,
+  User,
+} from "lucide-react";
+import { registerAction, type AuthState } from "@/lib/actions/auth";
+import { authFieldClass, authFieldErrorClass, AuthShell } from "@/components/auth/auth-shell";
+import { cn } from "@/lib/utils";
+
+const iconClass =
+  "pointer-events-none absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground";
+
+function EyeButton({
+  shown,
+  onToggle,
+  label,
+}: {
+  shown: boolean;
+  onToggle: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-label={label}
+      className="absolute right-1.5 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-navy"
+    >
+      {shown ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+    </button>
+  );
+}
 
 export function RegisterForm() {
   const [state, formAction, pending] = useActionState<AuthState, FormData>(registerAction, {});
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  // এরর হলে ফিল্ডগুলো খালি হয়ে যায় না — ব্যবহারকারীকে আবার সব লিখতে হয় না
+  const [values, setValues] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    password: "",
+    confirmPassword: "",
+  });
+  const bind = (key: keyof typeof values) => ({
+    value: values[key],
+    onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
+      setValues((current) => ({ ...current, [key]: event.target.value })),
+  });
+
+  const errors = state.errors;
 
   return (
-    <Card className="w-full max-w-md">
-      <CardHeader>
-        <CardTitle className="text-2xl">অ্যাকাউন্ট খুলুন</CardTitle>
-        <CardDescription>ফ্রিতে রেজিস্টার করে শপিং শুরু করুন</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form action={formAction} className="space-y-4">
-          <div>
-            <Label htmlFor="name">পুরো নাম</Label>
-            <Input id="name" name="name" placeholder="আপনার নাম" />
-            {state.errors?.name && (
-              <p className="mt-1 text-xs text-destructive">{state.errors.name[0]}</p>
-            )}
+    <AuthShell>
+      <form action={formAction} className="space-y-4">
+        <div>
+          <label htmlFor="name" className="sr-only">
+            পুরো নাম
+          </label>
+          <div className="relative">
+            <User className={iconClass} />
+            <input
+              id="name"
+              name="name"
+              required
+              autoComplete="name"
+              placeholder="পুরো নাম"
+              {...bind("name")}
+              aria-invalid={errors?.name ? true : undefined}
+              className={cn(authFieldClass, "pr-4", errors?.name && authFieldErrorClass)}
+            />
           </div>
-          <div>
-            <Label htmlFor="email">ইমেইল</Label>
-            <Input id="email" name="email" type="email" placeholder="you@example.com" />
-            {state.errors?.email && (
-              <p className="mt-1 text-xs text-destructive">{state.errors.email[0]}</p>
-            )}
+          {errors?.name && <p className="mt-1.5 pl-4 text-xs text-destructive">{errors.name[0]}</p>}
+        </div>
+
+        <div>
+          <label htmlFor="email" className="sr-only">
+            ইমেইল
+          </label>
+          <div className="relative">
+            <Mail className={iconClass} />
+            <input
+              id="email"
+              name="email"
+              type="email"
+              required
+              autoComplete="email"
+              placeholder="ইমেইল"
+              {...bind("email")}
+              aria-invalid={errors?.email ? true : undefined}
+              className={cn(authFieldClass, "pr-4", errors?.email && authFieldErrorClass)}
+            />
           </div>
-          <div>
-            <Label htmlFor="phone">মোবাইল নম্বর (ঐচ্ছিক)</Label>
-            <Input id="phone" name="phone" placeholder="01700000000" />
-            {state.errors?.phone && (
-              <p className="mt-1 text-xs text-destructive">{state.errors.phone[0]}</p>
-            )}
+          {errors?.email && (
+            <p className="mt-1.5 pl-4 text-xs text-destructive">{errors.email[0]}</p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="phone" className="sr-only">
+            মোবাইল নম্বর (ঐচ্ছিক)
+          </label>
+          <div className="relative">
+            <Phone className={iconClass} />
+            <input
+              id="phone"
+              name="phone"
+              type="tel"
+              inputMode="numeric"
+              autoComplete="tel"
+              placeholder="মোবাইল নম্বর (ঐচ্ছিক)"
+              {...bind("phone")}
+              aria-invalid={errors?.phone ? true : undefined}
+              className={cn(authFieldClass, "pr-4", errors?.phone && authFieldErrorClass)}
+            />
           </div>
-          <div>
-            <Label htmlFor="password">পাসওয়ার্ড</Label>
-            <Input id="password" name="password" type="password" placeholder="কমপক্ষে ৬ অক্ষর" />
-            {state.errors?.password && (
-              <p className="mt-1 text-xs text-destructive">{state.errors.password[0]}</p>
-            )}
+          {errors?.phone && (
+            <p className="mt-1.5 pl-4 text-xs text-destructive">{errors.phone[0]}</p>
+          )}
+        </div>
+
+        <div>
+          <label htmlFor="password" className="sr-only">
+            পাসওয়ার্ড
+          </label>
+          <div className="relative">
+            <Lock className={iconClass} />
+            <input
+              id="password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              required
+              autoComplete="new-password"
+              placeholder="পাসওয়ার্ড"
+              {...bind("password")}
+              aria-invalid={errors?.password ? true : undefined}
+              aria-describedby="password-hint"
+              className={cn(authFieldClass, "pr-14", errors?.password && authFieldErrorClass)}
+            />
+            <EyeButton
+              shown={showPassword}
+              onToggle={() => setShowPassword((value) => !value)}
+              label={showPassword ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখান"}
+            />
           </div>
-          <div>
-            <Label htmlFor="confirmPassword">পাসওয়ার্ড নিশ্চিত করুন</Label>
-            <Input id="confirmPassword" name="confirmPassword" type="password" placeholder="********" />
-            {state.errors?.confirmPassword && (
-              <p className="mt-1 text-xs text-destructive">{state.errors.confirmPassword[0]}</p>
-            )}
-          </div>
-          {state.message && (
-            <p className="rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
-              {state.message}
+          {errors?.password ? (
+            <p className="mt-1.5 pl-4 text-xs text-destructive">{errors.password[0]}</p>
+          ) : (
+            <p id="password-hint" className="mt-1.5 pl-4 text-xs text-muted-foreground">
+              কমপক্ষে ৬ অক্ষর — একটি ইংরেজি অক্ষর ও একটি সংখ্যা সহ
             </p>
           )}
-          <Button type="submit" className="w-full" disabled={pending}>
-            {pending ? "রেজিস্টার হচ্ছে..." : "রেজিস্টার করুন"}
-          </Button>
-        </form>
-        <p className="mt-4 text-center text-sm text-muted-foreground">
-          আগে থেকেই অ্যাকাউন্ট আছে?{" "}
-          <Link href="/login" className="font-medium text-navy hover:underline">
-            লগইন করুন
-          </Link>
-        </p>
-      </CardContent>
-    </Card>
+        </div>
+
+        <div>
+          <label htmlFor="confirmPassword" className="sr-only">
+            পাসওয়ার্ড নিশ্চিত করুন
+          </label>
+          <div className="relative">
+            <Lock className={iconClass} />
+            <input
+              id="confirmPassword"
+              name="confirmPassword"
+              type={showConfirm ? "text" : "password"}
+              required
+              autoComplete="new-password"
+              placeholder="পাসওয়ার্ড আবার লিখুন"
+              {...bind("confirmPassword")}
+              aria-invalid={errors?.confirmPassword ? true : undefined}
+              className={cn(authFieldClass, "pr-14", errors?.confirmPassword && authFieldErrorClass)}
+            />
+            <EyeButton
+              shown={showConfirm}
+              onToggle={() => setShowConfirm((value) => !value)}
+              label={showConfirm ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখান"}
+            />
+          </div>
+          {errors?.confirmPassword && (
+            <p className="mt-1.5 pl-4 text-xs text-destructive">{errors.confirmPassword[0]}</p>
+          )}
+        </div>
+
+        {state.message && (
+          <p className="flex items-start gap-2 rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            {state.message}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          disabled={pending}
+          className="group mt-1 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand text-sm font-bold text-navy shadow-[0_14px_30px_-14px_rgba(252,184,0,0.9)] transition hover:brightness-95 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-70"
+        >
+          {pending ? (
+            <>
+              <Loader2 className="size-4 animate-spin" />
+              রেজিস্টার হচ্ছে...
+            </>
+          ) : (
+            <>
+              রেজিস্টার করুন
+              <ArrowRight className="size-4 transition group-hover:translate-x-0.5" />
+            </>
+          )}
+        </button>
+      </form>
+
+      <p className="mt-6 text-center text-sm text-muted-foreground">
+        আগে থেকেই অ্যাকাউন্ট আছে?{" "}
+        <Link href="/login" className="font-semibold text-navy hover:text-brand hover:underline">
+          লগইন করুন
+        </Link>
+      </p>
+
+      <Link
+        href="/products"
+        className="mt-3 flex items-center justify-center gap-1.5 text-sm font-semibold text-navy transition hover:text-brand"
+      >
+        অতিথি হিসেবে ব্রাউজ করুন
+        <ArrowRight className="size-4" />
+      </Link>
+    </AuthShell>
   );
 }
