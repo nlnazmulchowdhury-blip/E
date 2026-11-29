@@ -28,6 +28,10 @@
     // Sentry DSN পাবলিক রাইট-অনলি কী (ব্রাউজারেও থাকে) — Worker এখান থেকেই
     // এরর/ট্রেস পাঠায়। লোকাল wrangler dev-এ SENTRY_ENVIRONMENT ওভাররাইড করা যায়।
     "SENTRY_DSN": "https://c6d0afe3a851a549818ad8a2a2344ccc@o4512118558490624.ingest.de.sentry.io/4512513979514960",
-    "SENTRY_ENVIRONMENT": "production"
+    "SENTRY_ENVIRONMENT": "production",
+    // Supabase Auth — রেজিস্ট্রেশন OTP ইমেইল পাঠানো ও যাচাই। পাবলিশেবল কী
+    // ব্রাউজারেও থাকতে পারে, গোপন কী নয় (অ্যাক্সেস নিয়ন্ত্রণ RLS-এ)।
+    "SUPABASE_URL": "https://haluriugeiezsjlivddp.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_6ttiFljxPy73pr9g0OVNLw_JVYs3Kc-"
   }
 }

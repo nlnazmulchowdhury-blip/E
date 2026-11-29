@@ -1,15 +1,35 @@
-// Workers-এ SMTP সকেট চলে না, তাই HTTP API (Resend) দিয়ে মেইল পাঠাই।
-// RESEND_API_KEY সেট না থাকলে মেইল পাঠানো হয় না — ডেভ মোডে কোড স্ক্রিনে দেখানো হয়।
+// Workers-এ SMTP সকেট চলে না, তাই HTTP API দিয়ে মেইল পাঠাই।
+// প্রোভাইডার বাছাই: RESEND_API_KEY থাকলে Resend (আমাদের নিজের কোড পাঠায়),
+// নাহলে Supabase Auth (নিজের কোড পাঠায় ও যাচাই করে)। কোনোটাই না থাকলে
+// মেইল পাঠানো হয় না — তখন কোডটি স্ক্রিনে দেখানো হয়।
+import { isSupabaseAuthConfigured, sendSupabaseOtpEmail } from "@/lib/supabase-auth";
+
+export type OtpProvider = "resend" | "supabase";
+
 export type MailResult =
-  | { ok: true }
-  | { ok: false; reason: "not-configured" | "provider-error"; detail?: string };
+  | { ok: true; via: OtpProvider }
+  | {
+      ok: false;
+      reason: "not-configured" | "provider-error";
+      code?: string;
+      status?: number;
+      detail?: string;
+    };
 
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
 
-export function isEmailConfigured(): boolean {
-  return Boolean(process.env.RESEND_API_KEY);
+/** OTP ইমেইল কোন প্রোভাইডার দিয়ে যাবে — `null` মানে কিছুই কনফিগার করা নেই। */
+export function otpEmailProvider(): OtpProvider | null {
+  if (process.env.RESEND_API_KEY) return "resend";
+  if (isSupabaseAuthConfigured()) return "supabase";
+  return null;
 }
 
+export function isEmailConfigured(): boolean {
+  return otpEmailProvider() !== null;
+}
+
+/** Supabase নিজের কোড তৈরি করে, তাই আমাদের কোড এখানে অব্যবহৃত। */
 function otpHtml(name: string, code: string): string {
   const safeName = name.replace(/[<>&"]/g, "");
   return `<!doctype html>
@@ -33,7 +53,7 @@ function otpHtml(name: string, code: string): string {
 </body></html>`;
 }
 
-export async function sendRegistrationOtpEmail({
+async function sendViaResend({
   to,
   name,
   code,
@@ -65,9 +85,9 @@ export async function sendRegistrationOtpEmail({
 
     if (!response.ok) {
       const detail = (await response.text()).slice(0, 300);
-      return { ok: false, reason: "provider-error", detail: `HTTP ${response.status}: ${detail}` };
+      return { ok: false, reason: "provider-error", status: response.status, detail: `HTTP ${response.status}: ${detail}` };
     }
-    return { ok: true };
+    return { ok: true, via: "resend" };
   } catch (error) {
     return {
       ok: false,
@@ -75,4 +95,32 @@ export async function sendRegistrationOtpEmail({
       detail: error instanceof Error ? error.message : undefined,
     };
   }
+}
+
+export async function sendRegistrationOtpEmail({
+  to,
+  name,
+  code,
+}: {
+  to: string;
+  name: string;
+  code: string;
+}): Promise<MailResult> {
+  const provider = otpEmailProvider();
+  if (!provider) return { ok: false, reason: "not-configured" };
+
+  if (provider === "supabase") {
+    const result = await sendSupabaseOtpEmail(to);
+    if (result.ok) return { ok: true, via: "supabase" };
+    if (result.reason === "not-configured") return { ok: false, reason: "not-configured" };
+    return {
+      ok: false,
+      reason: "provider-error",
+      code: result.code,
+      status: result.status,
+      detail: result.detail,
+    };
+  }
+
+  return sendViaResend({ to, name, code });
 }

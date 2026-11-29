@@ -20,6 +20,8 @@ export type RegistrationOtpRecord = {
   expiresAt: string;
   sentAt: string;
   attempts: number;
+  // কোডটি কে বানিয়েছে: `supabase` হলে কোড আমাদের নয়, যাচাইও Supabase-এ হয়
+  otpVia?: "resend" | "supabase";
 };
 
 const encoder = new TextEncoder();
@@ -95,15 +97,19 @@ export type OtpCheckResult =
 
 export async function consumeRegistrationOtp(
   email: string,
-  code: string
+  code: string,
+  // বাইরের প্রোভাইডার (Supabase) কোড যাচাই করলে এখানে ওই ভেরিফায়ার পাস হয়
+  verifyCode?: (record: RegistrationOtpRecord, code: string) => Promise<boolean>
 ): Promise<OtpCheckResult> {
   const record = await readRegistrationOtp(email);
   if (!record) return { ok: false, reason: "missing" };
   if (record.attempts >= OTP_MAX_ATTEMPTS) return { ok: false, reason: "locked" };
   if (new Date(record.expiresAt).getTime() < Date.now()) return { ok: false, reason: "expired" };
 
-  const hash = await hashOtp(code, record.otpSalt);
-  if (!constantTimeEqual(hash, record.otpHash)) {
+  const matched = verifyCode
+    ? await verifyCode(record, code)
+    : constantTimeEqual(await hashOtp(code, record.otpSalt), record.otpHash);
+  if (!matched) {
     await writeRegistrationOtp({ ...record, attempts: record.attempts + 1 });
     return { ok: false, reason: "mismatch" };
   }

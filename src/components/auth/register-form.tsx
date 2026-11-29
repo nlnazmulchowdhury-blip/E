@@ -134,7 +134,7 @@ export function RegisterForm() {
 
           {devCode && (
             <p className="rounded-2xl bg-amber-50 px-4 py-3 text-center text-sm text-amber-800">
-              ডেভ মোড — কোড: <span className="font-bold tracking-[0.3em]">{devCode}</span>
+              ইমেইল সার্ভিস চালু হয়নি — কোড: <span className="font-bold tracking-[0.3em]">{devCode}</span>
             </p>
           )}
 

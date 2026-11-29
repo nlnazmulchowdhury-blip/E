@@ -20,7 +20,26 @@ import {
   writeRegistrationOtp,
   type RegistrationOtpRecord,
 } from "@/lib/otp";
-import { sendRegistrationOtpEmail } from "@/lib/mail";
+import { otpEmailProvider, sendRegistrationOtpEmail } from "@/lib/mail";
+import { verifySupabaseOtpEmail } from "@/lib/supabase-auth";
+
+// Supabase নিজেই প্রতি ইউজারে ৬০ সেকেন্ডে একবার নতুন OTP দেয়
+const SUPABASE_RESEND_COOLDOWN_SECONDS = 60;
+
+function cooldownFor(via?: "resend" | "supabase"): number {
+  return via === "supabase" ? SUPABASE_RESEND_COOLDOWN_SECONDS : OTP_RESEND_COOLDOWN_SECONDS;
+}
+
+/** প্রোভাইডার কেন ব্যর্থ হলো — ইমেইল সীমার মতো কারণগুলো স্পষ্ট করে বলা হয় */
+function mailFailureMessage(result: { code?: string; status?: number }): string {
+  if (result.code === "email_address_not_authorized") {
+    return "Supabase-এর ডিফল্ট ইমেইল সার্ভিস শুধু প্রজেক্ট টিমের ইমেইলে পাঠায় — Supabase-এ SMTP কনফিগার করুন";
+  }
+  if (result.code === "over_email_send_rate_limit" || result.status === 429) {
+    return "এই মুহূর্তে ইমেইল পাঠানোর সীমা শেষ (ঘণ্টায় ২টি) — Supabase-এ SMTP যোগ করলে সীমা বাড়বে";
+  }
+  return "ভেরিফিকেশন কোড পাঠানো যায়নি, আবার চেষ্টা করুন";
+}
 
 export type AuthState = {
   errors?: Record<string, string[]>;
@@ -29,7 +48,7 @@ export type AuthState = {
   step?: "verify";
   email?: string;
   cooldownSeconds?: number;
-  // শুধু ডেভ মোডে — মেইল কনফিগার না থাকলে কোড স্ক্রিনে দেখানো হয়
+  // মেইল সার্ভিস কনফিগার না থাকলে কোড স্ক্রিনে দেখানো হয় (ডেভ ও প্রোডাকশন)
   devCode?: string;
 };
 
@@ -65,16 +84,18 @@ export async function requestRegistrationOtp(
   const previous = await readRegistrationOtp(email);
   if (previous) {
     const waited = Date.now() - new Date(previous.sentAt).getTime();
-    if (waited < OTP_RESEND_COOLDOWN_SECONDS * 1000) {
+    const previousCooldown = cooldownFor(previous.otpVia) * 1000;
+    if (waited < previousCooldown) {
       return {
         step: "verify",
         email,
-        cooldownSeconds: Math.ceil((OTP_RESEND_COOLDOWN_SECONDS * 1000 - waited) / 1000),
+        cooldownSeconds: Math.ceil((previousCooldown - waited) / 1000),
         message: "কোড আগেই পাঠানো হয়েছে — কিছুক্ষণ পরে আবার পাঠাতে পারবেন",
       };
     }
   }
 
+  const provider = otpEmailProvider();
   const code = generateOtp();
   const salt = newOtpSalt();
   const now = Date.now();
@@ -88,35 +109,34 @@ export async function requestRegistrationOtp(
     sentAt: new Date(now).toISOString(),
     expiresAt: new Date(now + OTP_TTL_MS).toISOString(),
     attempts: 0,
+    otpVia: provider ?? undefined,
   };
   await writeRegistrationOtp(record);
 
   const mail = await sendRegistrationOtpEmail({ to: email, name, code });
   if (!mail.ok) {
-    // মেইল সার্ভিস ছাড়া লোকাল ডেভেলপমেন্টে টেস্ট করার সুযোগ
-    if (mail.reason === "not-configured" && process.env.NODE_ENV !== "production") {
+    // RESEND_API_KEY না থাকলে মেইলযোগ্যতা যাচাই করা সম্ভব নয় — রেজিস্ট্রেশন আটকে
+    // না রেখে কোডটি স্ক্রিনেই দেখাই, যাতে অ্যাকাউন্ট খোলা চালু থাকে।
+    if (mail.reason === "not-configured") {
       console.info(`[otp] ${email} → ${code}`);
       return {
         step: "verify",
         email,
-        cooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
+        cooldownSeconds: cooldownFor(provider ?? undefined),
         devCode: code,
-        message: "ডেভ মোডে কোড স্ক্রিনে দেখানো হচ্ছে (মেইল সার্ভিস কনফিগার নেই)",
+        message: "ইমেইল সার্ভিস এখনো চালু হয়নি — কোডটি স্ক্রিনে দেখানো হচ্ছে",
       };
     }
+    // Supabase নিজের কোড পাঠায়, তাই প্রোভাইডার ব্যর্থ হলে স্ক্রিনে দেখানোর কোড আমাদের নেই
+    console.error(`[otp] send failed → ${email}: ${mail.status ?? ""} ${mail.code ?? ""} ${mail.detail ?? ""}`);
     await clearRegistrationOtp(email);
-    return {
-      message:
-        mail.reason === "not-configured"
-          ? "ইমেইল সার্ভিস কনফিগার করা নেই — এখন রেজিস্ট্রেশন হচ্ছে না, সাপোর্টে যোগাযোগ করুন"
-          : "ভেরিফিকেশন কোড পাঠানো যায়নি, আবার চেষ্টা করুন",
-    };
+    return { message: mailFailureMessage(mail) };
   }
 
   return {
     step: "verify",
     email,
-    cooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
+    cooldownSeconds: cooldownFor(provider ?? undefined),
     message: "ভেরিফিকেশন কোড ইমেইলে পাঠানো হয়েছে",
   };
 }
@@ -139,7 +159,16 @@ export async function verifyRegistrationOtp(
   if (!email) return { message: "সেশন শেষ — ফর্মটি আবার পূরণ করুন" };
   if (code.length !== 6) return { step: "verify", email, message: "৬ সংখ্যার কোডটি দিন" };
 
-  const result = await consumeRegistrationOtp(email, code);
+  // Supabase-এর পাঠানো কোড হলে যাচাইও সেখানেই হবে
+  const pending = await readRegistrationOtp(email);
+  const result = await consumeRegistrationOtp(
+    email,
+    code,
+    pending?.otpVia === "supabase"
+      ? async (_record: RegistrationOtpRecord, token: string) =>
+          (await verifySupabaseOtpEmail(email, token)).ok
+      : undefined
+  );
   if (!result.ok) {
     return { step: "verify", email, message: OTP_ERROR_MESSAGES[result.reason] };
   }
@@ -172,7 +201,7 @@ export async function resendRegistrationOtp(emailInput: string): Promise<AuthSta
   }
 
   const waited = Date.now() - new Date(record.sentAt).getTime();
-  const remaining = Math.ceil((OTP_RESEND_COOLDOWN_SECONDS * 1000 - waited) / 1000);
+  const remaining = Math.ceil((cooldownFor(record.otpVia) * 1000 - waited) / 1000);
   if (remaining > 0) {
     return { message: `আর ${remaining} সেকেন্ড পরে আবার পাঠানো যাবে`, cooldownSeconds: remaining };
   }
@@ -191,18 +220,19 @@ export async function resendRegistrationOtp(emailInput: string): Promise<AuthSta
 
   const mail = await sendRegistrationOtpEmail({ to: email, name: record.name, code });
   if (!mail.ok) {
-    if (mail.reason === "not-configured" && process.env.NODE_ENV !== "production") {
+    if (mail.reason === "not-configured") {
       console.info(`[otp] resend ${email} → ${code}`);
       return {
-        message: "ডেভ মোডে নতুন কোড স্ক্রিনে দেখানো হচ্ছে",
-        cooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
+        message: "ইমেইল সার্ভিস এখনো চালু হয়নি — নতুন কোডটি স্ক্রিনে দেখানো হচ্ছে",
+        cooldownSeconds: cooldownFor(record.otpVia),
         devCode: code,
       };
     }
-    return { message: "কোড পাঠানো যায়নি, আবার চেষ্টা করুন" };
+    console.error(`[otp] resend failed → ${email}: ${mail.status ?? ""} ${mail.code ?? ""} ${mail.detail ?? ""}`);
+    return { message: mailFailureMessage(mail) };
   }
 
-  return { message: "নতুন কোড পাঠানো হয়েছে", cooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS };
+  return { message: "নতুন কোড পাঠানো হয়েছে", cooldownSeconds: cooldownFor(record.otpVia) };
 }
 
 export async function loginAction(
