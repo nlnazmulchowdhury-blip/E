@@ -24,6 +24,10 @@
   // NextAuth নিজেই host যাচাই করে; Cloudflare-এর ডোমেইন থেকে আসা রিকোয়েস্ট
   // বিশ্বাসযোগ্য ঘোষণা না করলে UntrustedHost এরর হয়।
   "vars": {
-    "AUTH_TRUST_HOST": "true"
+    "AUTH_TRUST_HOST": "true",
+    // Sentry DSN পাবলিক রাইট-অনলি কী (ব্রাউজারেও থাকে) — Worker এখান থেকেই
+    // এরর/ট্রেস পাঠায়। লোকাল wrangler dev-এ SENTRY_ENVIRONMENT ওভাররাইড করা যায়।
+    "SENTRY_DSN": "https://c6d0afe3a851a549818ad8a2a2344ccc@o4512118558490624.ingest.de.sentry.io/4512513979514960",
+    "SENTRY_ENVIRONMENT": "production"
   }
 }

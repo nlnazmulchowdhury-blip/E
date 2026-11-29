@@ -8,7 +8,12 @@
  *
  * কুকি/অথরাইজেশন আছে এমন রিকোয়েস্ট (লগইন করা ইউজার, কার্ট, অর্ডার) কখনো
  * ক্যাশ হয় না, তাই ব্যক্তিগত ডেটা একজনের কাছ থেকে আরেকজনের কাছে যাওয়ার সুযোগ নেই।
+ *
+ * Sentry-র `withSentry` পুরো entry-কে মুড়ে দেয়, তাই Worker-এ ঘটে যাওয়া এরর আর
+ * রিকোয়েস্ট-ট্রেস (Next.js রুটের নাম সহ http.server স্প্যান) সরাসরি Sentry-তে যায়।
+ * DSN/এনভায়রনমেন্ট wrangler.jsonc-এর vars থেকে আসে।
  */
+import * as Sentry from "@sentry/nextjs/cloudflare";
 import openNext from "./.open-next/worker.js";
 
 const PUBLIC_PATH = /^\/(?:$|categories(?:\/|$)|products\/|shops\/|search|become-seller|become-admin)/;
@@ -20,7 +25,7 @@ function isPublicGet(request, url) {
   return PUBLIC_PATH.test(url.pathname);
 }
 
-export default {
+const worker = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
@@ -65,3 +70,13 @@ export default {
     return response;
   },
 };
+
+export default Sentry.withSentry(
+  (env) => ({
+    dsn: env.SENTRY_DSN,
+    environment: env.SENTRY_ENVIRONMENT ?? "production",
+    // লোকাল wrangler dev-এ সব ট্রেস, প্রোডাকশনে ১০%
+    tracesSampleRate: env.SENTRY_ENVIRONMENT === "development" ? 1.0 : 0.1,
+  }),
+  worker
+);

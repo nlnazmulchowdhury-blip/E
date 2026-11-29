@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 const nextConfig: NextConfig = {
   experimental: {
@@ -17,4 +18,13 @@ const nextConfig: NextConfig = {
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
-export default withNextIntl(nextConfig);
+// withSentryConfig বিল্ডে source map আপলোড করে (SENTRY_AUTH_TOKEN), যাতে
+// প্রোডাকশন স্ট্যাক ট্রেস মিনিফায়েড না দেখায়।
+export default withSentryConfig(withNextIntl(nextConfig), {
+  org: "nazmul-ht",
+  project: "javascript-nextjs",
+  // লোকাল বিল্ডে চুপচাপ, CI-তে লগ দেখায়
+  silent: !process.env.CI,
+  widenClientFileUpload: true,
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+});
