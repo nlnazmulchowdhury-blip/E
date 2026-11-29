@@ -37,6 +37,8 @@ export function ProductGallery({
               <img
                 src={img.url}
                 alt={img.alt ?? title}
+                loading="lazy"
+                decoding="async"
                 className="size-full object-cover"
               />
               {i === active && (
@@ -56,6 +58,8 @@ export function ProductGallery({
           <img
             src={current?.url ?? "/placeholder.svg"}
             alt={current?.alt ?? title}
+            fetchPriority="high"
+            decoding="async"
             className="aspect-[5/4] w-full object-cover [@media(min-height:680px)]:aspect-[271/286]"
           />
           {count > 1 && (

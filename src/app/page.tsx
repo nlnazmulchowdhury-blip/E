@@ -134,6 +134,8 @@ async function HomeCatalog() {
                 <img
                   src={b.imageUrl}
                   alt={b.title ?? ""}
+                  loading="lazy"
+                  decoding="async"
                   className="h-24 w-full rounded-xl border object-cover md:h-32"
                 />
               );
@@ -159,6 +161,8 @@ async function HomeCatalog() {
                 <img
                   src={b.imageUrl}
                   alt={b.title ?? ""}
+                  loading="lazy"
+                  decoding="async"
                   className="h-40 w-full rounded-xl border object-cover md:h-48"
                 />
               );

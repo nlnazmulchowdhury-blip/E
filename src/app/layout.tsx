@@ -21,7 +21,8 @@ const geistMono = Geist_Mono({
 const bengali = Hind_Siliguri({
   variable: "--font-bengali",
   subsets: ["bengali", "latin"],
-  weight: ["300", "400", "500", "600", "700"],
+  // ৩০০ ওয়েট কোথাও ব্যবহার হয় না — অপ্রয়োজনীয় ফন্ট ফাইল নামানো বন্ধ
+  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata: Metadata = {

@@ -106,8 +106,8 @@ export async function Header() {
           <img
             src="/temobay-logo.png"
             alt="TemoBay"
-            width={608}
-            height={128}
+            width={384}
+            height={81}
             className="h-7 w-auto sm:h-9 md:h-10"
           />
         </Link>

@@ -46,6 +46,10 @@ export async function ProductCard({ product }: { product: ProductCardData }) {
           <img
             src={product.images[0]?.url ?? "/placeholder.svg"}
             alt={product.title}
+            width={600}
+            height={600}
+            loading="lazy"
+            decoding="async"
             className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
         </Link>

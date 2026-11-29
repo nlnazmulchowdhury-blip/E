@@ -55,6 +55,8 @@ function Collage({ images }: { images: SlideImage[] }) {
         <img
           src={main.url}
           alt={main.title}
+          loading="lazy"
+          decoding="async"
           className="absolute left-[38%] top-1/2 z-10 size-40 -translate-y-1/2 -rotate-3 rounded-2xl border-4 border-white object-cover shadow-xl lg:size-52"
         />
       )}
@@ -65,6 +67,8 @@ function Collage({ images }: { images: SlideImage[] }) {
               key={img.url}
               src={img.url}
               alt={img.title}
+              loading="lazy"
+              decoding="async"
               className={cn(
                 "absolute z-10 rounded-xl border-4 border-white object-cover shadow-lg",
                 i === 0
@@ -201,6 +205,9 @@ export function HeroSlider({
                       <img
                         src={slide.image.url}
                         alt={slide.image.alt}
+                        loading={i === 0 ? "eager" : "lazy"}
+                        fetchPriority={i === 0 ? "high" : undefined}
+                        decoding="async"
                         className="absolute inset-0 h-full w-full object-cover"
                       />
                       <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-black/10" />

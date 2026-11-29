@@ -12,8 +12,8 @@ export async function Footer() {
             <img
               src="/temobay-logo-light.png"
               alt="TemoBay"
-              width={608}
-              height={128}
+              width={384}
+              height={81}
               className="h-8 w-auto"
             />
           </div>

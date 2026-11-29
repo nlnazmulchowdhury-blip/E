@@ -20,8 +20,8 @@ export function AuthShell({ children }: { children: ReactNode }) {
             <img
               src="/temobay-logo.png"
               alt="TemoBay"
-              width={608}
-              height={128}
+              width={384}
+              height={81}
               className="h-8 w-auto md:h-9"
             />
           </Link>
