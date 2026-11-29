@@ -2,7 +2,7 @@
 // রেন্ডার শেষ হওয়ার আগেই ইউজার বুঝে যায় পেজ আসছে।
 export default function Loading() {
   return (
-    <div className="mx-auto w-full max-w-7xl animate-pulse px-4 py-8" aria-busy="true" aria-label="লোড হচ্ছে">
+    <div className="mx-auto w-full max-w-7xl animate-pulse px-4 py-8" role="status" aria-busy="true" aria-label="লোড হচ্ছে">
       <div className="h-7 w-44 rounded-md bg-muted" />
       <div className="mt-3 h-4 w-64 rounded-md bg-muted" />
       <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">

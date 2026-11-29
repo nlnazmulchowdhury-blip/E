@@ -117,6 +117,7 @@ export async function Header() {
             <input
               type="search"
               name="q"
+              aria-label={t("search")}
               placeholder={t("searchPlaceholder")}
               className="h-10 w-full rounded-l-lg border border-input bg-white pl-4 pr-14 text-sm outline-none focus:ring-2 focus:ring-ring"
             />
@@ -134,7 +135,7 @@ export async function Header() {
           <LocaleSwitcher />
           {/* ফোনে জায়গা কম — উইশলিস্ট/নোটিফিকেশন অ্যাকাউন্ট মেনুতেই আছে */}
           <Button asChild variant="ghost" size="sm" className="hidden gap-2 sm:inline-flex">
-            <Link href="/wishlist">
+            <Link href="/wishlist" aria-label={t("wishlist")}>
               <Heart className="size-4" />
               <span className="hidden lg:inline">{t("wishlist")}</span>
             </Link>

@@ -22,7 +22,7 @@ export async function Footer() {
           </p>
         </div>
         <div>
-          <h3 className="font-semibold text-white">{t("quickLinks")}</h3>
+          <h2 className="font-semibold text-white">{t("quickLinks")}</h2>
           <ul className="mt-3 space-y-2 text-sm text-[#8f8f8f]">
             <li><Link href="/categories" className="hover:text-white">{t("allCategories")}</Link></li>
             <li><Link href="/search?q=" className="hover:text-white">{t("productSearch")}</Link></li>
@@ -34,7 +34,7 @@ export async function Footer() {
           </ul>
         </div>
         <div>
-          <h3 className="font-semibold text-white">{t("customerService")}</h3>
+          <h2 className="font-semibold text-white">{t("customerService")}</h2>
           <ul className="mt-3 space-y-2 text-sm text-[#8f8f8f]">
             <li>{t("helpCenter")}</li>
             <li>{t("returnPolicy")}</li>
@@ -44,7 +44,7 @@ export async function Footer() {
           </ul>
         </div>
         <div>
-          <h3 className="font-semibold text-white">{t("contact")}</h3>
+          <h2 className="font-semibold text-white">{t("contact")}</h2>
           <ul className="mt-3 space-y-2 text-sm text-[#8f8f8f]">
             <li>{t("hotline")}</li>
             <li>{t("email")}</li>

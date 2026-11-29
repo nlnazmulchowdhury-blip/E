@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "temobay",
-  "main": ".open-next/worker.js",
+  "main": "./worker.js",
   "compatibility_date": "2026-11-23",
   // Next.js server code + node-postgres (Prisma adapter) need Node APIs.
   "compatibility_flags": ["nodejs_compat"],
