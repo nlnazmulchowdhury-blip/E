@@ -18,7 +18,12 @@
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      "id": "1c30518f0e874e21baa20c5db2aed535"
+      "id": "1c30518f0e874e21baa20c5db2aed535",
+      // `wrangler deploy` এই projектে নিজে থেকেই opennextjs-cloudflare deploy-এ
+      // চলে যায়, যেটা platform proxy বানাতে Hyperdrive-এর local connection
+      // string খোঁজে। এটা না থাকলে CI-র deploy ধাপ শুরুতেই ফেল করে।
+      // শুধু লোকাল এমুলেশনে ব্যবহৃত হয়, প্রোডাকশনে Hyperdrive-ই কানেক্ট করে।
+      "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:5432/postgres"
     }
   ],
   // NextAuth নিজেই host যাচাই করে; Cloudflare-এর ডোমেইন থেকে আসা রিকোয়েস্ট
