@@ -1,14 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import useEmblaCarousel from "embla-carousel-react";
 import { useTranslations } from "next-intl";
 import { ShoppingBag, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-type SlideImage = { url: string; title: string };
+export type SlideImage = { url: string; title: string };
 
 export type BannerSlide = {
   id: string;
@@ -82,52 +81,17 @@ function Collage({ images }: { images: SlideImage[] }) {
   );
 }
 
-export function HeroSlider({
-  images,
-  banners,
-}: {
-  images: SlideImage[];
-  banners: BannerSlide[];
-}) {
+type Slide = {
+  headline: React.ReactNode;
+  sub: string;
+  cta: React.ReactNode | null;
+  secondary: React.ReactNode | null;
+  image?: { url: string; alt: string };
+  href?: string;
+};
+
+export function HeroSlider({ images, banners, device }: { images: SlideImage[]; banners: BannerSlide[]; device?: "desktop" | "tablet" | "mobile" }) {
   const t = useTranslations("HeroSlider");
-  const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
-  const [selected, setSelected] = useState(0);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const stop = useCallback(() => {
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-  }, []);
-
-  const start = useCallback(() => {
-    stop();
-    timerRef.current = setInterval(() => emblaApi?.scrollNext(), SLIDE_INTERVAL);
-  }, [emblaApi, stop]);
-
-  useEffect(() => {
-    if (!emblaApi) return;
-    const onSelect = () => setSelected(emblaApi.selectedScrollSnap());
-    emblaApi.on("select", onSelect);
-    emblaApi.on("pointerDown", stop);
-    emblaApi.on("pointerUp", start);
-    start();
-    return () => {
-      stop();
-      emblaApi.off("select", onSelect);
-    };
-  }, [emblaApi, start, stop]);
-
-  type Slide = {
-    headline: React.ReactNode;
-    sub: string;
-    cta: React.ReactNode | null;
-    secondary: React.ReactNode | null;
-    image?: { url: string; alt: string };
-    // ব্যানারে লিংক থাকলে পুরো স্লাইডেই ক্লিক করা যায়
-    href?: string;
-  };
 
   const slides: Slide[] = [
     {
@@ -180,7 +144,6 @@ export function HeroSlider({
       headline: b.title ?? "",
       sub: b.subtitle ?? "",
       cta: b.linkUrl ? (
-        // পুরো স্লাইড Link হলে ভিতরে আরেকটি <a> রাখা যায় না
         <span className="inline-flex h-9 items-center rounded-md bg-brand px-4 text-sm font-medium text-[#111827]">
           {t("shopNow")}
         </span>
@@ -191,44 +154,121 @@ export function HeroSlider({
     })),
   ];
 
+  const total = slides.length;
+
+  // smooth slider state
+  const [pos, setPos] = useState(1);
+  const [dragX, setDragX] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [noAnim, setNoAnim] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const dragStartX = useRef<number | null>(null);
+
+  const logicalIndex = total === 0 ? 0 : pos === 0 ? total - 1 : pos === total + 1 ? 0 : pos - 1;
+
+  useEffect(() => {
+    if (!noAnim) return;
+    const id = requestAnimationFrame(() => setNoAnim(false));
+    return () => cancelAnimationFrame(id);
+  }, [noAnim]);
+
+  const settleLoop = () => {
+    if (pos === 0) {
+      setNoAnim(true);
+      setPos(total);
+    } else if (pos === total + 1) {
+      setNoAnim(true);
+      setPos(1);
+    }
+  };
+
+  useEffect(() => {
+    if (paused || dragging || total <= 1) return;
+    const timer = setInterval(() => setPos((p) => Math.min(p + 1, total + 1)), SLIDE_INTERVAL);
+    return () => clearInterval(timer);
+  }, [paused, dragging, total]);
+
+  useEffect(() => {
+    if (!dragging) return;
+    const move = (e: PointerEvent) => {
+      if (dragStartX.current !== null) setDragX(e.clientX - dragStartX.current);
+    };
+    const end = (e: PointerEvent) => {
+      const start = dragStartX.current;
+      dragStartX.current = null;
+      setDragging(false);
+      setPaused(false);
+      setDragX(0);
+      if (start === null) return;
+      const dx = e.clientX - start;
+      if (Math.abs(dx) < 40) return;
+      if (dx < 0) setPos((p) => Math.min(p + 1, total + 1));
+      else setPos((p) => Math.max(p - 1, 0));
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+    };
+  }, [dragging, total]);
+
+  const loopSlides = [slides[slides.length - 1], ...slides, slides[0]];
+
   return (
-    <section className="border-b bg-white" onMouseEnter={stop} onMouseLeave={start}>
+    <section className="border-b bg-white" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
       <div className="mx-auto max-w-7xl px-4 py-4 md:py-6">
-        <div className="overflow-hidden" ref={emblaRef}>
-          <div className="flex">
-            {slides.map((slide, i) => {
-              const Heading = i === 0 ? "h1" : "h2";
+        <div
+          className={cn("overflow-hidden select-none", dragging ? "cursor-grabbing" : "cursor-grab")}
+          onPointerDown={(e) => {
+            dragStartX.current = e.clientX;
+            setDragging(true);
+            setPaused(true);
+          }}
+        >
+          <div
+            className="flex"
+            style={{
+              transform: `translateX(calc(${-pos * 100}% + ${dragX}px))`,
+              transition: dragging || noAnim ? "none" : "transform 550ms cubic-bezier(0.22, 1, 0.36, 1)",
+            }}
+            onTransitionEnd={settleLoop}
+          >
+            {loopSlides.map((slide, i) => {
+              const slideIndex = i - 1;
+              const Heading = slideIndex === 0 ? "h1" : "h2";
               if (slide.image) {
+                const hasText = !!(slide.headline || slide.sub || slide.cta);
                 const banner = (
-                    <div className="relative overflow-hidden rounded-2xl bg-[#f5f6f8]">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={slide.image.url}
-                        alt={slide.image.alt}
-                        loading={i === 0 ? "eager" : "lazy"}
-                        fetchPriority={i === 0 ? "high" : undefined}
-                        decoding="async"
-                        className="absolute inset-0 h-full w-full object-cover"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-black/10" />
-                      <div className="relative z-10 grid min-h-[16rem] items-center px-6 py-8 md:min-h-[21rem] md:px-10 md:py-10 lg:min-h-[24rem]">
-                        <div className="max-w-xl space-y-4 md:space-y-5">
-                          {slide.headline ? (
-                            <Heading className="text-2xl font-bold leading-tight text-white md:text-4xl lg:text-5xl">
-                              {slide.headline}
-                            </Heading>
-                          ) : null}
-                          {slide.sub ? (
-                            <p className="text-sm text-white/90 md:text-base lg:text-lg">
-                              {slide.sub}
-                            </p>
-                          ) : null}
-                          {slide.cta ? (
-                            <div className="flex flex-wrap items-center gap-3 pt-1">{slide.cta}</div>
-                          ) : null}
-                        </div>
+                  <div className="relative overflow-hidden rounded-2xl bg-[#f5f6f8]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={slide.image.url}
+                      alt={slide.image.alt}
+                      loading={i === 1 ? "eager" : "lazy"}
+                      fetchPriority={i === 1 ? "high" : undefined}
+                      decoding="async"
+                      className={cn("absolute inset-0 h-full w-full", hasText ? "object-contain" : "object-cover")}
+                    />
+                    {hasText && <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-black/10" />}
+                                          <div className={cn("relative z-10 grid items-center px-6 py-8", device === "mobile" ? "h-[16rem]" : device === "tablet" ? "h-[21rem] px-10 py-10" : device === "desktop" ? "h-[24rem] px-10 py-10" : "h-[16rem] md:h-[21rem] md:px-10 md:py-10 lg:h-[24rem]")}>
+                      <div className="max-w-xl space-y-4 md:space-y-5">
+                        {slide.headline ? (
+                          <Heading className={cn("font-bold leading-tight text-white", device === "mobile" ? "text-2xl" : device === "tablet" ? "text-4xl" : device === "desktop" ? "text-5xl" : "text-2xl md:text-4xl lg:text-5xl")}>
+                            {slide.headline}
+                          </Heading>
+                        ) : null}
+                        {slide.sub ? (
+                          <p className={cn("text-white/90", device === "mobile" ? "text-sm" : device === "tablet" ? "text-base" : device === "desktop" ? "text-lg" : "text-sm md:text-base lg:text-lg")}>{slide.sub}</p>
+                        ) : null}
+                        {slide.cta ? (
+                          <div className="flex flex-wrap items-center gap-3 pt-1">{slide.cta}</div>
+                        ) : null}
                       </div>
                     </div>
+                  </div>
                 );
                 return (
                   <div key={i} className="min-w-0 flex-[0_0_100%]">
@@ -243,46 +283,44 @@ export function HeroSlider({
                 );
               }
               return (
-              <div key={i} className="min-w-0 flex-[0_0_100%]">
-                <div className="relative overflow-hidden rounded-2xl bg-[#f5f6f8]">
-                  <div
-                    aria-hidden
-                    className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-brand/15"
-                  />
-                  <div
-                    aria-hidden
-                    className="pointer-events-none absolute -bottom-20 -left-10 size-56 rounded-full bg-navy/5"
-                  />
-                  <div className="relative grid min-h-[16rem] items-center gap-6 px-6 py-8 md:min-h-[21rem] md:grid-cols-2 md:gap-2 md:px-10 md:py-10 lg:min-h-[24rem]">
-                    <div className="space-y-4 md:space-y-5">
-                      <Heading className="text-2xl font-bold leading-tight text-[#111827] md:text-4xl lg:text-5xl">
-                        {slide.headline}
-                      </Heading>
-                      <p className="max-w-xl text-sm text-muted-foreground md:text-base lg:text-lg">
-                        {slide.sub}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-3 pt-1">
-                        {slide.cta}
-                        {slide.secondary}
-                      </div>
-                    </div>
-                    <Collage
-                      images={
-                        images.length > 0
-                          ? Array.from(
-                              { length: 3 },
-                              (_, k) =>
-                                images[
-                                  (i * Math.max(1, Math.floor(images.length / 3)) + k) %
-                                    images.length
-                                ]
-                            )
-                          : []
-                      }
+                <div key={i} className="min-w-0 flex-[0_0_100%]">
+                  <div className="relative overflow-hidden rounded-2xl bg-[#f5f6f8]">
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-brand/15"
                     />
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute -bottom-20 -left-10 size-56 rounded-full bg-navy/5"
+                    />
+                    <div className={cn("relative grid items-center gap-6 px-6 py-8", device === "mobile" ? "h-[16rem]" : device === "tablet" ? "h-[21rem] grid-cols-2 gap-2 px-10 py-10" : device === "desktop" ? "h-[24rem] grid-cols-2 gap-2 px-10 py-10" : "h-[16rem] md:h-[21rem] md:grid-cols-2 md:gap-2 md:px-10 md:py-10 lg:h-[24rem]")}>
+                      <div className="space-y-4 md:space-y-5">
+                        <Heading className={cn("font-bold leading-tight text-[#111827]", device === "mobile" ? "text-2xl" : device === "tablet" ? "text-4xl" : device === "desktop" ? "text-5xl" : "text-2xl md:text-4xl lg:text-5xl")}>
+                          {slide.headline}
+                        </Heading>
+                        <p className={cn("max-w-xl text-muted-foreground", device === "mobile" ? "text-sm" : device === "tablet" ? "text-base" : device === "desktop" ? "text-lg" : "text-sm md:text-base lg:text-lg")}>
+                          {slide.sub}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-3 pt-1">
+                          {slide.cta}
+                          {slide.secondary}
+                        </div>
+                      </div>
+                      {device !== "mobile" && <Collage
+                        images={
+                          images.length > 0
+                            ? Array.from({ length: 3 }, (_, k) =>
+                                images[
+                                  (Math.max(1, Math.floor(images.length / 3)) * slideIndex + k) % images.length
+                                ]
+                              )
+                            : []
+                        }
+                      />
+                      }
+                    </div>
                   </div>
                 </div>
-              </div>
               );
             })}
           </div>
@@ -292,11 +330,14 @@ export function HeroSlider({
             <button
               key={i}
               type="button"
-              onClick={() => emblaApi?.scrollTo(i)}
+              onClick={() => {
+                setNoAnim(false);
+                setPos(i + 1);
+              }}
               aria-label={t("slideLabel", { n: i + 1 })}
               className={cn(
                 "h-2 cursor-pointer rounded-full transition-all duration-300",
-                i === selected ? "w-6 bg-primary" : "w-2 bg-border hover:bg-muted-foreground/40"
+                i === logicalIndex ? "w-6 bg-primary" : "w-2 bg-border hover:bg-muted-foreground/40"
               )}
             />
           ))}

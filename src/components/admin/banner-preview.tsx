@@ -75,7 +75,7 @@ function ImageOrPlaceholder({ image, label }: { image: string; label: string }) 
   if (image) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={image} alt="" className="size-full object-cover" />
+      <img src={image} alt="" className="size-full object-contain" />
     );
   }
   return (
@@ -173,10 +173,11 @@ const SUB_SIZE: Record<PreviewDevice, string> = {
   desktop: "text-base",
 };
 
-const BANNER_SIZE: Record<PreviewDevice, { w: number; h: number }> = {
-  mobile: { w: 750, h: 900 },
-  tablet: { w: 1200, h: 600 },
-  desktop: { w: 1920, h: 650 },
+// হোমপেজের হিরো স্লাইডারের সাথে একই উচ্চতা (ফোন/ট্যাব/ডেস্কটপ)
+const BANNER_HEIGHT: Record<PreviewDevice, string> = {
+  mobile: "h-[16rem]",
+  tablet: "h-[21rem]",
+  desktop: "h-[24rem]",
 };
 
 /** ডিফল্ট (ব্যানার নয়) স্লাইড — হোমপেজে ঠিক যেমন দেখায় */
@@ -191,7 +192,7 @@ function BuiltinSlide({
 }) {
   const slide = BUILTIN_SLIDES[index];
   return (
-    <div className="relative overflow-hidden rounded-2xl bg-[#f5f6f8]" style={{ aspectRatio: `${BANNER_SIZE[device].w} / ${BANNER_SIZE[device].h}` }}>
+    <div className={cn("relative overflow-hidden rounded-2xl bg-[#f5f6f8]", BANNER_HEIGHT[device])}>
       <div aria-hidden className="pointer-events-none absolute -top-16 -right-16 size-56 rounded-full bg-brand/15" />
       <div aria-hidden className="pointer-events-none absolute -bottom-20 -left-10 size-56 rounded-full bg-navy/5" />
       <div
@@ -248,19 +249,20 @@ function BannerSlide({
   imageBusy?: boolean;
 }) {
   const img = image.trim();
+  const hasText = !!(title.trim() || subtitle.trim() || link.trim());
   return (
     <div
       className={cn(
         "relative overflow-hidden rounded-2xl bg-[#f5f6f8]",
+        BANNER_HEIGHT[device],
         editable && "border border-dashed border-primary/40"
       )}
-      style={{ aspectRatio: `${BANNER_SIZE[device].w} / ${BANNER_SIZE[device].h}` }}
     >
       {img && (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={img} alt="" className="absolute inset-0 size-full object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-black/10" />
+          <img src={img} alt="" className={cn("absolute inset-0 size-full", hasText ? "object-contain" : "object-cover")} />
+          {hasText && <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-black/10" />}
         </>
       )}
       <div
@@ -392,7 +394,6 @@ export function BannerPreview({
   device?: PreviewDevice;
 }) {
   const isMobile = device === "mobile";
-  const isTablet = device === "tablet";
   const siblings = others.filter((b) => b.position === values.position && b.isActive);
   const heroSiblings = siblings;
 
@@ -568,7 +569,7 @@ export function BannerPreview({
   }
 
   if (values.position === "STRIP") {
-    const height = isMobile ? "h-20" : isTablet ? "h-24" : "h-32";
+    const height = isMobile ? "h-24" : "h-32";
     return (
       <div className="space-y-3">
         <ImageCard image={values.imageUrl} height={height} inactive={!values.isActive} />
@@ -591,7 +592,7 @@ export function BannerPreview({
   }
 
   // PROMO — একাধিক হলে সাইটে দুই কলামে বসে
-  const height = isMobile ? "h-32" : isTablet ? "h-40" : "h-48";
+  const height = isMobile ? "h-40" : "h-48";
   const many = siblings.length + extras.length > 0;
   return (
     <div className={cn("grid gap-4", many && !isMobile && "grid-cols-2")}>

@@ -136,7 +136,7 @@ async function HomeCatalog() {
                   alt={b.title ?? ""}
                   loading="lazy"
                   decoding="async"
-                  className="h-24 w-full rounded-xl border object-cover md:h-32"
+                  className="h-24 w-full rounded-xl border object-contain md:h-32"
                 />
               );
               return b.linkUrl ? (
@@ -163,7 +163,7 @@ async function HomeCatalog() {
                   alt={b.title ?? ""}
                   loading="lazy"
                   decoding="async"
-                  className="h-40 w-full rounded-xl border object-cover md:h-48"
+                  className="h-40 w-full rounded-xl border object-contain md:h-48"
                 />
               );
               return b.linkUrl ? (

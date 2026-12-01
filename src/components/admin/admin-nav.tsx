@@ -53,6 +53,8 @@ export function AdminNav({ items }: { items: AdminNavItem[] }) {
         <span className="min-w-0 flex-1 truncate text-sm font-medium">
           {activeLabel ?? "মেনু"}
         </span>
+        {/* পেজের প্রিভিউ কন্ট্রোল (ডিভাইস টগল / হাইড) এখানে বসে */}
+        <div id="admin-nav-actions" className="flex shrink-0 items-center gap-1.5" />
       </div>
 
       {open && (

@@ -36,9 +36,12 @@ export type PreviewDevice = "desktop" | "tablet" | "mobile";
 export function PreviewDeviceToggle({
   value,
   onChange,
+  iconOnly = false,
 }: {
   value: PreviewDevice;
   onChange: (device: PreviewDevice) => void;
+  /** সরু জায়গায় (ফোনের উপরের বারে) শুধু আইকন দেখাবে */
+  iconOnly?: boolean;
 }) {
   const options = [
     { key: "desktop", label: "ডেস্কটপ", Icon: Monitor },
@@ -54,6 +57,8 @@ export function PreviewDeviceToggle({
           type="button"
           onClick={() => onChange(key)}
           aria-pressed={value === key}
+          aria-label={label}
+          title={label}
           className={cn(
             "flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
             value === key
@@ -62,7 +67,7 @@ export function PreviewDeviceToggle({
           )}
         >
           <Icon className="size-3.5" />
-          {label}
+          {!iconOnly && label}
         </button>
       ))}
     </div>
