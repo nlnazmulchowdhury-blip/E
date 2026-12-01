@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Heart } from "lucide-react";
 import { toggleWishlist } from "@/lib/actions/wishlist";
 import { Button } from "@/components/ui/button";
@@ -20,13 +20,21 @@ export function WishlistButton({
   const [wishlisted, setWishlisted] = useState(initialWishlisted);
   const [isPending, startTransition] = useTransition();
 
+  // পেজ রিফ্রেশ হলে সার্ভার থেকে আসা সত্যিকারের অবস্থাটাই দেখাই
+  useEffect(() => {
+    setWishlisted(initialWishlisted);
+  }, [initialWishlisted]);
+
   function handleToggle() {
     startTransition(async () => {
-      setWishlisted((w) => !w);
+      const next = !wishlisted;
+      setWishlisted(next);
       try {
-        await toggleWishlist(productId);
+        // অ্যাকশনই সত্যিকারের নতুন অবস্থা ফেরত দেয় — সেটাই চূড়ান্ত
+        const result = await toggleWishlist(productId);
+        setWishlisted(result.wishlisted);
       } catch {
-        setWishlisted((w) => !w);
+        setWishlisted(!next);
       }
     });
   }
@@ -48,7 +56,8 @@ export function WishlistButton({
         )}
         onClick={handleToggle}
         disabled={isPending}
-        aria-label="উইশলিস্টে যোগ করুন"
+        aria-pressed={wishlisted}
+        aria-label={wishlisted ? "উইশলিস্ট থেকে সরান" : "উইশলিস্টে যোগ করুন"}
       >
         {heart}
       </Button>
@@ -62,7 +71,8 @@ export function WishlistButton({
       className={cn("shrink-0", wishlisted && "border-red-200 bg-red-50")}
       onClick={handleToggle}
       disabled={isPending}
-      aria-label="উইশলিস্টে যোগ করুন"
+      aria-pressed={wishlisted}
+      aria-label={wishlisted ? "উইশলিস্ট থেকে সরান" : "উইশলিস্টে যোগ করুন"}
     >
       {heart}
     </Button>

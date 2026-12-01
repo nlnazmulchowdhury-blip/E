@@ -80,13 +80,7 @@ function stockColor(stock: number) {
   return "text-foreground";
 }
 
-export function AdminProductsList({
-  rows,
-  totalCount,
-}: {
-  rows: AdminProductRow[];
-  totalCount: number;
-}) {
+export function AdminProductsList({ rows }: { rows: AdminProductRow[] }) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<ProductStatus | "ALL">("ALL");
   const [filterOpen, setFilterOpen] = useState(false);
@@ -204,14 +198,6 @@ export function AdminProductsList({
             </>
           )}
         </div>
-      </div>
-
-      {/* সেকশন শিরোনাম */}
-      <div className="mb-2.5 flex items-baseline justify-between gap-3">
-        <h2 className="text-sm font-semibold sm:text-base">সব প্রোডাক্ট</h2>
-        <span className="text-xs text-muted-foreground tabular-nums sm:text-sm">
-          {isFiltered ? `${filtered.length} / ${totalCount} টি` : `${totalCount} টি`}
-        </span>
       </div>
 
       <div

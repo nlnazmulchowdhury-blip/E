@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { CACHE_TTL, cached } from "@/lib/cache";
 
@@ -204,19 +205,19 @@ export async function getWishlist(userId: string) {
 }
 
 // প্রোডাক্ট কার্ড যখন লগইন করা ইউজারের জন্য রেন্ডার হয়, তখন প্রতিটি কার্ড
-// আলাদা কুয়েরি করলে এক পেজেই ৩০টি কানেকশন খুলে যায়। তাই এক কুয়েরিতেই সব
-// প্রোডাক্ট আইডি এনে ক্যাশ করি (১০ সেকেন্ড) — উইশলিস্ট বদলালে দ্রুত রিফ্রেশ হয়।
-export async function getWishlistedProductIds(
-  userId: string
-): Promise<ReadonlySet<string>> {
-  return cached(`wishlist:${userId}`, 10_000, async () => {
+// আলাদা কুয়েরি করলে এক পেজেই ৩০টি কানেকশন খুলে যায়। তাই React-এর cache() দিয়ে
+// একই রিকোয়েস্টের সব কার্ডের জন্য একবারই কুয়েরি চালাই। আগে এখানে ১০ সেকেন্ডের
+// টাইম-ক্যাশ ছিল — সার্ভার অ্যাকশন অন্য মডিউল লেয়ারে চলায় ইনভ্যালিডেশন পৌঁছাত না,
+// ফলে হার্ট আইকন পুরোনো (খালি) অবস্থা দেখিয়ে অ্যাড/রিমুভ দুটোই ভুল লাগত।
+export const getWishlistedProductIds = cache(
+  async (userId: string): Promise<ReadonlySet<string>> => {
     const rows = await prisma.wishlistItem.findMany({
       where: { userId },
       select: { productId: true },
     });
     return new Set(rows.map((row) => row.productId));
-  });
-}
+  }
+);
 
 export async function getUserAddresses(userId: string) {
   return prisma.address.findMany({

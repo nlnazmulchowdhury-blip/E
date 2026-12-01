@@ -5,7 +5,12 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/password";
-import { adminRequestSchema, loginSchema, registerSchema } from "@/lib/validation";
+import {
+  adminRequestSchema,
+  loginSchema,
+  registerPasswordSchema,
+  registerStartSchema,
+} from "@/lib/validation";
 import { auth, signIn } from "@/auth";
 import {
   OTP_RESEND_COOLDOWN_SECONDS,
@@ -41,28 +46,31 @@ function mailFailureMessage(result: { code?: string; status?: number }): string 
   return "ভেরিফিকেশন কোড পাঠানো যায়নি, আবার চেষ্টা করুন";
 }
 
+/** 01XXXXXXXXX বা +8801XXXXXXXXX → 01XXXXXXXXX, নাহলে null */
+function normalizePhone(input: string): string | null {
+  const local = input.replace(/[\s()-]/g, "").replace(/^\+?880/, "0");
+  return /^01\d{9}$/.test(local) ? local : null;
+}
+
 export type AuthState = {
   errors?: Record<string, string[]>;
   message?: string;
-  // রেজিস্ট্রেশন ধাপ ২ (OTP যাচাই)
-  step?: "verify";
+  // রেজিস্ট্রেশনের ধাপ: ২ = OTP যাচাই, ৩ = পাসওয়ার্ড
+  step?: "verify" | "password";
   email?: string;
   cooldownSeconds?: number;
   // মেইল সার্ভিস কনফিগার না থাকলে কোড স্ক্রিনে দেখানো হয় (ডেভ ও প্রোডাকশন)
   devCode?: string;
 };
 
-// ধাপ ১ — ফর্ম যাচাই করে OTP তৈরি ও ইমেইলে পাঠায় (এখনো ইউজার তৈরি হয় না)
+// ধাপ ১ — নাম + ইমেইল/মোবাইল নিয়ে OTP তৈরি ও পাঠানো (এখনো ইউজার তৈরি হয় না)
 export async function requestRegistrationOtp(
   _prevState: AuthState,
   formData: FormData
 ): Promise<AuthState> {
-  const parsed = registerSchema.safeParse({
+  const parsed = registerStartSchema.safeParse({
     name: formData.get("name"),
-    email: formData.get("email"),
-    phone: formData.get("phone"),
-    password: formData.get("password"),
-    confirmPassword: formData.get("confirmPassword"),
+    identifier: formData.get("identifier"),
   });
 
   if (!parsed.success) {
@@ -72,12 +80,31 @@ export async function requestRegistrationOtp(
     };
   }
 
-  const { name, phone, password } = parsed.data;
-  const email = normalizeEmail(parsed.data.email);
+  const { name } = parsed.data;
+  const identifier = parsed.data.identifier;
+
+  // একই ঘরে ইমেইল বা মোবাইল — যেটা দেওয়া হয়েছে সেটাই ধরা হয়
+  const email = identifier.includes("@") ? normalizeEmail(identifier) : null;
+  if (!email) {
+    const phone = normalizePhone(identifier);
+    if (!phone) {
+      return { errors: { identifier: ["সঠিক ইমেইল বা মোবাইল নম্বর দিন"] } };
+    }
+    // ফোনে কোড পাঠাতে SMS গেটওয়ে লাগে, যা এখনো কনফিগার করা নেই
+    return {
+      errors: {
+        identifier: ["ফোনে ভেরিফিকেশন কোড পাঠানো এখনো চালু হয়নি — ইমেইল দিয়ে নিবন্ধন করুন"],
+      },
+    };
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    return { errors: { identifier: ["সঠিক ইমেইল দিন"] } };
+  }
 
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
-    return { errors: { email: ["এই ইমেইলে আগে থেকেই অ্যাকাউন্ট আছে"] } };
+    return { errors: { identifier: ["এই ইমেইলে আগে থেকেই অ্যাকাউন্ট আছে"] } };
   }
 
   // বারবার কোড চাওয়া আটকাতে cooldown — পুরোনো কোডই বৈধ থাকে
@@ -102,8 +129,7 @@ export async function requestRegistrationOtp(
   const record: RegistrationOtpRecord = {
     name,
     email,
-    phone: phone || null,
-    passwordHash: await hashPassword(password),
+    phone: null,
     otpSalt: salt,
     otpHash: await hashOtp(code, salt),
     sentAt: new Date(now).toISOString(),
@@ -124,7 +150,7 @@ export async function requestRegistrationOtp(
         email,
         cooldownSeconds: cooldownFor(provider ?? undefined),
         devCode: code,
-        message: "ইমেইল সার্ভিস এখনো চালু হয়নি — কোডটি স্ক্রিনে দেখানো হচ্ছে",
+        errors: { identifier: ["ইমেইল সার্ভিস এখনো চালু হয়নি — কোডটি স্ক্রিনে দেখানো হচ্ছে"] },
       };
     }
     // Supabase নিজের কোড পাঠায়, তাই প্রোভাইডার ব্যর্থ হলে স্ক্রিনে দেখানোর কোড আমাদের নেই
@@ -137,11 +163,10 @@ export async function requestRegistrationOtp(
     step: "verify",
     email,
     cooldownSeconds: cooldownFor(provider ?? undefined),
-    message: "ভেরিফিকেশন কোড ইমেইলে পাঠানো হয়েছে",
   };
 }
 
-// ধাপ ২ — কোড মিললে তবেই ইউজার তৈরি হয়
+// ধাপ ২ — কোড মিললে OTP রেকর্ডে "যাচাই হয়েছে" চিহ্ন বসে; ইউজার তখনো তৈরি হয় না
 const OTP_ERROR_MESSAGES: Record<string, string> = {
   missing: "কোডের মেয়াদ শেষ — ফর্মটি আবার পূরণ করুন",
   expired: "কোডের মেয়াদ শেষ — ফর্মটি আবার পূরণ করুন",
@@ -176,15 +201,55 @@ export async function verifyRegistrationOtp(
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
     await clearRegistrationOtp(email);
-    return { errors: { email: ["এই ইমেইলে আগে থেকেই অ্যাকাউন্ট আছে"] }, message: "এই ইমেইলে আগে থেকেই অ্যাকাউন্ট আছে" };
+    return { errors: { identifier: ["এই ইমেইলে আগে থেকেই অ্যাকাউন্ট আছে"] } };
+  }
+
+  await writeRegistrationOtp({ ...result.record, verifiedAt: new Date().toISOString() });
+  return { step: "password", email };
+}
+
+// ধাপ ৩ — যাচাই করা ইমেইলের জন্য পাসওয়ার্ড সেট করে ইউজার তৈরি
+export async function completeRegistration(
+  _prevState: AuthState,
+  formData: FormData
+): Promise<AuthState> {
+  const email = normalizeEmail(String(formData.get("email") ?? ""));
+  if (!email) return { message: "সেশন শেষ — ফর্মটি আবার পূরণ করুন" };
+
+  const parsed = registerPasswordSchema.safeParse({
+    password: formData.get("password"),
+    confirmPassword: formData.get("confirmPassword"),
+  });
+  if (!parsed.success) {
+    return {
+      step: "password",
+      email,
+      errors: parsed.error.flatten().fieldErrors,
+      message: "ফর্মে ভুল আছে, ঠিক করে আবার চেষ্টা করুন",
+    };
+  }
+
+  const record = await readRegistrationOtp(email);
+  if (!record?.verifiedAt) {
+    return { message: "ভেরিফিকেশন সম্পন্ন হয়নি — ফর্মটি আবার পূরণ করুন" };
+  }
+  if (Date.now() - new Date(record.verifiedAt).getTime() > OTP_TTL_MS) {
+    await clearRegistrationOtp(email);
+    return { message: "যাচাইয়ের সময় শেষ — ফর্মটি আবার পূরণ করুন" };
+  }
+
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) {
+    await clearRegistrationOtp(email);
+    return { message: "এই ইমেইলে আগে থেকেই অ্যাকাউন্ট আছে" };
   }
 
   await prisma.user.create({
     data: {
-      name: result.record.name,
+      name: record.name,
       email,
-      phone: result.record.phone,
-      password: result.record.passwordHash,
+      phone: record.phone,
+      password: await hashPassword(parsed.data.password),
     },
   });
   await clearRegistrationOtp(email);

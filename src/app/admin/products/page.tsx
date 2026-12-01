@@ -84,13 +84,8 @@ export default async function AdminProductsPage() {
 
   return (
     <div>
-      <div className="mb-5 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">প্রোডাক্ট</h1>
-          <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
-            স্টক ও অনুমোদন ম্যানেজ করুন
-          </p>
-        </div>
+      {/* ফোনে বাটনটা উপরের অ্যাডমিন নেভ-বারের ডান পাশে বসে, ডেস্কটপে এই রো-তে ডানে থাকে */}
+      <div className="mb-5 flex items-center justify-end max-md:fixed max-md:top-14 max-md:right-4 max-md:z-50 max-md:mb-0 max-md:h-12">
         <Button asChild size="sm" className="shrink-0">
           <Link href="/admin/products/new">
             <Plus className="size-4" />
@@ -177,7 +172,7 @@ export default async function AdminProductsPage() {
         </section>
       )}
 
-      <AdminProductsList rows={rows} totalCount={totalProducts} />
+      <AdminProductsList rows={rows} />
     </div>
   );
 }

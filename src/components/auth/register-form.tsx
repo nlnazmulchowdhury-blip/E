@@ -12,10 +12,10 @@ import {
   Lock,
   Mail,
   MailCheck,
-  Phone,
   User,
 } from "lucide-react";
 import {
+  completeRegistration,
   requestRegistrationOtp,
   resendRegistrationOtp,
   verifyRegistrationOtp,
@@ -29,6 +29,9 @@ const iconClass =
 
 const submitClass =
   "group flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand text-sm font-bold text-navy shadow-[0_14px_30px_-14px_rgba(252,184,0,0.9)] transition hover:brightness-95 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-70";
+
+// ধাপ ১: নাম + ইমেইল/মোবাইল → ধাপ ২: OTP → ধাপ ৩: পাসওয়ার্ড
+type Step = "details" | "verify" | "password";
 
 function EyeButton({
   shown,
@@ -56,15 +59,18 @@ export function RegisterForm() {
     requestRegistrationOtp,
     {}
   );
-  const [verifyState, verifyAction, verifying] = useActionState<AuthState, FormData>(
+  const [verifyState, verifyAction, verifyingCode] = useActionState<AuthState, FormData>(
     verifyRegistrationOtp,
+    {}
+  );
+  const [passwordState, passwordAction, saving] = useActionState<AuthState, FormData>(
+    completeRegistration,
     {}
   );
 
   const [values, setValues] = useState({
     name: "",
-    email: "",
-    phone: "",
+    identifier: "",
     password: "",
     confirmPassword: "",
   });
@@ -78,14 +84,20 @@ export function RegisterForm() {
   const [devCode, setDevCode] = useState<string | undefined>(undefined);
   const [resending, startResend] = useTransition();
 
-  const bind = (key: keyof typeof values) => ({
+  const bind = (key: "name" | "identifier" | "password" | "confirmPassword") => ({
     value: values[key],
     onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
       setValues((current) => ({ ...current, [key]: event.target.value })),
   });
 
-  const sentEmail = requestState.email ?? values.email;
-  const onVerifyStep = Boolean(requestState.step === "verify" && !editing);
+  const step: Step =
+    passwordState.step === "password" || verifyState.step === "password"
+      ? "password"
+      : !editing && (requestState.step === "verify" || verifyState.step === "verify")
+        ? "verify"
+        : "details";
+
+  const sentEmail = verifyState.email ?? requestState.email ?? values.identifier;
 
   // নতুন কোড পাঠালে আবার কাউন্টডাউন শুরু
   useEffect(() => {
@@ -94,6 +106,7 @@ export function RegisterForm() {
     setDevCode(requestState.devCode);
     setCode("");
     setResendNotice(null);
+    setEditing(false);
   }, [requestState]);
 
   useEffect(() => {
@@ -112,8 +125,117 @@ export function RegisterForm() {
     });
   }
 
-  if (onVerifyStep) {
+  if (step === "password") {
+    const errors = passwordState.errors;
+
+    return (
+      <AuthShell>
+        <form action={passwordAction} className="space-y-4">
+          <input type="hidden" name="email" value={sentEmail} />
+
+          <div className="flex flex-col items-center gap-2 rounded-2xl bg-muted/50 px-4 py-4 text-center">
+            <span className="flex size-11 items-center justify-center rounded-full bg-brand/15 text-navy">
+              <Lock className="size-5" />
+            </span>
+            <p className="text-sm text-muted-foreground">এখন পাসওয়ার্ড দিন</p>
+            <p className="text-sm font-semibold break-all text-navy">{sentEmail}</p>
+          </div>
+
+          <div>
+            <label htmlFor="password" className="sr-only">
+              পাসওয়ার্ড
+            </label>
+            <div className="relative">
+              <Lock className={iconClass} />
+              <input
+                id="password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                required
+                autoComplete="new-password"
+                placeholder="পাসওয়ার্ড"
+                {...bind("password")}
+                aria-invalid={errors?.password ? true : undefined}
+                className={cn(authFieldClass, "pr-14", errors?.password && authFieldErrorClass)}
+              />
+              <EyeButton
+                shown={showPassword}
+                onToggle={() => setShowPassword((value) => !value)}
+                label={showPassword ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখান"}
+              />
+            </div>
+            {errors?.password && (
+              <p className="mt-1.5 pl-4 text-xs text-destructive">{errors.password[0]}</p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="confirmPassword" className="sr-only">
+              পাসওয়ার্ড নিশ্চিত করুন
+            </label>
+            <div className="relative">
+              <Lock className={iconClass} />
+              <input
+                id="confirmPassword"
+                name="confirmPassword"
+                type={showConfirm ? "text" : "password"}
+                required
+                autoComplete="new-password"
+                placeholder="পাসওয়ার্ড আবার লিখুন"
+                {...bind("confirmPassword")}
+                aria-invalid={errors?.confirmPassword ? true : undefined}
+                className={cn(
+                  authFieldClass,
+                  "pr-14",
+                  errors?.confirmPassword && authFieldErrorClass
+                )}
+              />
+              <EyeButton
+                shown={showConfirm}
+                onToggle={() => setShowConfirm((value) => !value)}
+                label={showConfirm ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখান"}
+              />
+            </div>
+            {errors?.confirmPassword && (
+              <p className="mt-1.5 pl-4 text-xs text-destructive">{errors.confirmPassword[0]}</p>
+            )}
+          </div>
+
+          {passwordState.message && (
+            <p className="flex items-start gap-2 rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
+              {passwordState.message}
+            </p>
+          )}
+
+          <button type="submit" disabled={saving} className={submitClass}>
+            {saving ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                অ্যাকাউন্ট তৈরি হচ্ছে...
+              </>
+            ) : (
+              <>
+                রেজিস্ট্রেশন সম্পন্ন করুন
+                <ArrowRight className="size-4 transition group-hover:translate-x-0.5" />
+              </>
+            )}
+          </button>
+        </form>
+
+        <p className="mt-6 text-center text-sm text-muted-foreground">
+          আগে থেকেই অ্যাকাউন্ট আছে?{" "}
+          <Link href="/login" className="font-semibold text-navy hover:text-brand hover:underline">
+            লগইন করুন
+          </Link>
+        </p>
+      </AuthShell>
+    );
+  }
+
+  if (step === "verify") {
     const errors = verifyState.errors;
+    const verifyMessage = verifyState.message ?? errors?.identifier?.[0];
 
     return (
       <AuthShell>
@@ -124,13 +246,8 @@ export function RegisterForm() {
             <span className="flex size-11 items-center justify-center rounded-full bg-brand/15 text-navy">
               <MailCheck className="size-5" />
             </span>
-            <p className="text-sm text-muted-foreground">ভেরিফিকেশন কোড পাঠানো হয়েছে</p>
             <p className="text-sm font-semibold break-all text-navy">{sentEmail}</p>
           </div>
-
-          {requestState.message && (
-            <p className="text-center text-xs text-muted-foreground">{requestState.message}</p>
-          )}
 
           {devCode && (
             <p className="rounded-2xl bg-amber-50 px-4 py-3 text-center text-sm text-amber-800">
@@ -152,31 +269,31 @@ export function RegisterForm() {
               placeholder="৬ সংখ্যার কোড"
               value={code}
               onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
-              aria-invalid={errors?.code || verifyState.message ? true : undefined}
+              aria-invalid={errors?.code || verifyMessage ? true : undefined}
               className={cn(
                 authFieldClass,
                 "pl-0 text-center text-lg font-semibold tracking-[0.5em] placeholder:text-sm placeholder:font-normal placeholder:tracking-normal",
-                (errors?.code || verifyState.message) && authFieldErrorClass
+                (errors?.code || verifyMessage) && authFieldErrorClass
               )}
             />
           </div>
 
-          {verifyState.message && (
+          {verifyMessage && (
             <p className="flex items-start gap-2 rounded-2xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
               <AlertCircle className="mt-0.5 size-4 shrink-0" />
-              {verifyState.message}
+              {verifyMessage}
             </p>
           )}
 
-          <button type="submit" disabled={verifying || code.length !== 6} className={submitClass}>
-            {verifying ? (
+          <button type="submit" disabled={verifyingCode || code.length !== 6} className={submitClass}>
+            {verifyingCode ? (
               <>
                 <Loader2 className="size-4 animate-spin" />
                 যাচাই হচ্ছে...
               </>
             ) : (
               <>
-                কোড যাচাই করে রেজিস্টার
+                কোড যাচাই করুন
                 <ArrowRight className="size-4 transition group-hover:translate-x-0.5" />
               </>
             )}
@@ -250,104 +367,24 @@ export function RegisterForm() {
         </div>
 
         <div>
-          <label htmlFor="email" className="sr-only">
-            ইমেইল
+          <label htmlFor="identifier" className="sr-only">
+            ইমেইল বা মোবাইল নম্বর
           </label>
           <div className="relative">
             <Mail className={iconClass} />
             <input
-              id="email"
-              name="email"
-              type="email"
+              id="identifier"
+              name="identifier"
               required
-              autoComplete="email"
-              placeholder="ইমেইল"
-              {...bind("email")}
-              aria-invalid={errors?.email ? true : undefined}
-              className={cn(authFieldClass, "pr-4", errors?.email && authFieldErrorClass)}
+              autoComplete="username"
+              placeholder="ইমেইল বা মোবাইল নম্বর"
+              {...bind("identifier")}
+              aria-invalid={errors?.identifier ? true : undefined}
+              className={cn(authFieldClass, "pr-4", errors?.identifier && authFieldErrorClass)}
             />
           </div>
-          {errors?.email && (
-            <p className="mt-1.5 pl-4 text-xs text-destructive">{errors.email[0]}</p>
-          )}
-        </div>
-
-        <div>
-          <label htmlFor="phone" className="sr-only">
-            মোবাইল নম্বর (ঐচ্ছিক)
-          </label>
-          <div className="relative">
-            <Phone className={iconClass} />
-            <input
-              id="phone"
-              name="phone"
-              type="tel"
-              inputMode="numeric"
-              autoComplete="tel"
-              placeholder="মোবাইল নম্বর (ঐচ্ছিক)"
-              {...bind("phone")}
-              aria-invalid={errors?.phone ? true : undefined}
-              className={cn(authFieldClass, "pr-4", errors?.phone && authFieldErrorClass)}
-            />
-          </div>
-          {errors?.phone && (
-            <p className="mt-1.5 pl-4 text-xs text-destructive">{errors.phone[0]}</p>
-          )}
-        </div>
-
-        <div>
-          <label htmlFor="password" className="sr-only">
-            পাসওয়ার্ড
-          </label>
-          <div className="relative">
-            <Lock className={iconClass} />
-            <input
-              id="password"
-              name="password"
-              type={showPassword ? "text" : "password"}
-              required
-              autoComplete="new-password"
-              placeholder="পাসওয়ার্ড"
-              {...bind("password")}
-              aria-invalid={errors?.password ? true : undefined}
-              className={cn(authFieldClass, "pr-14", errors?.password && authFieldErrorClass)}
-            />
-            <EyeButton
-              shown={showPassword}
-              onToggle={() => setShowPassword((value) => !value)}
-              label={showPassword ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখান"}
-            />
-          </div>
-          {errors?.password && (
-            <p className="mt-1.5 pl-4 text-xs text-destructive">{errors.password[0]}</p>
-          )}
-        </div>
-
-        <div>
-          <label htmlFor="confirmPassword" className="sr-only">
-            পাসওয়ার্ড নিশ্চিত করুন
-          </label>
-          <div className="relative">
-            <Lock className={iconClass} />
-            <input
-              id="confirmPassword"
-              name="confirmPassword"
-              type={showConfirm ? "text" : "password"}
-              required
-              autoComplete="new-password"
-              placeholder="পাসওয়ার্ড আবার লিখুন"
-              {...bind("confirmPassword")}
-              aria-invalid={errors?.confirmPassword ? true : undefined}
-              className={cn(authFieldClass, "pr-14", errors?.confirmPassword && authFieldErrorClass)}
-            />
-            <EyeButton
-              shown={showConfirm}
-              onToggle={() => setShowConfirm((value) => !value)}
-              label={showConfirm ? "পাসওয়ার্ড লুকান" : "পাসওয়ার্ড দেখান"}
-            />
-          </div>
-          {errors?.confirmPassword && (
-            <p className="mt-1.5 pl-4 text-xs text-destructive">{errors.confirmPassword[0]}</p>
+          {errors?.identifier && (
+            <p className="mt-1.5 pl-4 text-xs text-destructive">{errors.identifier[0]}</p>
           )}
         </div>
 

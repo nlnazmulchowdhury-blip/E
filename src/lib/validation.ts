@@ -1,24 +1,26 @@
 import { z } from "zod";
 import { STAFF_PERMISSION_KEYS } from "@/lib/staff-permissions";
 
-export const registerSchema = z.object({
+// রেজিস্ট্রেশন ধাপ ১ — নাম আর ইমেইল/মোবাইল নম্বর (একই ঘরে)
+export const registerStartSchema = z.object({
   name: z.string().min(2, "নাম কমপক্ষে ২ অক্ষরের হতে হবে").trim(),
-  email: z.email("সঠিক ইমেইল দিন"),
-  phone: z
-    .string()
-    .regex(/^01[0-9]{9}$/, "সঠিক মোবাইল নম্বর দিন (যেমন: 01700000000)")
-    .optional()
-    .or(z.literal("")),
-  password: z
-    .string()
-    .min(6, "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে")
-    .regex(/[a-zA-Z]/, "পাসওয়ার্ডে অন্তত একটি ইংরেজি অক্ষর থাকতে হবে")
-    .regex(/[0-9]/, "পাসওয়ার্ডে অন্তত একটি সংখ্যা থাকতে হবে"),
-  confirmPassword: z.string(),
-}).refine((d) => d.password === d.confirmPassword, {
-  message: "পাসওয়ার্ড দুটি মিলছে না",
-  path: ["confirmPassword"],
+  identifier: z.string().trim().min(5, "ইমেইল বা মোবাইল নম্বর দিন"),
 });
+
+// রেজিস্ট্রেশন ধাপ ৩ — OTP যাচাইয়ের পরে পাসওয়ার্ড
+export const registerPasswordSchema = z
+  .object({
+    password: z
+      .string()
+      .min(6, "পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে")
+      .regex(/[a-zA-Z]/, "পাসওয়ার্ডে অন্তত একটি ইংরেজি অক্ষর থাকতে হবে")
+      .regex(/[0-9]/, "পাসওয়ার্ডে অন্তত একটি সংখ্যা থাকতে হবে"),
+    confirmPassword: z.string(),
+  })
+  .refine((d) => d.password === d.confirmPassword, {
+    message: "পাসওয়ার্ড দুটি মিলছে না",
+    path: ["confirmPassword"],
+  });
 
 export const loginSchema = z.object({
   email: z.email("সঠিক ইমেইল দিন"),

@@ -14,7 +14,10 @@ export type RegistrationOtpRecord = {
   name: string;
   email: string;
   phone: string | null;
-  passwordHash: string;
+  // পাসওয়ার্ড ধাপ ৩-এ সেট হয় — তাই ধাপ ১-এর রেকর্ডে থাকে না
+  passwordHash?: string;
+  // OTP সফলভাবে যাচাই হলে সেট হয়; পাসওয়ার্ড ধাপ এই চিহ্ন ছাড়া চলবে না
+  verifiedAt?: string;
   otpSalt: string;
   otpHash: string;
   expiresAt: string;

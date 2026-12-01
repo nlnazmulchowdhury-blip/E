@@ -29,24 +29,46 @@ export function isEmailConfigured(): boolean {
   return otpEmailProvider() !== null;
 }
 
-/** Supabase নিজের কোড তৈরি করে, তাই আমাদের কোড এখানে অব্যবহৃত। */
+/** OTP ইমেইলের ডিজাইন — Supabase টেমপ্লেট (email-templates/otp.html) এর সাথে একই রকম। */
 function otpHtml(name: string, code: string): string {
   const safeName = name.replace(/[<>&"]/g, "");
   return `<!doctype html>
-<html lang="bn"><body style="margin:0;background:#f6f7f9;padding:24px;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<html lang="bn">
+<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>TemoBay ভেরিফিকেশন কোড</title></head>
+<body style="margin:0;padding:0;background-color:#f4f5f7">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0">আপনার TemoBay ভেরিফিকেশন কোড: ${code} — ১০ মিনিটের মধ্যে ব্যবহার করুন।</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f5f7;padding:32px 12px">
     <tr><td align="center">
-      <table role="presentation" width="100%" style="max-width:520px;background:#ffffff;border-radius:16px;padding:32px">
-        <tr><td style="font-size:18px;font-weight:700;color:#1a2b4a">TemoBay</td></tr>
-        <tr><td style="padding-top:16px;font-size:15px;color:#374151">
-          হ্যালো ${safeName},<br/>TemoBay-তে অ্যাকাউন্ট খুলতে নিচের কোডটি ব্যবহার করুন।
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background-color:#ffffff;border:1px solid #e8eaee;border-radius:16px;overflow:hidden;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+        <tr><td style="height:5px;background-color:#fcb800;line-height:5px;font-size:0">&nbsp;</td></tr>
+        <tr><td style="padding:28px 32px 0 32px">
+          <div style="font-size:20px;font-weight:700;color:#1a2b4a;letter-spacing:-0.2px">TemoBay</div>
+          <div style="padding-top:2px;font-size:12px;color:#8a93a3">ই-কমার্স ও মার্কেটপ্লেস</div>
         </td></tr>
-        <tr><td align="center" style="padding:24px 0">
-          <div style="display:inline-block;background:#fdf6e3;border:1px solid #fcb800;border-radius:12px;padding:14px 28px;font-size:30px;letter-spacing:10px;font-weight:700;color:#1a2b4a">${code}</div>
+        <tr><td style="padding:24px 32px 0 32px">
+          <h1 style="margin:0;font-size:18px;line-height:26px;color:#1a2b4a;font-weight:700">ইমেইল ভেরিফিকেশন কোড</h1>
+          <p style="margin:8px 0 0 0;font-size:14px;line-height:22px;color:#4b5563">
+            হ্যালো ${safeName},<br/>TemoBay অ্যাকাউন্ট খোলা সম্পূর্ণ করতে নিচের ৬ সংখ্যার কোডটি ব্যবহার করুন।
+          </p>
         </td></tr>
-        <tr><td style="font-size:13px;color:#6b7280">
-          কোডটির মেয়াদ ১০ মিনিট। আপনি অনুরোধ না করে থাকলে এই ইমেইলটি উপেক্ষা করুন।
+        <tr><td align="center" style="padding:24px 32px 8px 32px">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="background-color:#fffaf0;border:1px dashed #fcb800;border-radius:12px">
+            <tr><td style="padding:16px 22px 16px 32px;font-family:'Courier New',Courier,monospace;font-size:32px;line-height:38px;letter-spacing:10px;font-weight:700;color:#1a2b4a">${code}</td></tr>
+          </table>
         </td></tr>
+        <tr><td align="center" style="padding:0 32px 24px 32px">
+          <p style="margin:0;font-size:13px;line-height:20px;color:#6b7280">কোডটির মেয়াদ <strong style="color:#1a2b4a">১০ মিনিট</strong>।</p>
+        </td></tr>
+        <tr><td style="padding:0 32px"><div style="height:1px;background-color:#eef0f3;line-height:1px;font-size:0">&nbsp;</div></td></tr>
+        <tr><td style="padding:20px 32px 28px 32px">
+          <p style="margin:0;font-size:12px;line-height:19px;color:#8a93a3">
+            আপনি অনুরোধ না করে থাকলে এই ইমেইলটি উপেক্ষা করুন — আপনার অ্যাকাউন্টে কোনো পরিবর্তন হবে না। কোডটি কারও সাথে শেয়ার করবেন না।
+          </p>
+        </td></tr>
+      </table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+        <tr><td align="center" style="padding:18px 12px 4px 12px;font-size:12px;line-height:19px;color:#9aa3b2">TemoBay • ঢাকা, বাংলাদেশ<br/>সহায়তা: 09612-000000 • support@temobay.com</td></tr>
+        <tr><td align="center" style="padding:6px 12px 0 12px;font-size:11px;line-height:18px;color:#b6bdc9">এই ইমেইলটি স্বয়ংক্রিয়ভাবে পাঠানো হয়েছে — উত্তর দেওয়ার প্রয়োজন নেই।</td></tr>
       </table>
     </td></tr>
   </table>

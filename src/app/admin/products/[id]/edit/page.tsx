@@ -44,13 +44,15 @@ export default async function AdminEditProductPage({
           প্রোডাক্ট লিস্টে ফিরুন
         </Link>
       </Button>
-      <div className="mb-6 flex items-center gap-3">
-        <h1 className="text-2xl font-bold">প্রোডাক্ট এডিট</h1>
-        <Badge variant="secondary">{STATUS_LABELS[product.status] ?? product.status}</Badge>
-      </div>
       <ProductForm
         categories={categories.map((c) => ({ id: c.id, name: c.name }))}
         productId={product.id}
+        heading={
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-bold">প্রোডাক্ট এডিট</h1>
+            <Badge variant="secondary">{STATUS_LABELS[product.status] ?? product.status}</Badge>
+          </div>
+        }
         defaults={{
           title: product.title,
           categoryId: product.categoryId,

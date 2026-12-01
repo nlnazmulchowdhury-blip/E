@@ -50,7 +50,7 @@ export function AdminNav({ items }: { items: AdminNavItem[] }) {
         >
           <MoreHorizontal className="size-5" />
         </button>
-        <span className="truncate text-sm font-medium">
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">
           {activeLabel ?? "মেনু"}
         </span>
       </div>

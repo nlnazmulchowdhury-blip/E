@@ -4,8 +4,9 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
-import { invalidateCache } from "@/lib/cache";
 
+// নতুন অবস্থাটা ফেরত দিই, যাতে ক্লায়েন্ট রিফ্রেশের অপেক্ষা না করে
+// সঙ্গে সঙ্গে হার্ট আইকনটা ঠিক দেখাতে পারে
 export async function toggleWishlist(productId: string) {
   const session = await auth();
   if (!session?.user?.id) {
@@ -23,9 +24,6 @@ export async function toggleWishlist(productId: string) {
     await prisma.wishlistItem.create({ data: { userId, productId } });
   }
 
-  // ক্যাশড উইশলিস্ট আইডি সাথে সাথে ফাঁকা করি, যাতে কার্ডের হার্ট আইকন
-  // পরের রেন্ডারেই সঠিক অবস্থা দেখায়
-  invalidateCache("wishlist:");
   revalidatePath("/wishlist");
-  revalidatePath(`/products`);
+  return { wishlisted: !existing };
 }

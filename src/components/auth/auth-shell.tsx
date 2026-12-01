@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { RotateCcw, Truck } from "lucide-react";
 
 // লগইন ও রেজিস্টার — দুটো পেজেই একই হিরো প্যানেল ও সাদা শিট
 export function AuthShell({ children }: { children: ReactNode }) {
@@ -26,16 +25,6 @@ export function AuthShell({ children }: { children: ReactNode }) {
             />
           </Link>
 
-          <div className="hidden flex-wrap gap-2 md:flex">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-card/85 px-3 py-1.5 text-xs font-medium text-navy shadow-sm backdrop-blur">
-              <Truck className="size-3.5 text-brand" />
-              সারাদেশে দ্রুত ডেলিভারি
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-card/85 px-3 py-1.5 text-xs font-medium text-navy shadow-sm backdrop-blur">
-              <RotateCcw className="size-3.5 text-brand" />
-              ৭ দিনের রিটার্ন
-            </span>
-          </div>
         </div>
       </div>
 
