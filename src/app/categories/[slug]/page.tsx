@@ -40,10 +40,6 @@ export default async function CategoryPage({
         <span className="text-foreground">{category.name}</span>
       </nav>
       <h1 className="mb-1 text-2xl font-bold">{category.name}</h1>
-      {category.description && (
-        <p className="mb-2 text-sm text-muted-foreground">{category.description}</p>
-      )}
-      <p className="mb-8 text-sm text-muted-foreground">{total}টি প্রোডাক্ট পাওয়া গেছে</p>
 
       {products.length === 0 ? (
         <div className="rounded-xl border bg-card p-12 text-center text-muted-foreground">

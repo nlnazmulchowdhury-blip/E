@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { signOut } from "@/auth";
 import { getSession } from "@/lib/session";
 import { getCart, getCategories, getUnreadNotificationCount } from "@/lib/data";
+import { prisma } from "@/lib/prisma";
 import { toCartDrawerItems } from "@/lib/cart-view";
 import { Button } from "@/components/ui/button";
 import { CartDrawer, CartTrigger } from "@/components/cart/cart-drawer";
@@ -32,8 +33,20 @@ async function AccountMenu() {
     );
   }
 
-  const isAdmin = session.user.role === "ADMIN";
-  const isSeller = session.user.role === "SELLER";
+  const isAdmin = session.user.role === "ADMIN" || session.user.role === "STAFF";
+  // একজন ইউজার এডমিন ও সেলার দুটোই হতে পারে — অনুমোদিত সেলার প্রোফাইল থাকলে সেলার প্যানেল দেখাই
+  let hasSellerProfile = session.user.role === "SELLER";
+  if (!hasSellerProfile && session.user.id) {
+    try {
+      const prof = await prisma.sellerProfile.findUnique({
+        where: { userId: session.user.id },
+        select: { status: true },
+      });
+      hasSellerProfile = prof?.status === "APPROVED";
+    } catch {
+      hasSellerProfile = false;
+    }
+  }
 
   return (
     <DropdownMenu>
@@ -60,7 +73,7 @@ async function AccountMenu() {
             <Link href="/admin">{t("adminPanel")}</Link>
           </DropdownMenuItem>
         )}
-        {isSeller && (
+        {hasSellerProfile && (
           <DropdownMenuItem asChild>
             <Link href="/seller">{t("sellerPanel")}</Link>
           </DropdownMenuItem>

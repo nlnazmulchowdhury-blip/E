@@ -1,11 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { updateShopSettings, type SellerState } from "@/lib/actions/seller";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ImageUrlInput } from "@/components/shared/image-url-input";
 
 export function ShopSettingsForm({
   shop,
@@ -26,6 +27,9 @@ export function ShopSettingsForm({
     updateShopSettings,
     {}
   );
+
+  const [logoUrl, setLogoUrl] = useState(shop.logoUrl ?? "");
+  const [bannerUrl, setBannerUrl] = useState(shop.bannerUrl ?? "");
 
   return (
     <form action={formAction} className="max-w-xl space-y-5 rounded-xl border bg-card p-6">
@@ -65,13 +69,31 @@ export function ShopSettingsForm({
       </div>
 
       <div>
-        <Label htmlFor="logoUrl">লোগোর ছবির লিংক (ঐচ্ছিক)</Label>
-        <Input id="logoUrl" name="logoUrl" defaultValue={shop.logoUrl ?? ""} placeholder="https://..." />
+        <Label htmlFor="logoUrl">লোগো (ঐচ্ছিক)</Label>
+        <ImageUrlInput
+          id="logoUrl"
+          name="logoUrl"
+          single
+          dropzone
+          hideLabel
+          placeholder="https://..."
+          value={logoUrl}
+          onValueChange={setLogoUrl}
+        />
       </div>
 
       <div>
-        <Label htmlFor="bannerUrl">ব্যানারের ছবির লিংক (ঐচ্ছিক)</Label>
-        <Input id="bannerUrl" name="bannerUrl" defaultValue={shop.bannerUrl ?? ""} placeholder="https://..." />
+        <Label htmlFor="bannerUrl">ব্যানার (ঐচ্ছিক)</Label>
+        <ImageUrlInput
+          id="bannerUrl"
+          name="bannerUrl"
+          single
+          dropzone
+          hideLabel
+          placeholder="https://..."
+          value={bannerUrl}
+          onValueChange={setBannerUrl}
+        />
       </div>
 
       <div className="rounded-lg border bg-muted/40 p-4">
@@ -111,4 +133,4 @@ export function ShopSettingsForm({
       )}
     </form>
   );
-}
+}

@@ -41,6 +41,18 @@ export const authConfig = {
     },
     authorized({ auth, request }) {
       const { nextUrl } = request;
+
+      // URL কেস-সেনসিটিভ: /ADMIN বা /Admin লিখলে ৪০৪ আসে।
+      // সব প্রোটেক্টেড প্রিফিক্স ছোট হাতের হলে সেখানে রিডাইরেক্ট করি।
+      const lowerPath = nextUrl.pathname.toLowerCase();
+      if (lowerPath !== nextUrl.pathname) {
+        if (/^\/(admin|seller|account|checkout|login)(\/|$)/.test(lowerPath)) {
+          const url = nextUrl.clone();
+          url.pathname = lowerPath;
+          return NextResponse.redirect(url);
+        }
+      }
+
       const isLoggedIn = !!auth?.user;
       const role = auth?.user?.role as string | undefined;
       const isSuspended = auth?.user?.status === "SUSPENDED";
@@ -71,9 +83,8 @@ export const authConfig = {
             new URL(`/login?callbackUrl=${encodeURIComponent(nextUrl.pathname)}`, nextUrl)
           );
         }
-        if (role !== "SELLER") {
-          return NextResponse.redirect(new URL("/access-denied", nextUrl));
-        }
+        // সেলার অ্যাক্সেস রোল নয়, অনুমোদিত সেলার প্রোফাইলের উপর নির্ভর করে
+        // (একজন ইউজার এডমিন ও সেলার দুটোই হতে পারে) — প্রকৃত যাচাই পেজ/লেআউটে হয়।
         return true;
       }
       if (

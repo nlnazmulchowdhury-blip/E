@@ -109,11 +109,10 @@ export async function updateOrderStatus(orderId: string, status: string) {
   if (!order || !order.parentId) return; // শুধু সাব-অর্ডারের স্ট্যাটাস বদলায়
   const parentId = order.parentId;
 
-  if (user.role === "SELLER") {
+  const isAdmin = user.role === "ADMIN" || user.role === "STAFF";
+  if (!isAdmin) {
     const seller = await prisma.sellerProfile.findUnique({ where: { userId: user.id } });
     if (!seller || order.sellerId !== seller.id) redirect("/login");
-  } else if (user.role !== "ADMIN") {
-    redirect("/login");
   }
 
   const fromStatus = order.status as OrderStatus;

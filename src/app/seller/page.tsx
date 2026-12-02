@@ -26,7 +26,6 @@ const ORDER_STATUS_LABELS: Record<string, string> = {
 export default async function SellerDashboardPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
-  if (session.user.role !== "SELLER") redirect("/access-denied");
 
   const profile = await prisma.sellerProfile.findUnique({
     where: { userId: session.user.id },
@@ -71,9 +70,6 @@ export default async function SellerDashboardPage() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">{profile.shop.name}</h1>
-          <p className="text-sm text-muted-foreground">
-            স্বাগতম, {session.user.name} — আপনার শপের সারসংক্ষেপ
-          </p>
         </div>
         <Button asChild>
           <Link href="/seller/products/new">

@@ -133,9 +133,11 @@ export async function approveSeller(id: string) {
   const adminId = await requireAdmin("sellers");
   const profile = await prisma.sellerProfile.findUnique({
     where: { id },
-    include: { shop: true },
+    include: { shop: true, user: { select: { role: true } } },
   });
   if (!profile) throw new Error("সেলার খুঁজে পাওয়া যায়নি");
+  // ইতিমধ্যে অনুমোদিত — ডাবল ক্লিক/ফর্ম রি-সাবমিটে যেন আবার নোটিফিকেশন না যায়
+  if (profile.status === "APPROVED" && !profile.deletedAt) return;
 
   // নতুন সেলার গ্লোবাল ডিফল্ট কমিশন হারে শুরু করে
   const setting = await prisma.siteSetting.findUnique({
@@ -150,7 +152,8 @@ export async function approveSeller(id: string) {
       where: { id },
       data: { status: "APPROVED", verifiedAt: new Date(), commissionRate: defaultRate },
     }),
-    prisma.user.update({ where: { id: profile.userId }, data: { role: "SELLER" } }),
+    // ডুয়াল রোল: ইতিমধ্যে অ্যাডমিন/স্টাফ হলে রোল ওভাররাইট হবে না (সেলার অ্যাক্সেস প্রোফাইল থেকে আসে)
+    prisma.user.updateMany({ where: { id: profile.userId, role: { notIn: ["ADMIN", "STAFF"] } }, data: { role: "SELLER" } }),
   ]);
 
   await logAudit(adminId, "APPROVE", "SELLER", id, { shopName: profile.shop?.name });
@@ -170,6 +173,8 @@ export async function rejectSeller(id: string, reason: string) {
 
   const profile = await prisma.sellerProfile.findUnique({ where: { id } });
   if (!profile) throw new Error("সেলার খুঁজে পাওয়া যায়নি");
+  // ইতিমধ্যে বাতিল — আবার নোটিফিকেশন/অডিট লগ যেন না হয়
+  if (profile.status === "REJECTED") return;
 
   await prisma.sellerProfile.update({
     where: { id },
@@ -201,15 +206,18 @@ export async function suspendSeller(id: string) {
 
 export async function reactivateSeller(id: string) {
   const adminId = await requireAdmin("sellers");
-  const profile = await prisma.sellerProfile.findUnique({ where: { id } });
+  const profile = await prisma.sellerProfile.findUnique({ where: { id }, include: { user: { select: { role: true } } } });
   if (!profile) throw new Error("সেলার খুঁজে পাওয়া যায়নি");
+  // ইতিমধ্যে চালু — আবার নোটিফিকেশন যেন না যায়
+  if (profile.status === "APPROVED" && !profile.deletedAt) return;
 
   await prisma.$transaction([
     prisma.sellerProfile.update({
       where: { id },
       data: { status: "APPROVED", verifiedAt: new Date(), deletedAt: null },
     }),
-    prisma.user.update({ where: { id: profile.userId }, data: { role: "SELLER" } }),
+    // ডুয়াল রোল: ইতিমধ্যে অ্যাডমিন/স্টাফ হলে রোল ওভাররাইট হবে না (সেলার অ্যাক্সেস প্রোফাইল থেকে আসে)
+    prisma.user.updateMany({ where: { id: profile.userId, role: { notIn: ["ADMIN", "STAFF"] } }, data: { role: "SELLER" } }),
   ]);
 
   await logAudit(adminId, "STATUS_CHANGE", "SELLER", id, { status: "APPROVED" });
@@ -1101,7 +1109,7 @@ export async function deleteStaff(staffId: string, _prevState: AdminState): Prom
 
 export async function approveAdminRequest(id: string) {
   const adminId = await requireAdmin();
-  const request = await prisma.adminRequest.findUnique({ where: { id } });
+  const request = await prisma.adminRequest.findUnique({ where: { id }, include: { user: { select: { role: true } } } });
   if (!request) throw new Error("অনুরোধ খুঁজে পাওয়া যায়নি");
   if (request.status !== "PENDING") throw new Error("এই অনুরোধ ইতিমধ্যে রিভিউ হয়েছে");
 

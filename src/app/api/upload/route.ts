@@ -22,7 +22,15 @@ type ImgbbResponse = {
 export async function POST(req: Request) {
   const session = await auth();
   const role = session?.user?.role;
-  if (role !== "ADMIN" && role !== "SELLER") {
+  let allowed = role === "ADMIN" || role === "STAFF" || role === "SELLER";
+  if (!allowed && session?.user?.id) {
+    const prof = await prisma.sellerProfile.findUnique({
+      where: { userId: session.user.id },
+      select: { status: true },
+    });
+    allowed = prof?.status === "APPROVED";
+  }
+  if (!allowed) {
     return NextResponse.json({ error: "অনুমতি নেই" }, { status: 403 });
   }
 
@@ -45,8 +53,10 @@ export async function POST(req: Request) {
   }
 
   const apiKey = process.env.IMGBB_API_KEY;
-  // imgbb কী না থাকলে ছবিটি ডেটাবেসে রেখে নিজের সার্ভার থেকেই সার্ভ করা হয়
-  if (!apiKey) {
+
+  // ছবিটি ডেটাবেসে রেখে নিজের সার্ভার থেকেই সার্ভ করা — imgbb কী না থাকলে
+  // বা imgbb ব্যর্থ হলে এই ফলব্যাক ব্যবহার হয়, যাতে আপলোড সবসময় কাজ করে
+  async function saveToDb(file: File) {
     try {
       const asset = await prisma.mediaAsset.create({
         data: {
@@ -62,6 +72,11 @@ export async function POST(req: Request) {
     }
   }
 
+  // imgbb কী না থাকলে সরাসরি ডেটাবেসে
+  if (!apiKey) {
+    return saveToDb(file as File);
+  }
+
   const body = new FormData();
   body.append("key", apiKey);
   body.append("image", file);
@@ -74,13 +89,14 @@ export async function POST(req: Request) {
     });
     const data = (await res.json()) as ImgbbResponse;
     const url = data.data?.url;
-    if (!res.ok || !data.success || !url) {
-      console.error("[upload] imgbb ব্যর্থ:", res.status, data.error?.code, data.error?.message);
-      return NextResponse.json({ error: UPLOAD_FAILED }, { status: 502 });
+    if (res.ok && data.success && url) {
+      return NextResponse.json({ url });
     }
-    return NextResponse.json({ url });
+    console.error("[upload] imgbb ব্যর্থ:", res.status, data.error?.code, data.error?.message);
   } catch (e) {
     console.error("[upload] imgbb সংযোগ ব্যর্থ:", e);
-    return NextResponse.json({ error: UPLOAD_FAILED }, { status: 502 });
   }
+
+  // imgbb ব্যর্থ হলে নিজের ডেটাবেসে রেখে সার্ভ করা হয়
+  return saveToDb(file as File);
 }

@@ -13,7 +13,6 @@ export const metadata = { title: "নতুন প্রোডাক্ট" };
 export default async function SellerNewProductPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
-  if (session.user.role !== "SELLER") redirect("/access-denied");
 
   const profile = await prisma.sellerProfile.findUnique({ where: { userId: session.user.id } });
   if (!profile || profile.status !== "APPROVED") redirect("/access-denied");
@@ -29,9 +28,6 @@ export default async function SellerNewProductPage() {
         </Link>
       </Button>
       <h1 className="mb-2 text-2xl font-bold">নতুন প্রোডাক্ট</h1>
-      <p className="mb-6 text-sm text-muted-foreground">
-        জমা দেওয়ার পর অ্যাডমিন অনুমোদন দিলে প্রোডাক্টটি সাইটে দেখাবে
-      </p>
       <SellerProductForm categories={categories} />
     </div>
   );

@@ -85,9 +85,7 @@ export function ImageUrlInput({
       type="file"
       accept="image/jpeg,image/png,image/webp,image/gif"
       className={
-        bigPicker
-          ? "mt-2 block w-full cursor-pointer text-[11px] text-muted-foreground file:mr-2 file:cursor-pointer file:rounded-md file:border file:border-input file:bg-background file:px-2.5 file:py-1.5 file:text-[11px] file:font-medium"
-          : "hidden"
+        "hidden"
       }
       onChange={(e) => {
         const f = e.target.files?.[0];
@@ -179,7 +177,20 @@ export function ImageUrlInput({
 
       {!bigPicker && fileInput}
 
-      {single ? (
+      {bigPicker ? (
+        // শুধু আপলোড-ড্রপজোন মোডে: ছবির URL লুকানো ইনপুটে রাখা হয় (ফর্ম সাবমিটের জন্য),
+        // ম্যানুয়াল URL ইনপুট দেখানো হয় না
+        controlled ? (
+          <input type="hidden" name={name} value={value ?? ""} readOnly />
+        ) : (
+          <input
+            type="hidden"
+            ref={fieldRef as React.Ref<HTMLInputElement>}
+            name={name}
+            defaultValue={defaultValue ?? ""}
+          />
+        )
+      ) : single ? (
         <Input
           {...(controlled
             ? { value: value ?? "", onChange: (e) => onValueChange(e.target.value) }

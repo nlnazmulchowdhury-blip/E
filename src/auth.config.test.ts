@@ -39,9 +39,8 @@ describe("authConfig.authorized", () => {
     );
   });
 
-  it("ADMIN /seller → access-denied", () => {
-    const res = callAuthorized("/seller", { user: { id: "u1", role: "ADMIN" } }) as Response;
-    expect(res.headers.get("location")).toBe("http://localhost:3000/access-denied");
+  it("লগইন করা ইউজার /seller মিডলওয়্যারে পাস করে (access-denied লেআউটে প্রোফাইল দেখে)", () => {
+    expect(callAuthorized("/seller", { user: { id: "u1", role: "ADMIN" } })).toBe(true);
   });
 
   it("SELLER /seller → অনুমোদিত", () => {

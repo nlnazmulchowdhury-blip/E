@@ -133,7 +133,7 @@ describe("POST /api/upload", () => {
     expect(data.url).toBe(IMGBB_URL);
   });
 
-  it("imgbb ব্যর্থ হলে 502 দেয়", async () => {
+  it("imgbb ব্যর্থ হলে ডেটাবেসে রেখে 200 দেয়", async () => {
     mocks.auth.mockResolvedValue({ user: { id: "a1", role: "ADMIN" } });
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify({ success: false, error: { message: "boom" } }), {
@@ -144,6 +144,7 @@ describe("POST /api/upload", () => {
 
     const res = await POST(fileRequest("image/png"));
 
-    expect(res.status).toBe(502);
+    expect(res.status).toBe(200);
+    expect((await res.json()).url).toBe("/api/images/asset-1");
   });
 });

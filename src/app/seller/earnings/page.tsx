@@ -27,7 +27,6 @@ const METHOD_LABELS: Record<string, string> = {
 export default async function SellerEarningsPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
-  if (session.user.role !== "SELLER") redirect("/access-denied");
 
   const profile = await prisma.sellerProfile.findUnique({ where: { userId: session.user.id } });
   if (!profile || profile.status !== "APPROVED") redirect("/access-denied");

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Truck, RotateCcw } from "lucide-react";
+
 import { auth } from "@/auth";
 import { getProductBySlug, getRelatedProducts } from "@/lib/data";
 import { formatBDT } from "@/lib/format";
@@ -65,10 +65,6 @@ export default async function ProductPage({
         <Link href={`/categories/${product.category.slug}`} className="hover:text-foreground">
           {product.category.name}
         </Link>
-        {" / "}
-        <span className="line-clamp-1 inline-block max-w-52 align-bottom text-foreground">
-          {product.title}
-        </span>
       </nav>
 
       <div className="grid gap-2.5 md:gap-10 lg:grid-cols-2">
@@ -81,7 +77,7 @@ export default async function ProductPage({
         {/* Info */}
         <div className="space-y-1.5 md:space-y-4">
           <div>
-            <h1 className="text-base font-bold leading-5 md:mt-1 md:text-3xl md:leading-9">
+            <h1 className="text-xl font-bold leading-7 md:mt-1 md:text-3xl md:leading-9">
               {product.title}
             </h1>
           </div>
@@ -119,24 +115,6 @@ export default async function ProductPage({
 
           <OrderContactButtons title={product.title} slug={product.slug} />
 
-          <ul className="space-y-2.5 rounded-xl border bg-muted/30 p-4 text-sm text-muted-foreground">
-            <li className="flex items-center gap-2">
-              <Truck className="size-4 shrink-0 text-primary" />
-              সারাদেশে দ্রুত ডেলিভারি
-            </li>
-            <li className="flex items-center gap-2">
-              <Truck className="size-4 shrink-0 text-primary" />
-              ঢাকা ৳৬০ · ঢাকার বাইরে ৳১২০
-            </li>
-            <li className="flex items-center gap-2">
-              <Truck className="size-4 shrink-0 text-primary" />
-              ৳২,০০০+ অর্ডারে ডেলিভারি মাত্র ৳১০
-            </li>
-            <li className="flex items-center gap-2">
-              <RotateCcw className="size-4 shrink-0 text-primary" />
-              ৭ দিনের রিটার্ন পলিসি
-            </li>
-          </ul>
 
           <Separator />
 

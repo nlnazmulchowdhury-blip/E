@@ -16,7 +16,7 @@ import {
   type PreviewEdit,
 } from "@/components/admin/product-preview";
 import { cn } from "@/lib/utils";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, ChevronDown } from "lucide-react";
 
 type CategoryOption = { id: string; name: string };
 
@@ -72,6 +72,15 @@ export function ProductForm({
   });
 
   const [device, setDevice] = useState<PreviewDevice>("desktop");
+  const [catOpen, setCatOpen] = useState(false);
+  const catRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    function onDoc(e: MouseEvent) {
+      if (catRef.current && !catRef.current.contains(e.target as Node)) setCatOpen(false);
+    }
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
   // সার্ভারে localStorage থাকে না, তাই প্রথম রেন্ডারে সবসময় true রাখতে হয় —
   // নাহলে server HTML ও client HTML মিলে না গিয়ে hydration error দেয়
   const [showPreview, setShowPreview] = useState(true);
@@ -175,22 +184,55 @@ export function ProductForm({
           )}
         </div>
 
-        <div>
-          <select
+        <div ref={catRef} className="relative">
+          <input type="hidden" name="categoryId" value={values.categoryId} />
+          <button
+            type="button"
             id="categoryId"
-            name="categoryId"
-            aria-label="ক্যাটাগরি"
-            className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
-            value={values.categoryId}
-            onChange={(e) => setValues((prev) => ({ ...prev, categoryId: e.target.value }))}
+            onClick={() => setCatOpen((v) => !v)}
+            className="flex h-10 w-full items-center justify-between rounded-xl border border-border bg-card px-4 text-sm shadow-sm transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
           >
-            <option value="">ক্যাটাগরি</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+            <span className={values.categoryId ? "text-foreground" : "text-muted-foreground"}>
+              {values.categoryId
+                ? categories.find((c) => c.id === values.categoryId)?.name ?? "ক্যাটাগরি"
+                : "ক্যাটাগরি"}
+            </span>
+            <ChevronDown className="size-4 text-muted-foreground" />
+          </button>
+          {catOpen && (
+            <div className="absolute z-50 mt-2 w-full overflow-hidden rounded-xl border bg-card shadow-lg">
+              <button
+                type="button"
+                onClick={() => {
+                  setValues((prev) => ({ ...prev, categoryId: "" }));
+                  setCatOpen(false);
+                }}
+                className="block w-full border-b px-4 py-2.5 text-left text-sm text-muted-foreground transition hover:bg-muted"
+              >
+                ক্যাটাগরি
+              </button>
+              <div className="max-h-60 overflow-auto py-1">
+                {categories.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      setValues((prev) => ({ ...prev, categoryId: c.id }));
+                      setCatOpen(false);
+                    }}
+                    className={cn(
+                      "block w-full px-4 py-2.5 text-left text-sm transition",
+                      values.categoryId === c.id
+                        ? "bg-primary text-primary-foreground"
+                        : "text-foreground hover:bg-primary/10"
+                    )}
+                  >
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {state.errors?.categoryId && (
             <p className="mt-1 text-xs text-destructive">{state.errors.categoryId[0]}</p>
           )}

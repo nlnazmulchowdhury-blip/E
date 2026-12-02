@@ -26,8 +26,7 @@ async function requireSeller() {
     !profile ||
     profile.status !== "APPROVED" ||
     profile.deletedAt != null ||
-    !profile.shop ||
-    session.user.role !== "SELLER"
+    !profile.shop
   ) {
     redirect("/access-denied");
   }

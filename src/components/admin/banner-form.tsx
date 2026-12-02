@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ImageUrlInput } from "@/components/shared/image-url-input";
+import { ProductLinkPicker } from "@/components/admin/product-link-picker";
 import {
   type BannerPreviewItem,
   type CollageImage,
@@ -137,25 +138,17 @@ export function BannerForm({
           )}
         </div>
         <div>
-          <select
-            id="productPick"
-            className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+          <ProductLinkPicker
+            products={products}
             value={selectedProductId}
-            onChange={(e) => {
-              const picked = products.find((p) => p.id === e.target.value);
+            onChange={(productId) => {
+              const picked = products.find((p) => p.id === productId);
               setValues((prev) => ({
                 ...prev,
                 linkUrl: picked ? `/products/${picked.slug}` : "",
               }));
             }}
-          >
-            <option value="">প্রোডাক্ট লিংক (ঐচ্ছিক)</option>
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title}
-              </option>
-            ))}
-          </select>
+          />
         </div>
         <div>
           <select

@@ -10,7 +10,6 @@ export const metadata = { title: "শপ সেটিংস" };
 export default async function SellerSettingsPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
-  if (session.user.role !== "SELLER") redirect("/access-denied");
 
   const profile = await prisma.sellerProfile.findUnique({
     where: { userId: session.user.id },
@@ -22,10 +21,7 @@ export default async function SellerSettingsPage() {
 
   return (
     <div>
-      <h1 className="mb-2 text-2xl font-bold">শপ সেটিংস</h1>
-      <p className="mb-6 text-sm text-muted-foreground">
-        শপের নাম, বিবরণ, লোগো ও ব্যানার আপডেট করুন
-      </p>
+            <h1 className="mb-2 text-2xl font-bold">শপ সেটিংস</h1>
       <ShopSettingsForm
         shop={{
           name: profile.shop.name,

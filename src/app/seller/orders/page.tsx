@@ -27,7 +27,6 @@ const STATUS_BADGES: Record<string, "default" | "secondary" | "destructive" | "o
 export default async function SellerOrdersPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
-  if (session.user.role !== "SELLER") redirect("/access-denied");
 
   const profile = await prisma.sellerProfile.findUnique({ where: { userId: session.user.id } });
   if (!profile || profile.status !== "APPROVED") redirect("/access-denied");
@@ -42,9 +41,6 @@ export default async function SellerOrdersPage() {
   return (
     <div>
       <h1 className="mb-2 text-2xl font-bold">আমার অর্ডার</h1>
-      <p className="mb-6 text-sm text-muted-foreground">
-        আপনার শপের প্রোডাক্টের অর্ডারগুলো — স্ট্যাটাস বাটনে ক্লিক করে সরাসরি আপডেট করুন, বিস্তারিত ডিটেইলে দেখুন
-      </p>
 
       {orders.length === 0 ? (
         <p className="rounded-xl border bg-card p-10 text-center text-muted-foreground">

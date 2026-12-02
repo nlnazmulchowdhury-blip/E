@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   revalidatePath: vi.fn(),
   prisma: {
     sellerProfile: { findUnique: vi.fn(), update: vi.fn() },
-    user: { update: vi.fn() },
+    user: { update: vi.fn(), updateMany: vi.fn() },
     auditLog: { create: vi.fn() },
     notification: { create: vi.fn() },
     siteSetting: { findUnique: vi.fn() },
@@ -53,8 +53,8 @@ describe("approveSeller", () => {
     expect(updateCall.data.verifiedAt).toBeInstanceOf(Date);
     expect(updateCall.data.commissionRate).toBe(5);
 
-    expect(mocks.prisma.user.update).toHaveBeenCalledWith({
-      where: { id: "u-1" },
+    expect(mocks.prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "u-1", role: { notIn: ["ADMIN", "STAFF"] } },
       data: { role: "SELLER" },
     });
     expect(mocks.prisma.auditLog.create).toHaveBeenCalledWith({
@@ -87,6 +87,22 @@ describe("approveSeller", () => {
 
     const updateCall = mocks.prisma.sellerProfile.update.mock.calls[0][0];
     expect(updateCall.data.commissionRate).toBe(8);
+  });
+
+  it("ইতিমধ্যে APPROVED হলে আবার নোটিফিকেশন/অডিট লেখা হয় না", async () => {
+    mocks.prisma.sellerProfile.findUnique.mockResolvedValue({
+      id: "sp-1",
+      userId: "u-1",
+      status: "APPROVED",
+      deletedAt: null,
+      shop: { name: "ঢাকা ফ্যাশন হাউজ" },
+    });
+
+    await approveSeller("sp-1");
+
+    expect(mocks.prisma.sellerProfile.update).not.toHaveBeenCalled();
+    expect(mocks.prisma.notification.create).not.toHaveBeenCalled();
+    expect(mocks.prisma.auditLog.create).not.toHaveBeenCalled();
   });
 
   it("সেলার না পাওয়া গেলে এরর ছোড়ে", async () => {
@@ -128,6 +144,19 @@ describe("rejectSeller", () => {
       },
     });
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/admin/sellers");
+  });
+
+  it("ইতিমধ্যে REJECTED হলে আবার নোটিফিকেশন লেখা হয় না", async () => {
+    mocks.prisma.sellerProfile.findUnique.mockResolvedValue({
+      id: "sp-1",
+      userId: "u-1",
+      status: "REJECTED",
+    });
+
+    await rejectSeller("sp-1", "যথেষ্ট কারণ আছে এখানে");
+
+    expect(mocks.prisma.sellerProfile.update).not.toHaveBeenCalled();
+    expect(mocks.prisma.notification.create).not.toHaveBeenCalled();
   });
 
   it("রিজন ৫ অক্ষরের কম হলে এরর ছোড়ে, কিছু আপডেট হয় না", async () => {
@@ -193,8 +222,8 @@ describe("reactivateSeller", () => {
   it("প্রোফাইল APPROVED করে ও রোল SELLER করে", async () => {
     await reactivateSeller("sp-1");
 
-    expect(mocks.prisma.user.update).toHaveBeenCalledWith({
-      where: { id: "u-1" },
+    expect(mocks.prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: "u-1", role: { notIn: ["ADMIN", "STAFF"] } },
       data: { role: "SELLER" },
     });
     expect(mocks.prisma.auditLog.create).toHaveBeenCalledWith({
