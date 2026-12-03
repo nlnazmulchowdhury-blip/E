@@ -28,7 +28,14 @@ const STATUS_LABELS: Record<string, string> = {
   INACTIVE: "নিষ্ক্রিয়",
 };
 
-export default async function SellerProductsPage() {
+export default async function SellerProductsPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ filter?: string }>;
+}) {
+  const sp = (await searchParams) ?? {};
+  const filter = sp.filter ?? "all";
+
   const session = await auth();
   if (!session?.user) redirect("/login");
 
@@ -45,14 +52,19 @@ export default async function SellerProductsPage() {
     orderBy: { createdAt: "desc" },
   });
 
+  const filtered = products.filter((p) => {
+    if (filter === "approved") return p.status === "APPROVED";
+    if (filter === "pending") return p.status === "PENDING";
+    if (filter === "rejected") return p.status === "REJECTED";
+    if (filter === "out_of_stock") return stockOf(p.inventory) <= 0;
+    return true;
+  });
+
   return (
     <div>
       <div className="mb-6 flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">আমার প্রোডাক্ট</h1>
-          <p className="text-sm text-muted-foreground">
-            নতুন প্রোডাক্ট অ্যাডমিন অনুমোদনের পর সাইটে দেখাবে
-          </p>
         </div>
         <Button asChild>
           <Link href="/seller/products/new">
@@ -62,9 +74,31 @@ export default async function SellerProductsPage() {
         </Button>
       </div>
 
-      {products.length === 0 ? (
+      <div className="mb-4 flex flex-wrap gap-2">
+        {[
+          { key: "all", label: "সব" },
+          { key: "approved", label: "অনুমোদিত" },
+          { key: "pending", label: "অনুমোদন অপেক্ষায়" },
+          { key: "out_of_stock", label: "স্টক শেষ" },
+          { key: "rejected", label: "বাতিল" },
+        ].map((t) => (
+          <Link
+            key={t.key}
+            href={t.key === "all" ? "/seller/products" : `/seller/products?filter=${t.key}`}
+            className={`rounded-full border px-3 py-1 text-sm transition ${
+              filter === t.key
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-card hover:bg-muted"
+            }`}
+          >
+            {t.label}
+          </Link>
+        ))}
+      </div>
+
+      {filtered.length === 0 ? (
         <div className="rounded-xl border bg-card p-10 text-center">
-          <p className="text-muted-foreground">এখনো কোনো প্রোডাক্ট যোগ করেননি</p>
+          <p className="text-muted-foreground">এই বিভাগে কোনো প্রোডাক্ট নেই</p>
           <Button asChild className="mt-4">
             <Link href="/seller/products/new">
               <Plus className="size-4" />
@@ -86,7 +120,7 @@ export default async function SellerProductsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {products.map((p) => (
+              {filtered.map((p) => (
                 <TableRow key={p.id}>
                   <TableCell>
                     <div className="flex items-center gap-3">

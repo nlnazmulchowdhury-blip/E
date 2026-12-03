@@ -9,7 +9,6 @@ import {
 } from "@/lib/actions/seller";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ImageUrlInput } from "@/components/shared/image-url-input";
 import {
@@ -61,7 +60,7 @@ export function SellerProductForm({
     categoryId: defaults?.categoryId ?? "",
     price: defaults?.price ?? "",
     compareAtPrice: defaults?.compareAtPrice ?? "",
-    stock: defaults?.stock ?? "1",
+    stock: defaults?.stock ?? "",
     imageUrls: defaults?.imageUrls ?? "",
     description: defaults?.description ?? "",
   });
@@ -158,13 +157,13 @@ export function SellerProductForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="title">প্রোডাক্টের নাম</Label>
           <Input
             id="title"
             name="title"
             value={values.title}
             onChange={(e) => setValues((prev) => ({ ...prev, title: e.target.value }))}
-            placeholder="যেমন: পাঞ্জাবি প্রিমিয়াম কটন"
+            placeholder="প্রোডাক্টের নাম"
+            aria-invalid={!!state.errors?.title}
           />
           {state.errors?.title && (
             <p className="text-xs text-destructive">{state.errors.title[0]}</p>
@@ -172,34 +171,29 @@ export function SellerProductForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="categoryId">ক্যাটাগরি</Label>
           <div ref={catRef} className="relative">
             <input type="hidden" name="categoryId" value={values.categoryId} />
             <button
               type="button"
               id="categoryId"
               onClick={() => setCatOpen((v) => !v)}
-              className="flex h-10 w-full items-center justify-between rounded-xl border border-border bg-card px-4 text-sm shadow-sm transition focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className={cn(
+                "flex h-10 w-full items-center justify-between rounded-xl border bg-card px-4 text-sm shadow-sm transition focus:outline-none focus:ring-2",
+                state.errors?.categoryId
+                  ? "border-destructive focus:border-destructive focus:ring-destructive/20"
+                  : "border-border focus:border-primary focus:ring-primary/20"
+              )}
+            aria-invalid={!!state.errors?.categoryId}
             >
               <span className={values.categoryId ? "text-foreground" : "text-muted-foreground"}>
                 {values.categoryId
-                  ? categories.find((c) => c.id === values.categoryId)?.name ?? "— ক্যাটাগরি নির্বাচন করুন —"
-                  : "— ক্যাটাগরি নির্বাচন করুন —"}
+                  ? categories.find((c) => c.id === values.categoryId)?.name ?? ""
+                  : "ক্যাটাগরি"}
               </span>
               <ChevronDown className="size-4 text-muted-foreground" />
             </button>
             {catOpen && (
               <div className="absolute z-50 mt-2 w-full overflow-hidden rounded-xl border bg-card shadow-lg">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setValues((prev) => ({ ...prev, categoryId: "" }));
-                    setCatOpen(false);
-                  }}
-                  className="block w-full border-b px-4 py-2.5 text-left text-sm text-muted-foreground transition hover:bg-muted"
-                >
-                  — ক্যাটাগরি নির্বাচন করুন —
-                </button>
                 <div className="max-h-60 overflow-auto py-1">
                   {categories
                     .filter((c) => !c.name.includes("→"))
@@ -233,7 +227,6 @@ export function SellerProductForm({
 
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="space-y-2">
-          <Label htmlFor="price">দাম (৳)</Label>
           <Input
             id="price"
             name="price"
@@ -242,14 +235,14 @@ export function SellerProductForm({
             step="0.01"
             value={values.price}
             onChange={(e) => setValues((prev) => ({ ...prev, price: e.target.value }))}
-            placeholder="0"
+            placeholder="দাম (৳)"
+            aria-invalid={!!state.errors?.price}
           />
           {state.errors?.price && (
             <p className="text-xs text-destructive">{state.errors.price[0]}</p>
           )}
         </div>
         <div className="space-y-2">
-          <Label htmlFor="compareAtPrice">আগের দাম (ঐচ্ছিক)</Label>
           <Input
             id="compareAtPrice"
             name="compareAtPrice"
@@ -258,14 +251,14 @@ export function SellerProductForm({
             step="0.01"
             value={values.compareAtPrice}
             onChange={(e) => setValues((prev) => ({ ...prev, compareAtPrice: e.target.value }))}
-            placeholder="0"
+            placeholder="আগের দাম"
+            aria-invalid={!!state.errors?.compareAtPrice}
           />
           {state.errors?.compareAtPrice && (
             <p className="text-xs text-destructive">{state.errors.compareAtPrice[0]}</p>
           )}
         </div>
         <div className="space-y-2">
-          <Label htmlFor="stock">স্টক</Label>
           <Input
             id="stock"
             name="stock"
@@ -274,7 +267,8 @@ export function SellerProductForm({
             step="1"
             value={values.stock}
             onChange={(e) => setValues((prev) => ({ ...prev, stock: e.target.value }))}
-            placeholder="1"
+            placeholder="স্টক / কনটিটি"
+            aria-invalid={!!state.errors?.stock}
           />
           {state.errors?.stock && (
             <p className="text-xs text-destructive">{state.errors.stock[0]}</p>
@@ -283,14 +277,14 @@ export function SellerProductForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="description">বিবরণ</Label>
         <Textarea
           id="description"
           name="description"
           rows={4}
           value={values.description}
           onChange={(e) => setValues((prev) => ({ ...prev, description: e.target.value }))}
-          placeholder="প্রোডাক্টের বিস্তারিত — কাপড়, সাইজ, রঙ, ডেলিভারি সময়..."
+          placeholder="বিবরণ"
+          aria-invalid={!!state.errors?.description}
         />
         {state.errors?.description && (
           <p className="text-xs text-destructive">{state.errors.description[0]}</p>
@@ -303,6 +297,7 @@ export function SellerProductForm({
         value={values.imageUrls}
         onValueChange={(v) => setValues((prev) => ({ ...prev, imageUrls: v }))}
         error={state.errors?.imageUrls?.[0]}
+        uploadOnly
       />
 
       <div className="flex items-center gap-3 pt-1">

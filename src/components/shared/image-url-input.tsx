@@ -1,20 +1,42 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Upload } from "lucide-react";
+import { Upload, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 
 // পিসি থেকে ছবি আপলোড করে তার URL ফেরত দেয় — একাধিক জায়গায় দরকার হয়
-export async function uploadImageFile(file: File): Promise<string> {
-  const fd = new FormData();
-  fd.append("file", file);
-  const res = await fetch("/api/upload", { method: "POST", body: fd });
-  const data = (await res.json()) as { url?: string; error?: string };
-  if (!res.ok || !data.url) throw new Error(data.error ?? "আপলোড ব্যর্থ হয়েছে");
-  return data.url;
+export function uploadImageFile(
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const fd = new FormData();
+    fd.append("file", file);
+    xhr.open("POST", "/api/upload");
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && onProgress) {
+        onProgress(Math.round((e.loaded / e.total) * 100));
+      }
+    };
+    xhr.onload = () => {
+      try {
+        const data = JSON.parse(xhr.responseText) as { url?: string; error?: string };
+        if (xhr.status >= 200 && xhr.status < 300 && data.url) {
+          resolve(data.url);
+        } else {
+          reject(new Error(data.error ?? "আপলোড ব্যর্থ হয়েছে"));
+        }
+      } catch {
+        reject(new Error("আপলোড ব্যর্থ হয়েছে"));
+      }
+    };
+    xhr.onerror = () => reject(new Error("আপলোড ব্যর্থ হয়েছে"));
+    xhr.send(fd);
+  });
 }
 
 // ছবির URL ইনপুট + লোকাল ফাইল আপলোড বাটন — অ্যাডমিন ও সেলার ফর্মে শেয়ার্ড
@@ -32,6 +54,7 @@ export function ImageUrlInput({
   dropzone = false,
   placeholder,
   hideLabel = false,
+  uploadOnly = false,
 }: {
   id: string;
   name: string;
@@ -46,19 +69,23 @@ export function ImageUrlInput({
   placeholder?: string;
   /** উপরের লেবেল না দেখিয়ে শুধু ইনপুট দেখাবে */
   hideLabel?: boolean;
+  /** শুধু আপলোড বাটন দেখাবে, ম্যানুয়াল URL ইনপুট (textarea) লুকাবে */
+  uploadOnly?: boolean;
 }) {
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const fieldRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
   const controlled = onValueChange !== undefined;
   const bigPicker = dropzone && single;
 
-  async function handleUpload(file: File) {
+    async function handleUpload(file: File) {
     setUploading(true);
+    setUploadProgress(0);
     setUploadError(null);
     try {
-      const url = await uploadImageFile(file);
+      const url = await uploadImageFile(file, (pct) => setUploadProgress(pct));
 
       const current = (controlled ? (value ?? "") : (fieldRef.current?.value ?? "")).trim();
       const next = single ? url : current ? `${current}\n${url}` : url;
@@ -76,6 +103,7 @@ export function ImageUrlInput({
       setUploadError(e instanceof Error ? e.message : "আপলোড ব্যর্থ হয়েছে");
     } finally {
       setUploading(false);
+      setUploadProgress(null);
     }
   }
 
@@ -98,14 +126,17 @@ export function ImageUrlInput({
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between gap-3">
-        {!hideLabel && (
+        {!hideLabel && !uploadOnly && (
           <Label htmlFor={id}>{single ? "ছবির লিংক" : "ছবির লিংক (প্রতি লাইনে একটি)"}</Label>
         )}
         <div className="flex items-center gap-2">
           {uploadError && <span className="text-xs text-destructive">{uploadError}</span>}
           {bigPicker ? (
             uploading ? (
-              <span className="text-xs text-muted-foreground">আপলোড হচ্ছে...</span>
+              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Loader2 className="size-3.5 animate-spin" />
+                {`আপলোড হচ্ছে... ${uploadProgress ?? 0}%`}
+              </span>
             ) : null
           ) : (
             <Button
@@ -115,8 +146,14 @@ export function ImageUrlInput({
               disabled={uploading}
               onClick={() => fileRef.current?.click()}
             >
-              <Upload className="size-4" />
-              {uploading ? "আপলোড হচ্ছে..." : "ছবি আপলোড"}
+              {uploading ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Upload className="size-4" />
+              )}
+              {uploading
+                ? `আপলোড হচ্ছে... ${uploadProgress ?? 0}%`
+                : "ছবি আপলোড"}
             </Button>
           )}
         </div>
@@ -154,7 +191,7 @@ export function ImageUrlInput({
             )}
             <span className="text-xs font-medium text-muted-foreground">
               {uploading
-                ? "আপলোড হচ্ছে..."
+                ? `আপলোড হচ্ছে... ${uploadProgress ?? 0}%`
                 : value?.trim()
                   ? "পিসি থেকে অন্য ছবি বাছুন (বা এখানে ড্র্যাগ করুন)"
                   : "পিসি থেকে ছবি বাছুন (বা এখানে ড্র্যাগ করুন)"}
@@ -199,6 +236,17 @@ export function ImageUrlInput({
           name={name}
           placeholder={placeholder ?? "https://example.com/banner.jpg"}
         />
+      ) : uploadOnly ? (
+        controlled ? (
+          <input type="hidden" name={name} value={value ?? ""} readOnly />
+        ) : (
+          <input
+            type="hidden"
+            ref={fieldRef as React.Ref<HTMLInputElement>}
+            name={name}
+            defaultValue={defaultValue ?? ""}
+          />
+        )
       ) : (
         <Textarea
           {...(controlled
@@ -207,7 +255,7 @@ export function ImageUrlInput({
           id={id}
           name={name}
           rows={3}
-          placeholder={"https://example.com/image1.jpg\nhttps://example.com/image2.jpg"}
+          placeholder=""
         />
       )}
       {error && <p className="mt-1 text-xs text-destructive">{error}</p>}

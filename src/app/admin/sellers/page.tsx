@@ -7,7 +7,7 @@ import {
 } from "@/lib/actions/admin";
 import SellerDeleteButton from "@/components/admin/seller-delete-button";
 import SellerRejectButton from "@/components/admin/seller-reject-button";
-import SellerDetailButton from "@/components/admin/seller-detail-button";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -89,7 +89,9 @@ export default async function AdminSellersPage() {
               return (
               <TableRow key={s.id}>
                 <TableCell>
-                  <p className="font-medium">{s.shop?.name ?? "—"}</p>
+                  <Link href={`/admin/sellers/${s.id}`} className="font-medium hover:underline">
+                    {s.shop?.name ?? "—"}
+                  </Link>
                   <p className="text-xs text-muted-foreground">
                     আবেদন: {new Intl.DateTimeFormat("bn-BD", { dateStyle: "medium" }).format(s.createdAt)}
                   </p>
@@ -118,28 +120,9 @@ export default async function AdminSellersPage() {
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-2">
-                    <SellerDetailButton
-                      seller={{
-                        shopName: s.shop?.name ?? null,
-                        description: s.shop?.description ?? null,
-                        address: s.shop?.address ?? null,
-                        ownerName: s.user.name,
-                        email: s.user.email,
-                        phone: s.user.phone,
-                        bkashNumber: s.bkashNumber,
-                        bankName: s.bankName,
-                        bankAccountName: s.bankAccountName,
-                        bankAccountNo: s.bankAccountNo,
-                        appliedAt: new Intl.DateTimeFormat("bn-BD", {
-                          dateStyle: "medium",
-                        }).format(s.createdAt),
-                        status: s.status,
-                        statusLabel:
-                          STATUS_LABELS[s.status] ?? s.status,
-                        rejectionReason: s.rejectionReason,
-                        productCount: s._count.products,
-                      }}
-                    />
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/admin/sellers/${s.id}`}>বিস্তারিত</Link>
+                    </Button>
                     {isDeleted ? (
                       <form action={reactivateSeller.bind(null, s.id)}>
                         <Button type="submit" size="sm" variant="outline">

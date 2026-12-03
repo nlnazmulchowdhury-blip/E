@@ -103,6 +103,7 @@ export async function approveProduct(id: string) {
   });
   await logAudit(adminId, "APPROVE", "PRODUCT", id);
   revalidatePath("/admin/products");
+  revalidatePath("/admin/sellers", "layout");
   revalidatePath("/");
 }
 
@@ -114,6 +115,7 @@ export async function rejectProduct(id: string) {
   });
   await logAudit(adminId, "REJECT", "PRODUCT", id);
   revalidatePath("/admin/products");
+  revalidatePath("/admin/sellers", "layout");
 }
 
 export async function setProductStatus(id: string, status: "APPROVED" | "REJECTED" | "INACTIVE") {
@@ -121,6 +123,7 @@ export async function setProductStatus(id: string, status: "APPROVED" | "REJECTE
   await prisma.product.update({ where: { id }, data: { status } });
   await logAudit(adminId, "STATUS_CHANGE", "PRODUCT", id, { status });
   revalidatePath("/admin/products");
+  revalidatePath("/admin/sellers", "layout");
 }
 
 // ===== সেলার ম্যানেজমেন্ট =====
@@ -163,6 +166,7 @@ export async function approveSeller(id: string) {
     `আপনার শপ "${profile.shop?.name ?? "নতুন শপ"}" অনুমোদিত হয়েছে — এখন সেলার প্যানেল থেকে প্রোডাক্ট যোগ করতে পারবেন।`
   );
   revalidatePath("/admin/sellers");
+  revalidatePath(`/admin/sellers/${id}`);
 }
 
 export async function rejectSeller(id: string, reason: string) {
@@ -187,6 +191,7 @@ export async function rejectSeller(id: string, reason: string) {
     `দুঃখিত, আপনার শপের আবেদনটি বাতিল করা হয়েছে। কারণ: ${trimmedReason} তথ্য ঠিক করে আবার আবেদন করতে পারবেন।`
   );
   revalidatePath("/admin/sellers");
+  revalidatePath(`/admin/sellers/${id}`);
 }
 
 export async function suspendSeller(id: string) {
@@ -202,6 +207,7 @@ export async function suspendSeller(id: string) {
     "আপনার শপ সাময়িকভাবে স্থগিত করা হয়েছে। বিস্তারিত জানতে সাপোর্টে যোগাযোগ করুন।"
   );
   revalidatePath("/admin/sellers");
+  revalidatePath(`/admin/sellers/${id}`);
 }
 
 export async function reactivateSeller(id: string) {
@@ -227,6 +233,7 @@ export async function reactivateSeller(id: string) {
     "আপনার শপ আবার সক্রিয় করা হয়েছে — সেলার প্যানেলে স্বাগতম।"
   );
   revalidatePath("/admin/sellers");
+  revalidatePath(`/admin/sellers/${id}`);
 }
 
 // Soft delete — অর্ডার/লেনদেন/কমিশন রেকর্ড অক্ষত থাকে, শুধু সেলার প্যানেল বন্ধ হয়
@@ -249,6 +256,7 @@ export async function deleteSeller(id: string) {
     softDelete: true,
   });
   revalidatePath("/admin/sellers");
+  revalidatePath(`/admin/sellers/${id}`);
 }
 
 // ===== কাস্টমার ম্যানেজমেন্ট =====
@@ -500,6 +508,7 @@ export async function deleteProduct(id: string) {
   await logAudit(adminId, "DELETE", "PRODUCT", id, { title: existing.title });
 
   revalidatePath("/admin/products");
+  revalidatePath("/admin/sellers", "layout");
   revalidatePath("/");
 }
 
@@ -680,6 +689,7 @@ export async function updateCommissionRate(
   });
 
   revalidatePath("/admin/commission");
+  revalidatePath(`/admin/sellers/${sellerId}`);
   return { message: "কমিশন হার আপডেট হয়েছে" };
 }
 

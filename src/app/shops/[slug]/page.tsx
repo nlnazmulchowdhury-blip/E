@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { Store, MapPin, Package, Star, Calendar, ShieldCheck, RefreshCw, MessageCircle } from "lucide-react";
+import { Store, MapPin, Star, Calendar, ShieldCheck, RefreshCw, MessageCircle } from "lucide-react";
 import { getShopBySlug, getShopProducts } from "@/lib/data";
 import { ProductCard } from "@/components/product/product-card";
 
@@ -57,10 +57,10 @@ export default async function ShopPage({
           <img
             src={shop.bannerUrl}
             alt={shop.name}
-            className="h-40 w-full object-cover sm:h-52 md:h-64"
+            className="aspect-[3/1] w-full object-cover"
           />
         ) : (
-          <div className="flex h-40 w-full items-center justify-center bg-gradient-to-r from-primary/20 via-primary/10 to-primary/5 sm:h-52 md:h-64">
+          <div className="flex aspect-[3/1] w-full items-center justify-center bg-gradient-to-r from-primary/20 via-primary/10 to-primary/5">
             <span className="text-2xl font-bold text-primary/40">{shop.name}</span>
           </div>
         )}
@@ -95,8 +95,8 @@ export default async function ShopPage({
                   >
                     {Array.from({ length: 12 }).map((_, i) => {
                       const a = (i * 30 * Math.PI) / 180;
-                      const cx = 12 + 8.5 * Math.cos(a);
-                      const cy = 12 + 8.5 * Math.sin(a);
+                      const cx = Number((12 + 8.5 * Math.cos(a)).toFixed(4));
+                      const cy = Number((12 + 8.5 * Math.sin(a)).toFixed(4));
                       return (
                         <circle
                           key={i}
@@ -131,10 +131,6 @@ export default async function ShopPage({
                 <span className="ml-1 font-semibold text-foreground">{weightedRating.toFixed(1)}</span>
               </span>
               <span>{totalReviews} reviews</span>
-              <span className="flex items-center gap-1">
-                <Package className="size-3.5" />
-                {profile._count.products}টি প্রোডাক্ট
-              </span>
             </div>
           </div>
 
@@ -182,7 +178,7 @@ export default async function ShopPage({
       <section className="mt-8">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-xl font-bold">
-            Products ({profile._count.products})
+            Products
           </h2>
           <div className="flex items-center gap-2">
             <span className="text-sm text-muted-foreground">Sort by:</span>

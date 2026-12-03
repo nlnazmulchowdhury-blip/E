@@ -263,8 +263,8 @@ export function ProductForm({
             type="number"
             min="0"
             step="0.01"
-            placeholder="পুরনো দাম (ঐচ্ছিক)"
-            aria-label="পুরনো দাম (ঐচ্ছিক)"
+            placeholder="পুরনো দাম"
+            aria-label="পুরনো দাম"
             value={values.compareAtPrice}
             onChange={(e) =>
               setValues((prev) => ({ ...prev, compareAtPrice: e.target.value }))

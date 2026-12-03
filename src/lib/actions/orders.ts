@@ -246,6 +246,9 @@ export async function updateOrderStatus(orderId: string, status: string) {
   revalidatePath("/seller/orders");
   revalidatePath(`/seller/orders/${orderId}`);
   revalidatePath(`/account/orders/${order.parentId}`);
+  revalidatePath("/seller");
+  revalidatePath("/seller/earnings");
+  if (order.sellerId) revalidatePath(`/admin/sellers/${order.sellerId}`);
 }
 
 export async function cancelOrder(parentOrderId: string) {

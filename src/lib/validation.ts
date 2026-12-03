@@ -48,9 +48,15 @@ export const productSchema = z
     title: z.string().min(3, "প্রোডাক্টের নাম দিন (কমপক্ষে ৩ অক্ষর)").trim(),
     description: z.string().min(10, "বিবরণ দিন (কমপক্ষে ১০ অক্ষর)").trim(),
     price: z.coerce.number().positive("সঠিক দাম দিন"),
-    compareAtPrice: optionalPrice.optional(),
+    compareAtPrice: z.preprocess(
+      (v) => (v === "" || v === null || v === undefined ? undefined : v),
+      z.coerce.number("আগের দাম দিন").positive("সঠিক আগের দাম দিন")
+    ),
     categoryId: z.string().min(1, "ক্যাটাগরি নির্বাচন করুন"),
-    stock: z.coerce.number().int("পূর্ণ সংখ্যা দিন").min(0, "স্টক ০ বা তার বেশি হতে হবে"),
+    stock: z.preprocess(
+      (v) => (v === "" || v === null || v === undefined ? undefined : v),
+      z.coerce.number("স্টক দিন").int("পূর্ণ সংখ্যা দিন").min(0, "স্টক ০ বা তার বেশি হতে হবে")
+    ),
     imageUrls: z
       .string()
       .min(1, "অন্তত একটি ছবির লিংক দিন")

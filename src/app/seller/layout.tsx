@@ -1,15 +1,43 @@
 import Link from "next/link";
-import { LayoutDashboard, Package, ShoppingBag, Wallet, Store } from "lucide-react";
+import {
+  LayoutDashboard,
+  Package,
+  ShoppingBag,
+  BarChart3,
+  Wallet,
+  Users,
+  Megaphone,
+  Ticket,
+  Star,
+  Store,
+  Truck,
+  UserCog,
+  FileText,
+  Bell,
+  Settings,
+  LifeBuoy,
+} from "lucide-react";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 
 const NAV_ITEMS = [
-  { href: "/seller", label: "ড্যাশবোর্ড", icon: LayoutDashboard, exact: true },
-  { href: "/seller/products", label: "প্রোডাক্ট", icon: Package },
-  { href: "/seller/orders", label: "অর্ডার", icon: ShoppingBag },
-  { href: "/seller/earnings", label: "আয় ও ব্যালেন্স", icon: Wallet },
-  { href: "/seller/settings", label: "শপ সেটিংস", icon: Store },
+  { href: "/seller/shop", label: "My Shop", icon: Store },
+  { href: "/seller", label: "Dashboard", icon: LayoutDashboard, exact: true },
+  { href: "/seller/products", label: "Products", icon: Package },
+  { href: "/seller/orders", label: "Orders", icon: ShoppingBag },
+  { href: "/seller/analytics", label: "Analytics", icon: BarChart3 },
+  { href: "/seller/earnings", label: "Income & Wallet", icon: Wallet },
+  { href: "/seller/customers", label: "Customers", icon: Users },
+  { href: "/seller/marketing", label: "Marketing & Promotion", icon: Megaphone },
+  { href: "/seller/coupons", label: "Coupons & Discounts", icon: Ticket },
+  { href: "/seller/reviews", label: "Reviews & Ratings", icon: Star },
+  { href: "/seller/shipping", label: "Shipping", icon: Truck },
+  { href: "/seller/staff", label: "Staff Management", icon: UserCog },
+  { href: "/seller/reports", label: "Reports", icon: FileText },
+  { href: "/seller/notifications", label: "Notifications", icon: Bell },
+  { href: "/seller/settings", label: "Settings", icon: Settings },
+  { href: "/seller/help", label: "Help & Support", icon: LifeBuoy },
 ];
 
 export default async function SellerLayout({

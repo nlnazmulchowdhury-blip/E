@@ -75,7 +75,7 @@ async function AccountMenu() {
         )}
         {hasSellerProfile && (
           <DropdownMenuItem asChild>
-            <Link href="/seller">{t("sellerPanel")}</Link>
+            <Link href="/seller/shop">{t("sellerPanel")}</Link>
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />

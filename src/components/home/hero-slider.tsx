@@ -63,7 +63,7 @@ function Collage({ images }: { images: SlideImage[] }) {
         (img, i) =>
           img && (
             <img
-              key={img.url}
+              key={`${img.url}-${i}`}
               src={img.url}
               alt={img.title}
               loading="lazy"
