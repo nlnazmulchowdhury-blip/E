@@ -271,12 +271,10 @@ export async function getPendingProducts() {
 }
 
 export async function getActiveBanners() {
-  return cached("banners", CACHE_TTL, () =>
-    prisma.banner.findMany({
-      where: { isActive: true },
-      orderBy: [{ position: "asc" }, { sortOrder: "asc" }],
-    })
-  );
+  return prisma.banner.findMany({
+    where: { isActive: true },
+    orderBy: [{ position: "asc" }, { sortOrder: "asc" }],
+  });
 }
 
 export async function getAdminStats() {
@@ -316,6 +314,9 @@ export async function getShopBySlug(slug: string) {
             select: { products: { where: { status: "APPROVED", deletedAt: null } } },
           },
         },
+      },
+      _count: {
+        select: { followers: true },
       },
     },
   });

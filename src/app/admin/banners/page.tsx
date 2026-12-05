@@ -21,7 +21,7 @@ export default async function AdminBannersPage() {
   ]);
 
   const heroBanners = banners
-    .filter((b) => b.position === "HERO" && b.isActive)
+    .filter((b) => b.position === "HERO")
     .map((b) => ({
       id: b.id,
       title: b.title,

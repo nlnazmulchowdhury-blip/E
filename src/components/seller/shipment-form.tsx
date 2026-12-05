@@ -1,0 +1,132 @@
+"use client";
+
+import { useActionState } from "react";
+import { PackagePlus, Truck } from "lucide-react";
+import {
+  saveSellerShipment,
+  type ShippingState,
+} from "@/lib/actions/seller-shipping";
+import type { ShippingProvider } from "@/lib/shipping";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+export function ShipmentForm({
+  orders,
+  providers,
+}: {
+  orders: {
+    id: string;
+    orderNumber: string;
+    customerName: string;
+    itemCount: number;
+  }[];
+  providers: { value: ShippingProvider; label: string }[];
+}) {
+  const [state, formAction, pending] = useActionState<ShippingState, FormData>(
+    saveSellerShipment,
+    {}
+  );
+
+  return (
+    <form action={formAction} className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="sm:col-span-2">
+          <Label htmlFor="shipment-order">অর্ডার নির্বাচন করুন</Label>
+          <select
+            id="shipment-order"
+            name="orderId"
+            required
+            defaultValue=""
+            className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+          >
+            <option value="">— অর্ডার নির্বাচন করুন —</option>
+            {orders.map((order) => (
+              <option key={order.id} value={order.id}>
+                {order.orderNumber} — {order.customerName} ({order.itemCount} আইটেম)
+              </option>
+            ))}
+          </select>
+          {state.errors?.orderId && (
+            <p className="mt-1 text-xs text-destructive">{state.errors.orderId[0]}</p>
+          )}
+          {orders.length === 0 && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              শিপমেন্ট তৈরির জন্য নতুন অর্ডার নেই।
+            </p>
+          )}
+        </div>
+
+        <div>
+          <Label htmlFor="shipment-partner">ডেলিভারি পার্টনার</Label>
+          <select
+            id="shipment-partner"
+            name="partner"
+            required
+            defaultValue={providers[0]?.value ?? "INHOUSE"}
+            className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+          >
+            {providers.map((provider) => (
+              <option key={provider.value} value={provider.value}>
+                {provider.label}
+              </option>
+            ))}
+          </select>
+          {state.errors?.partner && (
+            <p className="mt-1 text-xs text-destructive">{state.errors.partner[0]}</p>
+          )}
+        </div>
+
+        <div>
+          <Label htmlFor="shipment-cost">শিপিং খরচ (৳)</Label>
+          <Input
+            id="shipment-cost"
+            name="cost"
+            type="number"
+            min="0"
+            step="0.01"
+            defaultValue="0"
+          />
+          {state.errors?.cost && (
+            <p className="mt-1 text-xs text-destructive">{state.errors.cost[0]}</p>
+          )}
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="shipment-tracking">ট্র্যাকিং নম্বর</Label>
+          <Input
+            id="shipment-tracking"
+            name="trackingCode"
+            placeholder="যেমন: PTH-2026-000123"
+            minLength={4}
+            maxLength={60}
+            required
+          />
+          {state.errors?.trackingCode && (
+            <p className="mt-1 text-xs text-destructive">
+              {state.errors.trackingCode[0]}
+            </p>
+          )}
+        </div>
+        <div className="flex items-end">
+          <Button type="submit" disabled={pending || orders.length === 0}>
+            {pending ? (
+              <Truck className="size-4 animate-pulse" />
+            ) : (
+              <PackagePlus className="size-4" />
+            )}
+            {pending ? "তৈরি হচ্ছে..." : "Create Shipment"}
+          </Button>
+        </div>
+      </div>
+
+      {state.message && !state.errors && (
+        <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+          {state.message}
+        </p>
+      )}
+    </form>
+  );
+}

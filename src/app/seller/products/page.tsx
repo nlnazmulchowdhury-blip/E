@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Eye, EyeOff, Plus } from "lucide-react";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { deleteSellerProduct } from "@/lib/actions/seller";
+import { deleteSellerProduct, toggleSellerProductVisibility } from "@/lib/actions/seller";
+import { ProductSearch } from "@/components/seller/product-search";
 import { formatBDT } from "@/lib/format";
 import { stockOf } from "@/lib/inventory";
 import { Button } from "@/components/ui/button";
@@ -25,16 +26,17 @@ const STATUS_LABELS: Record<string, string> = {
   PENDING: "অনুমোদন অপেক্ষায়",
   APPROVED: "অনুমোদিত",
   REJECTED: "বাতিল",
-  INACTIVE: "নিষ্ক্রিয়",
+  INACTIVE: "লুকানো",
 };
 
 export default async function SellerProductsPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ filter?: string }>;
+  searchParams?: Promise<{ filter?: string; q?: string }>;
 }) {
   const sp = (await searchParams) ?? {};
   const filter = sp.filter ?? "all";
+  const q = (sp.q ?? "").trim();
 
   const session = await auth();
   if (!session?.user) redirect("/login");
@@ -57,6 +59,8 @@ export default async function SellerProductsPage({
     if (filter === "pending") return p.status === "PENDING";
     if (filter === "rejected") return p.status === "REJECTED";
     if (filter === "out_of_stock") return stockOf(p.inventory) <= 0;
+    if (filter === "hidden") return p.status === "INACTIVE";
+    if (q && !p.title.toLowerCase().includes(q.toLowerCase())) return false;
     return true;
   });
 
@@ -74,6 +78,18 @@ export default async function SellerProductsPage({
         </Button>
       </div>
 
+      <div className="mb-4 flex items-center gap-2">
+        <ProductSearch initialQ={q} filter={filter} />
+        {q && (
+          <Link
+            href={filter === "all" ? "/seller/products" : `/seller/products?filter=${filter}`}
+            className="text-sm text-muted-foreground hover:text-foreground"
+          >
+            মুছুন
+          </Link>
+        )}
+      </div>
+
       <div className="mb-4 flex flex-wrap gap-2">
         {[
           { key: "all", label: "সব" },
@@ -81,10 +97,19 @@ export default async function SellerProductsPage({
           { key: "pending", label: "অনুমোদন অপেক্ষায়" },
           { key: "out_of_stock", label: "স্টক শেষ" },
           { key: "rejected", label: "বাতিল" },
+          { key: "hidden", label: "লুকানো" },
         ].map((t) => (
           <Link
             key={t.key}
-            href={t.key === "all" ? "/seller/products" : `/seller/products?filter=${t.key}`}
+            href={
+              t.key === "all"
+                ? q
+                  ? `/seller/products?q=${encodeURIComponent(q)}`
+                  : "/seller/products"
+                : q
+                  ? `/seller/products?filter=${t.key}&q=${encodeURIComponent(q)}`
+                  : `/seller/products?filter=${t.key}`
+            }
             className={`rounded-full border px-3 py-1 text-sm transition ${
               filter === t.key
                 ? "border-primary bg-primary text-primary-foreground"
@@ -146,6 +171,22 @@ export default async function SellerProductsPage({
                       <Button asChild size="sm" variant="outline">
                         <Link href={`/seller/products/${p.id}/edit`}>এডিট</Link>
                       </Button>
+                      {p.status === "APPROVED" && (
+                        <form action={toggleSellerProductVisibility.bind(null, p.id)}>
+                          <Button type="submit" size="sm" variant="outline">
+                            <EyeOff className="size-4" />
+                            লুকাও
+                          </Button>
+                        </form>
+                      )}
+                      {p.status === "INACTIVE" && (
+                        <form action={toggleSellerProductVisibility.bind(null, p.id)}>
+                          <Button type="submit" size="sm" variant="outline">
+                            <Eye className="size-4" />
+                            দেখাও
+                          </Button>
+                        </form>
+                      )}
                       <form action={deleteSellerProduct.bind(null, p.id)}>
                         <Button type="submit" size="sm" variant="destructive">
                           ডিলিট

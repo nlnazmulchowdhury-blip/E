@@ -123,7 +123,7 @@ export function ProductGallery({
       <div className="relative min-w-0 flex-1 overflow-hidden rounded-2xl bg-white">
         <div
           ref={containerRef}
-          className="relative mx-auto w-[90%] overflow-hidden rounded-2xl border bg-white shadow-sm sm:w-full sm:max-w-[380px] md:max-w-[440px] lg:max-w-[540px] aspect-[5/4] [@media(min-height:680px)]:aspect-[271/286]"
+          className="group relative mx-auto w-[90%] overflow-hidden rounded-2xl border bg-white shadow-sm sm:w-full sm:max-w-[380px] md:max-w-[440px] lg:max-w-[540px] aspect-[5/4] [@media(min-height:680px)]:aspect-[271/286]"
           style={{ touchAction: "pan-y", cursor: dragging ? "grabbing" : "grab" }}
           onTouchStart={onTouchStart}
           onTouchMove={onTouchMove}
@@ -161,17 +161,17 @@ export function ProductGallery({
                 type="button"
                 onClick={prev}
                 aria-label="আগের ছবি"
-                className="absolute left-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center text-blue-500 drop-shadow-sm transition-colors hover:text-blue-700 md:size-9 z-10"
+                className="absolute left-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-transparent text-gray-800 transition opacity-5 hover:opacity-100 hover:bg-black/10 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:size-9 z-10 md:group-hover:opacity-100"
               >
-                <ChevronLeft className="size-6 md:size-7" strokeWidth={2.5} />
+                <ChevronLeft className="size-4 md:size-5 text-gray-800 drop-shadow-sm" />
               </button>
               <button
                 type="button"
                 onClick={next}
                 aria-label="পরের ছবি"
-                className="absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center text-blue-500 drop-shadow-sm transition-colors hover:text-blue-700 md:size-9 z-10"
+                className="absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-transparent text-gray-800 transition opacity-5 hover:opacity-100 hover:bg-black/10 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:size-9 z-10 md:group-hover:opacity-100"
               >
-                <ChevronRight className="size-6 md:size-7" strokeWidth={2.5} />
+                <ChevronRight className="size-4 md:size-5 text-gray-800 drop-shadow-sm" />
               </button>
             </>
           )}

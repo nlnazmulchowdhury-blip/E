@@ -22,6 +22,12 @@ export default async function SellerShopPage() {
 
   const products = await getShopProducts(profile.id);
 
+  const followerRows = await prisma.order.groupBy({
+    by: ["userId"],
+    where: { sellerId: profile.id },
+  });
+  const followerCount = followerRows.length;
+
   const totalReviews = products.reduce((s, p) => s + (p.ratingCount ?? 0), 0);
   const weightedRating = totalReviews
     ? products.reduce((s, p) => s + (p.ratingAvg ?? 0) * (p.ratingCount ?? 0), 0) / totalReviews
@@ -45,6 +51,7 @@ export default async function SellerShopPage() {
         weightedRating={weightedRating}
         totalReviews={totalReviews}
         productCount={products.length}
+        followerCount={followerCount}
         joinedYear={profile.createdAt ? new Date(profile.createdAt).getFullYear() : null}
       />
 

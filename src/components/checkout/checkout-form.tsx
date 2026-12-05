@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { MapPin, Plus } from "lucide-react";
 import { placeOrder, type CheckoutState } from "@/lib/actions/checkout";
 import { addAddressAction, type AddressState } from "@/lib/actions/address";
@@ -37,21 +37,35 @@ export function CheckoutForm({ addresses }: { addresses: Address[] }) {
     addAddressAction,
     {}
   );
+  const [localAddresses, setLocalAddresses] = useState(addresses);
+  useEffect(() => {
+    setLocalAddresses(addresses);
+  }, [addresses]);
+
   const [showAddressForm, setShowAddressForm] = useState(addresses.length === 0);
   const [selectedAddress, setSelectedAddress] = useState("");
   // অ্যাড্রেস সেভের পরে প্রপ আপডেট হলেও স্টেট আপডেট হয় না —
   // ডিফল্ট/প্রথম ঠিকানা অটো-সিলেক্ট রাখি যাতে অর্ডার বাটন আটকে না থাকে
   const effectiveAddressId =
     selectedAddress ||
-    addresses.find((a) => a.isDefault)?.id ||
-    addresses[0]?.id ||
+    localAddresses.find((a) => a.isDefault)?.id ||
+    localAddresses[0]?.id ||
     "";
 
-  // ঠিকানা সেভ সফল হলে ফর্ম বন্ধ — effect ছাড়া render-time sync
+  // ঠিকানা সেভ সফল হলে ফর্ম বন্ধ ও নতুন ঠিকানা লোকাল স্টেটে যোগ
   const [lastAddressMessage, setLastAddressMessage] = useState(addrState.message);
   if (addrState.message !== lastAddressMessage) {
     setLastAddressMessage(addrState.message);
-    if (addrState.message === "ঠিকানা যোগ হয়েছে") setShowAddressForm(false);
+    if (addrState.message === "ঠিকানা যোগ হয়েছে") {
+      setShowAddressForm(false);
+      if (addrState.address) {
+        setLocalAddresses((prev) => {
+          if (prev.some((a) => a.id === addrState.address!.id)) return prev;
+          return [addrState.address!, ...prev];
+        });
+        setSelectedAddress(addrState.address.id);
+      }
+    }
   }
 
   return (
@@ -72,9 +86,9 @@ export function CheckoutForm({ addresses }: { addresses: Address[] }) {
           </Button>
         </div>
 
-        {addresses.length > 0 && (
+        {localAddresses.length > 0 && (
           <div className="space-y-3">
-            {addresses.map((a) => (
+            {localAddresses.map((a) => (
               <label
                 key={a.id}
                 className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors ${

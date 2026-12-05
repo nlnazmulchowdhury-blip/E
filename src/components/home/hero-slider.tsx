@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ShoppingBag, Zap } from "lucide-react";
+import { ShoppingBag, Zap, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -34,7 +34,7 @@ function Collage({ images }: { images: SlideImage[] }) {
     <div className="relative hidden h-56 w-80 shrink-0 md:block lg:h-72 lg:w-[26rem]">
       <div
         aria-hidden
-        className="absolute right-2 top-1/2 size-56 -translate-y-1/2 rounded-full bg-brand/25 blur-2xl lg:size-64"
+        className="absolute right-0 top-1/2 size-56 -translate-y-1/2 rounded-full bg-brand/25 blur-2xl lg:size-64"
       />
       <div
         aria-hidden
@@ -162,7 +162,10 @@ export function HeroSlider({ images, banners, device }: { images: SlideImage[]; 
   const [dragging, setDragging] = useState(false);
   const [noAnim, setNoAnim] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [animating, setAnimating] = useState(false);
+  const animTimer = useRef<number | null>(null);
   const dragStartX = useRef<number | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
 
   const logicalIndex = total === 0 ? 0 : pos === 0 ? total - 1 : pos === total + 1 ? 0 : pos - 1;
 
@@ -171,6 +174,12 @@ export function HeroSlider({ images, banners, device }: { images: SlideImage[]; 
     const id = requestAnimationFrame(() => setNoAnim(false));
     return () => cancelAnimationFrame(id);
   }, [noAnim]);
+
+  useEffect(() => {
+    return () => {
+      if (animTimer.current) window.clearTimeout(animTimer.current);
+    };
+  }, []);
 
   const settleLoop = () => {
     if (pos === 0) {
@@ -183,10 +192,10 @@ export function HeroSlider({ images, banners, device }: { images: SlideImage[]; 
   };
 
   useEffect(() => {
-    if (paused || dragging || total <= 1) return;
+    if (paused || dragging || animating || total <= 1) return;
     const timer = setInterval(() => setPos((p) => Math.min(p + 1, total + 1)), SLIDE_INTERVAL);
     return () => clearInterval(timer);
-  }, [paused, dragging, total]);
+  }, [paused, dragging, animating, total]);
 
   useEffect(() => {
     if (!dragging) return;
@@ -201,7 +210,9 @@ export function HeroSlider({ images, banners, device }: { images: SlideImage[]; 
       setDragX(0);
       if (start === null) return;
       const dx = e.clientX - start;
-      if (Math.abs(dx) < 40) return;
+      const containerWidth = containerRef.current?.getBoundingClientRect().width ?? containerRef.current?.clientWidth ?? 0;
+      const threshold = containerWidth > 0 ? containerWidth / 2 : 40;
+      if (Math.abs(dx) < threshold) return;
       if (dx < 0) setPos((p) => Math.min(p + 1, total + 1));
       else setPos((p) => Math.max(p - 1, 0));
     };
@@ -215,21 +226,62 @@ export function HeroSlider({ images, banners, device }: { images: SlideImage[]; 
     };
   }, [dragging, total]);
 
+  if (total === 0) return null;
+
   const loopSlides = [slides[slides.length - 1], ...slides, slides[0]];
 
   return (
     <section className="border-b bg-white" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
       <div className="mx-auto max-w-7xl px-4 py-4 md:py-6">
         <div
-          className={cn("overflow-hidden select-none", dragging ? "cursor-grabbing" : "cursor-grab")}
+                    ref={containerRef}
+          className={cn("group relative overflow-hidden select-none", dragging ? "cursor-grabbing" : "cursor-grab")}
           onPointerDown={(e) => {
+            if ((e.target as HTMLElement).closest("button")) return;
             dragStartX.current = e.clientX;
             setDragging(true);
             setPaused(true);
           }}
         >
+          {/* Left / Right navigation arrows */}
+          <button
+            type="button"
+            aria-label="Previous slide"
+            onClick={() => {
+              if (animating || total <= 1) return;
+              setAnimating(true);
+              if (animTimer.current) window.clearTimeout(animTimer.current);
+              setNoAnim(false);
+              setPos((p) => Math.max(p - 1, 0));
+              animTimer.current = window.setTimeout(() => {
+                setAnimating(false);
+                animTimer.current = null;
+              }, 600);
+            }}
+            className="absolute left-0 top-1/2 z-20 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-transparent text-gray-800 transition opacity-5 hover:opacity-100 hover:bg-black/10 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:left-3 md:size-9 md:group-hover:opacity-100"
+          >
+            <ChevronLeft className="size-4 md:size-5 text-gray-800 drop-shadow-sm" />
+          </button>
+          <button
+            type="button"
+            aria-label="Next slide"
+            onClick={() => {
+              if (animating || total <= 1) return;
+              setAnimating(true);
+              if (animTimer.current) window.clearTimeout(animTimer.current);
+              setNoAnim(false);
+              setPos((p) => Math.min(p + 1, total + 1));
+              animTimer.current = window.setTimeout(() => {
+                setAnimating(false);
+                animTimer.current = null;
+              }, 600);
+            }}
+            className="absolute right-0 top-1/2 z-20 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-transparent text-gray-800 transition opacity-5 hover:opacity-100 hover:bg-black/10 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:right-3 md:size-9 md:group-hover:opacity-100"
+          >
+            <ChevronRight className="size-4 md:size-5 text-gray-800 drop-shadow-sm" />
+          </button>
           <div
-            className="flex"
+            className="flex items-start"
             style={{
               transform: `translateX(calc(${-pos * 100}% + ${dragX}px))`,
               transition: dragging || noAnim ? "none" : "transform 550ms cubic-bezier(0.22, 1, 0.36, 1)",
@@ -242,7 +294,7 @@ export function HeroSlider({ images, banners, device }: { images: SlideImage[]; 
               if (slide.image) {
                 const hasText = !!(slide.headline || slide.sub || slide.cta);
                 const banner = (
-                  <div className="relative overflow-hidden rounded-2xl bg-[#f5f6f8]">
+                  <div className="relative overflow-hidden rounded-2xl bg-[#f5f6f8] h-auto md:h-[21rem] lg:h-[24rem]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={slide.image.url}
@@ -250,24 +302,31 @@ export function HeroSlider({ images, banners, device }: { images: SlideImage[]; 
                       loading={i === 1 ? "eager" : "lazy"}
                       fetchPriority={i === 1 ? "high" : undefined}
                       decoding="async"
-                      className={cn("absolute inset-0 h-full w-full", hasText ? "object-contain" : "object-cover")}
+                      className={cn(
+                        "block w-full h-auto object-contain md:absolute md:inset-0 md:h-full md:w-full",
+                        hasText ? "md:object-contain" : "md:object-cover"
+                      )}
                     />
-                    {hasText && <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-black/10" />}
-                                          <div className={cn("relative z-10 grid items-center px-6 py-8", device === "mobile" ? "h-[16rem]" : device === "tablet" ? "h-[21rem] px-10 py-10" : device === "desktop" ? "h-[24rem] px-10 py-10" : "h-[16rem] md:h-[21rem] md:px-10 md:py-10 lg:h-[24rem]")}>
-                      <div className="max-w-xl space-y-4 md:space-y-5">
-                        {slide.headline ? (
-                          <Heading className={cn("font-bold leading-tight text-white", device === "mobile" ? "text-2xl" : device === "tablet" ? "text-4xl" : device === "desktop" ? "text-5xl" : "text-2xl md:text-4xl lg:text-5xl")}>
-                            {slide.headline}
-                          </Heading>
-                        ) : null}
-                        {slide.sub ? (
-                          <p className={cn("text-white/90", device === "mobile" ? "text-sm" : device === "tablet" ? "text-base" : device === "desktop" ? "text-lg" : "text-sm md:text-base lg:text-lg")}>{slide.sub}</p>
-                        ) : null}
-                        {slide.cta ? (
-                          <div className="flex flex-wrap items-center gap-3 pt-1">{slide.cta}</div>
-                        ) : null}
-                      </div>
-                    </div>
+                    {hasText && (
+                      <>
+                        <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-black/10" />
+                        <div className={cn("absolute inset-0 z-10 grid items-center px-6 py-8", device === "tablet" ? "px-10 py-10" : device === "desktop" ? "px-10 py-10" : "md:px-10 md:py-10")}>
+                          <div className="max-w-xl space-y-4 md:space-y-5">
+                            {slide.headline ? (
+                              <Heading className={cn("font-bold leading-tight text-white", device === "mobile" ? "text-2xl" : device === "tablet" ? "text-4xl" : device === "desktop" ? "text-5xl" : "text-2xl md:text-4xl lg:text-5xl")}>
+                                {slide.headline}
+                              </Heading>
+                            ) : null}
+                            {slide.sub ? (
+                              <p className={cn("text-white/90", device === "mobile" ? "text-sm" : device === "tablet" ? "text-base" : device === "desktop" ? "text-lg" : "text-sm md:text-base lg:text-lg")}>{slide.sub}</p>
+                            ) : null}
+                            {slide.cta ? (
+                              <div className="flex flex-wrap items-center gap-3 pt-1">{slide.cta}</div>
+                            ) : null}
+                          </div>
+                        </div>
+                      </>
+                    )}
                   </div>
                 );
                 return (
@@ -284,7 +343,7 @@ export function HeroSlider({ images, banners, device }: { images: SlideImage[]; 
               }
               return (
                 <div key={i} className="min-w-0 flex-[0_0_100%]">
-                  <div className="relative overflow-hidden rounded-2xl bg-[#f5f6f8]">
+                  <div className={cn("relative overflow-hidden rounded-2xl bg-[#f5f6f8]", device === "mobile" ? "h-auto" : device === "tablet" ? "h-[21rem]" : device === "desktop" ? "h-[24rem]" : "h-auto md:h-[21rem] lg:h-[24rem]")}>
                     <div
                       aria-hidden
                       className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-brand/15"
@@ -293,7 +352,7 @@ export function HeroSlider({ images, banners, device }: { images: SlideImage[]; 
                       aria-hidden
                       className="pointer-events-none absolute -bottom-20 -left-10 size-56 rounded-full bg-navy/5"
                     />
-                    <div className={cn("relative grid items-center gap-6 px-6 py-8", device === "mobile" ? "h-[16rem]" : device === "tablet" ? "h-[21rem] grid-cols-2 gap-2 px-10 py-10" : device === "desktop" ? "h-[24rem] grid-cols-2 gap-2 px-10 py-10" : "h-[16rem] md:h-[21rem] md:grid-cols-2 md:gap-2 md:px-10 md:py-10 lg:h-[24rem]")}>
+                    <div className={cn("relative grid items-center gap-6 px-6 py-8", device === "mobile" ? "h-auto" : device === "tablet" ? "h-[21rem] grid-cols-2 gap-2 px-10 py-10" : device === "desktop" ? "h-[24rem] grid-cols-2 gap-2 px-10 py-10" : "h-auto md:h-[21rem] md:grid-cols-2 md:gap-2 md:px-10 md:py-10 lg:h-[24rem]")}>
                       <div className="space-y-4 md:space-y-5">
                         <Heading className={cn("font-bold leading-tight text-[#111827]", device === "mobile" ? "text-2xl" : device === "tablet" ? "text-4xl" : device === "desktop" ? "text-5xl" : "text-2xl md:text-4xl lg:text-5xl")}>
                           {slide.headline}
@@ -323,7 +382,7 @@ export function HeroSlider({ images, banners, device }: { images: SlideImage[]; 
                 </div>
               );
             })}
-          </div>
+                    </div>
         </div>
         <div className="mt-4 flex justify-center gap-2">
           {slides.map((_, i) => (
@@ -331,6 +390,7 @@ export function HeroSlider({ images, banners, device }: { images: SlideImage[]; 
               key={i}
               type="button"
               onClick={() => {
+                if (animating) return;
                 setNoAnim(false);
                 setPos(i + 1);
               }}

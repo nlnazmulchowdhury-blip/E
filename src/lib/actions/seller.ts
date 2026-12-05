@@ -337,6 +337,47 @@ export async function deleteSellerProduct(productId: string) {
   revalidatePath("/");
 }
 
+// ===== প্রোডাক্ট লুকানো/দেখানো (সেলার) =====
+// অনুমোদিত প্রোডাক্ট সেলার নিজে সাইট থেকে লুকাতে/দেখাতে পারবে —
+// status INACTIVE (deletedAt null) = লুকানো, APPROVED = সাইটে দৃশ্যমান।
+// soft-delete (deletedAt set) করা প্রোডাক্টে এই অ্যাকশন কাজ করে না।
+export async function toggleSellerProductVisibility(productId: string) {
+  const { profile } = await requireSeller();
+
+  const existing = await prisma.product.findUnique({
+    where: { id: productId, sellerId: profile.id },
+  });
+  if (!existing || existing.deletedAt) {
+    throw new Error("প্রোডাক্ট খুঁজে পাওয়া যায়নি");
+  }
+
+  const nextStatus =
+    existing.status === "APPROVED"
+      ? "INACTIVE"
+      : existing.status === "INACTIVE"
+        ? "APPROVED"
+        : null;
+  if (!nextStatus) {
+    throw new Error("শুধু অনুমোদিত প্রোডাক্ট লুকানো/দেখানো যায়");
+  }
+
+  await prisma.product.update({
+    where: { id: productId },
+    data: { status: nextStatus },
+  });
+
+  revalidatePath("/seller/products");
+  revalidatePath("/");
+}
+
+// সুবিধার্থে এলিয়াস — বিভিন্ন নামে ইম্পোর্ট করা যাবে
+export const toggleProductVisibility = toggleSellerProductVisibility;
+export const toggleProduct = toggleSellerProductVisibility;
+export const hideSellerProduct = toggleSellerProductVisibility;
+export const showSellerProduct = toggleSellerProductVisibility;
+export const hideProduct = toggleSellerProductVisibility;
+export const showProduct = toggleSellerProductVisibility;
+
 // ===== আয় ও উইথড্র =====
 
 export async function requestWithdrawal(

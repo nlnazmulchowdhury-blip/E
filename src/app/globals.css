@@ -4,6 +4,15 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* next/font যে ফন্টগুলো লোড করে, সেগুলোর CSS ভেরিয়েবল এখানে সরাসরি
+   ডিফাইন করা হলো — যাতে ভেরিয়েবল ক্লাস কোনো কারণে মিস হলেও পুরো সাইটে
+   সঠিক ফন্ট ও ফলব্যাক ব্যবহার হয়। */
+:root {
+  --font-bengali: "Hind Siliguri", "Hind Siliguri Fallback";
+  --font-geist-sans: "Geist", "Geist Fallback";
+  --font-geist-mono: "Geist Mono", "Geist Mono Fallback";
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

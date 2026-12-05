@@ -407,6 +407,7 @@ export function BannerPreview({
   const [noAnim, setNoAnim] = useState(false);
   const [paused, setPaused] = useState(false);
   const dragStartX = useRef<number | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
 
   const logicalIndex =
     totalHeroSlides === 0 ? 0 : pos === 0 ? totalHeroSlides - 1 : pos === totalHeroSlides + 1 ? 0 : pos - 1;
@@ -464,7 +465,9 @@ export function BannerPreview({
       setDragX(0);
       if (start === null) return;
       const dx = e.clientX - start;
-      if (Math.abs(dx) < 40) return;
+      const containerWidth = containerRef.current?.getBoundingClientRect().width ?? containerRef.current?.clientWidth ?? 0;
+      const threshold = containerWidth > 0 ? containerWidth / 2 : 40;
+      if (Math.abs(dx) < threshold) return;
       if (dx < 0) setPos((p) => Math.min(p + 1, totalHeroSlides + 1));
       else setPos((p) => Math.max(p - 1, 0));
     };
@@ -523,6 +526,7 @@ export function BannerPreview({
     return (
       <div onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
         <div
+          ref={containerRef}
           className={cn("overflow-hidden select-none", dragging ? "cursor-grabbing" : "cursor-grab")}
           onPointerDown={(e) => {
             dragStartX.current = e.clientX;

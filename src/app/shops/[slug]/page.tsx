@@ -1,6 +1,9 @@
 import { notFound } from "next/navigation";
-import { Store, MapPin, Star, Calendar, ShieldCheck, RefreshCw, MessageCircle } from "lucide-react";
+import { Store, MapPin, Calendar, ShieldCheck, RefreshCw, MessageCircle } from "lucide-react";
 import { getShopBySlug, getShopProducts } from "@/lib/data";
+import { auth } from "@/auth";
+import { prisma } from "@/lib/prisma";
+import { toggleShopFollow } from "@/lib/actions/follow";
 import { ProductCard } from "@/components/product/product-card";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +43,14 @@ export default async function ShopPage({
 
   const products = await getShopProducts(profile.id);
 
+  const session = await auth();
+  const followerCount = shop?._count?.followers ?? 0;
+  const isFollowing = session?.user?.id
+    ? !!(await prisma.shopFollow.findUnique({
+        where: { userId_shopId: { userId: session.user.id, shopId: shop.id } },
+      }))
+    : false;
+
   const totalReviews = products.reduce((s, p) => s + (p.ratingCount ?? 0), 0);
   const weightedRating = totalReviews
     ? products.reduce((s, p) => s + (p.ratingAvg ?? 0) * (p.ratingCount ?? 0), 0) / totalReviews
@@ -69,6 +80,7 @@ export default async function ShopPage({
       {/* Profile card */}
       <div className="-mt-6 rounded-2xl border bg-card p-5 shadow-sm sm:-mt-8 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+          <div className="flex flex-row items-center gap-4 sm:contents">
           {/* Avatar */}
           {shop.logoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -120,27 +132,27 @@ export default async function ShopPage({
                 </span>
               )}
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-              <span className="flex items-center gap-1">
-                {[1, 2, 3, 4, 5].map((i) => (
-                  <Star
-                    key={i}
-                    className={`size-3.5 ${i <= Math.round(weightedRating) ? "fill-amber-400 text-amber-400" : "text-muted-foreground/30"}`}
-                  />
-                ))}
-                <span className="ml-1 font-semibold text-foreground">{weightedRating.toFixed(1)}</span>
-              </span>
-              <span>{totalReviews} reviews</span>
+            <div className="mt-1.5 flex items-center gap-2">
+              <span className="text-sm font-semibold text-primary">{followerCount} Followers</span>
             </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              <span className="font-medium text-foreground">
+                {(weightedRating / 5 * 100).toFixed(0)}% Seller Ratings
+              </span>
+              {totalReviews > 0 && <span>{totalReviews} reviews</span>}
+            </div>
+          </div>
           </div>
 
           <div className="flex shrink-0 gap-2">
-            <button
-              type="button"
-              className="rounded-xl border border-primary px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/5"
-            >
-              Follow
-            </button>
+            <form action={toggleShopFollow.bind(null, shop.id)}>
+              <button
+                type="submit"
+                className="rounded-xl border border-primary px-4 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/5"
+              >
+                {isFollowing ? "Following" : "Follow"}
+              </button>
+            </form>
             <button
               type="button"
               className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"

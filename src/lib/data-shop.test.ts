@@ -28,6 +28,11 @@ describe("getShopBySlug", () => {
             },
           },
         },
+        _count: {
+          select: {
+            followers: true,
+          },
+        },
       },
     });
   });

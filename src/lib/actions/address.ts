@@ -18,6 +18,16 @@ const addressSchema = z.object({
 export type AddressState = {
   errors?: Record<string, string[]>;
   message?: string;
+  address?: {
+    id: string;
+    fullName: string;
+    phone: string;
+    division: string;
+    district: string;
+    thana: string;
+    addressLine: string;
+    isDefault: boolean;
+  };
 };
 
 export async function addAddressAction(
@@ -45,7 +55,7 @@ export async function addAddressAction(
   const userId = session.user.id;
   const count = await prisma.address.count({ where: { userId } });
 
-  await prisma.address.create({
+  const created = await prisma.address.create({
     data: {
       userId,
       ...parsed.data,
@@ -54,7 +64,7 @@ export async function addAddressAction(
   });
 
   revalidatePath("/checkout");
-  return { message: "ঠিকানা যোগ হয়েছে" };
+  return { message: "ঠিকানা যোগ হয়েছে", address: created };
 }
 
 export async function deleteAddress(id: string) {

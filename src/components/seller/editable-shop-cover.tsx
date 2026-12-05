@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Store, Upload, Loader2, Star, Calendar, ShieldCheck, MapPin, RefreshCw, MessageCircle } from "lucide-react";
+import { Store, Upload, Loader2, Calendar, ShieldCheck, MapPin, RefreshCw, MessageCircle } from "lucide-react";
 import { uploadImageFile } from "@/components/shared/image-url-input";
 import { updateShopSettings } from "@/lib/actions/seller";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,7 @@ export function EditableShopCover({
   weightedRating = 0,
   totalReviews = 0,
   productCount = 0,
+  followerCount = 0,
   joinedYear = null,
 }: {
   shop: Shop;
@@ -33,6 +34,7 @@ export function EditableShopCover({
   weightedRating?: number;
   totalReviews?: number;
   productCount?: number;
+  followerCount?: number;
   joinedYear?: number | null;
 }) {
   const router = useRouter();
@@ -177,6 +179,7 @@ export function EditableShopCover({
       {/* Profile card */}
       <div className="-mt-6 rounded-2xl border bg-card p-5 shadow-sm sm:-mt-8 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+          <div className="flex flex-row items-center gap-4 sm:contents">
           {/* Avatar */}
           <button
             type="button"
@@ -223,18 +226,16 @@ export function EditableShopCover({
                 </svg>
               )}
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-              <span className="flex items-center gap-1">
-                {[1, 2, 3, 4, 5].map((i) => (
-                  <Star
-                    key={i}
-                    className={`size-3.5 ${i <= Math.round(weightedRating) ? "fill-amber-400 text-amber-400" : "text-muted-foreground/30"}`}
-                  />
-                ))}
-                <span className="ml-1 font-semibold text-foreground">{weightedRating.toFixed(1)}</span>
-              </span>
-              <span>{totalReviews} reviews</span>
+            <div className="mt-1.5 flex items-center gap-2">
+              <span className="text-sm font-semibold text-primary">{followerCount} Followers</span>
             </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              <span className="font-medium text-foreground">
+                {(weightedRating / 5 * 100).toFixed(0)}% Seller Ratings
+              </span>
+              {totalReviews > 0 && <span>{totalReviews} reviews</span>}
+            </div>
+          </div>
           </div>
 
           <div className="flex shrink-0 gap-2">
