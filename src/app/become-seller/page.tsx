@@ -19,6 +19,23 @@ export default async function BecomeSellerPage() {
     include: { shop: true },
   });
 
+  // সফ্ট-ডিলিট করা সেলার প্রোফাইলেও পুরোনো স্ট্যাটাস থাকে — তাই আগে এটাই দেখি,
+  // নইলে বন্ধ করা সেলার /seller-এ ঢুকে পড়ত
+  if (profile?.deletedAt) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-16 text-center">
+        <Ban className="mx-auto size-12 text-destructive" />
+        <h1 className="mt-4 text-2xl font-bold">সেলার অ্যাকাউন্ট বন্ধ আছে</h1>
+        <p className="mt-2 text-muted-foreground">
+          আপনার সেলার অ্যাকাউন্টটি বন্ধ করা হয়েছে। বিস্তারিত জানতে সাপোর্টে যোগাযোগ করুন।
+        </p>
+        <Button asChild variant="outline" className="mt-6">
+          <Link href="/">হোম পেজে ফিরুন</Link>
+        </Button>
+      </div>
+    );
+  }
+
   if (profile?.status === "APPROVED") redirect("/seller");
 
   if (profile?.status === "PENDING") {

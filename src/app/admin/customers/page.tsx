@@ -19,12 +19,24 @@ export const metadata = { title: "কাস্টমার ম্যানেজ
 
 export default async function AdminCustomersPage() {
   await requireAdminOrStaff("customers");
-  const customers = await prisma.user.findMany({
-    where: { role: "CUSTOMER" },
-    include: { _count: { select: { orders: true } } },
-    orderBy: { createdAt: "desc" },
-    take: 100,
-  });
+  // সাব-অর্ডারও Order রো (একই userId) — সব গুনলে একটি অর্ডারই দুইবার দেখায়,
+  // তাই শুধু parent অর্ডার (parentId: null) গোনা হচ্ছে
+  const [customers, orderCounts] = await Promise.all([
+    prisma.user.findMany({
+      where: { role: "CUSTOMER" },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    }),
+    prisma.order.groupBy({
+      by: ["userId"],
+      where: { parentId: null },
+      _count: { _all: true },
+    }),
+  ]);
+
+  const orderCountByUser = new Map(
+    orderCounts.filter((o) => o.userId).map((o) => [o.userId as string, o._count._all])
+  );
 
   return (
     <div>
@@ -49,13 +61,20 @@ export default async function AdminCustomersPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
+            {customers.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={7} className="py-10 text-center text-muted-foreground">
+                  এখনো কোনো কাস্টমার নেই
+                </TableCell>
+              </TableRow>
+            )}
             {customers.map((c) => (
               <TableRow key={c.id}>
                 <TableCell className="font-medium">{c.name}</TableCell>
                 <TableCell>{c.email}</TableCell>
                 <TableCell>{c.phone ?? "—"}</TableCell>
                 <TableCell>
-                  <Badge variant="secondary">{c._count.orders}টি</Badge>
+                  <Badge variant="secondary">{orderCountByUser.get(c.id) ?? 0}টি</Badge>
                 </TableCell>
                 <TableCell>
                   {c.status === "SUSPENDED" ? (

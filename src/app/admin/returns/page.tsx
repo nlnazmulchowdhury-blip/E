@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { requireAdminOrStaff } from "@/lib/permissions";
 import { formatBDT, formatDate } from "@/lib/format";
+import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/order-status";
 import { ReturnDecisionForm } from "@/components/admin/return-decision-form";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -87,7 +88,9 @@ export default async function AdminReturnsPage() {
                       )}
                     </p>
                   </div>
-                  <Badge variant="outline">{r.order.status}</Badge>
+                  <Badge variant="outline">
+                    {ORDER_STATUS_LABELS[r.order.status as OrderStatus] ?? r.order.status}
+                  </Badge>
                 </div>
                 <ReturnDecisionForm requestId={r.id} decision="APPROVED" itemTotal={itemTotal} />
                 <div className="mt-2">

@@ -48,10 +48,9 @@ export const productSchema = z
     title: z.string().min(3, "প্রোডাক্টের নাম দিন (কমপক্ষে ৩ অক্ষর)").trim(),
     description: z.string().min(10, "বিবরণ দিন (কমপক্ষে ১০ অক্ষর)").trim(),
     price: z.coerce.number().positive("সঠিক দাম দিন"),
-    compareAtPrice: z.preprocess(
-      (v) => (v === "" || v === null || v === undefined ? undefined : v),
-      z.coerce.number("আগের দাম দিন").positive("সঠিক আগের দাম দিন")
-    ),
+    // খালি রাখা বৈধ — আগে "" কে undefined বানিয়ে coerce.number(NaN) হত,
+    // তাই পুরনো দাম না দিলে "আগের দাম দিন" এরর দিয়ে প্রোডাক্টই তৈরি হত না
+    compareAtPrice: optionalPrice.optional(),
     categoryId: z.string().min(1, "ক্যাটাগরি নির্বাচন করুন"),
     stock: z.preprocess(
       (v) => (v === "" || v === null || v === undefined ? undefined : v),
@@ -71,7 +70,8 @@ export const productSchema = z
       ),
     isFlashSale: z.string().optional(),
     flashSalePrice: optionalPrice.optional(),
-    status: z.enum(["PENDING", "APPROVED"]),
+    // অ্যাডমিন ফর্মে "নিষ্ক্রিয়" অপশনও আছে — INACTIVE বাদ দিলে বাছাই করে সেভ করলে ফেল করত
+    status: z.enum(["PENDING", "APPROVED", "INACTIVE"]),
   })
   .refine((d) => !d.isFlashSale || typeof d.flashSalePrice === "number", {
     message: "ফ্ল্যাশ সেল চালু করলে ফ্ল্যাশ সেল দাম দিতে হবে",
@@ -110,7 +110,7 @@ export const withdrawalSchema = z.object({
     .number()
     .positive("সঠিক পরিমাণ দিন")
     .min(100, "সর্বনিম্ন ১০০ টাকা তুলতে পারবেন"),
-  method: z.enum(["BKASH", "BANK"], { message: "পদ্ধতি নির্বাচন করুন" }),
+  method: z.enum(["BKASH", "NAGAD", "ROCKET", "UPAY", "BANK"], { message: "পদ্ধতি নির্বাচন করুন" }),
 });
 
 export const checkoutSchema = z.object({

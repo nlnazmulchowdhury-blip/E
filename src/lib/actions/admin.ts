@@ -9,6 +9,13 @@ import { hashPassword } from "@/lib/password";
 import { categorySchema, productSchema, couponSchema, bannerSchema, siteSettingsSchema, staffSchema, staffPermissionsSchema } from "@/lib/validation";
 import { slugify, formatBDT } from "@/lib/format";
 import { COMMISSION_SETTING_KEY, SITE_SETTING_KEYS } from "@/lib/site-settings";
+import {
+  DELIVERY_COURIERS_KEY,
+  getDeliveryCouriers,
+  invalidateDeliveryCouriersCache,
+} from "@/lib/delivery-couriers";
+import { type DeliveryCourier } from "@/lib/shipping";
+import { syncProductToGorse } from "@/lib/gorse";
 import { updateOrderStatus } from "@/lib/actions/orders";
 import { type OrderStatus } from "@/lib/order-status";
 import { requireAdminOrStaff } from "@/lib/permissions";
@@ -87,6 +94,12 @@ export async function deleteCategory(id: string) {
     throw new Error("প্রথমে সাব-ক্যাটাগরিগুলো মুছুন");
   }
 
+  // প্রোডাক্ট থাকা অবস্থায় ডিলিট করলে FK (Restrict) এরর হয় — আগেই আটকাই
+  const productCount = await prisma.product.count({ where: { categoryId: id } });
+  if (productCount > 0) {
+    throw new Error("প্রথমে এই ক্যাটাগরির প্রোডাক্টগুলো সরান");
+  }
+
   await prisma.category.delete({ where: { id } });
   await logAudit(adminId, "DELETE", "CATEGORY", id);
 
@@ -97,10 +110,25 @@ export async function deleteCategory(id: string) {
 
 export async function approveProduct(id: string) {
   const adminId = await requireAdmin("products");
+  const product = await prisma.product.findUnique({
+    where: { id },
+    include: { category: true },
+  });
   await prisma.product.update({
     where: { id },
     data: { status: "APPROVED" },
   });
+  if (product) {
+    void syncProductToGorse({
+      id: product.id,
+      title: product.title,
+      slug: product.slug,
+      categoryId: product.categoryId,
+      category: { slug: product.category.slug },
+      createdAt: product.createdAt,
+      price: product.price,
+    });
+  }
   await logAudit(adminId, "APPROVE", "PRODUCT", id);
   revalidatePath("/admin/products");
   revalidatePath("/admin/sellers", "layout");
@@ -391,6 +419,18 @@ export async function createProduct(
     },
   });
 
+  if (d.status === "APPROVED") {
+    void syncProductToGorse({
+      id: product.id,
+      title: d.title,
+      slug,
+      categoryId: d.categoryId,
+      category: { slug: category.slug },
+      createdAt: product.createdAt,
+      price: d.price,
+    });
+  }
+
   await logAudit(adminId, "CREATE", "PRODUCT", product.id, { title: d.title, slug });
 
   revalidatePath("/admin/products");
@@ -482,6 +522,18 @@ export async function updateProduct(
   await prisma.productImage.createMany({
     data: imageUrls.map((url, i) => ({ url, position: i, productId: id })),
   });
+
+  if (d.status === "APPROVED") {
+    void syncProductToGorse({
+      id,
+      title: d.title,
+      slug,
+      categoryId: d.categoryId,
+      category: { slug: category.slug },
+      createdAt: existing.createdAt,
+      price: d.price,
+    });
+  }
 
   await logAudit(adminId, "UPDATE", "PRODUCT", id, { title: d.title, slug });
 
@@ -629,8 +681,10 @@ const commissionRateSchema = z
   .max(100, "হার ১০০-এর বেশি হতে পারে না");
 
 function parseRate(v: FormDataEntryValue | null) {
-  const num = Number(v);
-  return commissionRateSchema.safeParse(num);
+  const raw = typeof v === "string" ? v.trim() : "";
+  // খালি ইনপুটে Number("") = 0 — আগে সেটাই বৈধ ০% হিসেবে সেভ হয়ে যেত
+  if (raw === "") return commissionRateSchema.safeParse(Number.NaN);
+  return commissionRateSchema.safeParse(Number(raw));
 }
 
 // গ্লোবাল ডিফল্ট কমিশন — নতুন অনুমোদিত সেলারে এই হার প্রযোজ্য হয়
@@ -975,7 +1029,7 @@ export async function saveSiteSettings(
   _prevState: AdminState,
   formData: FormData
 ): Promise<AdminState> {
-  const adminId = await requireAdmin("settings");
+  const adminId = await requireAdmin();
 
   const parsed = siteSettingsSchema.safeParse({
     siteName: formData.get("siteName"),
@@ -1023,6 +1077,37 @@ export async function saveSiteSettings(
   revalidatePath("/admin/settings");
   revalidatePath("/");
   return { message: "সেটিংস সেভ হয়েছে" };
+}
+
+// ব্যানার স্লাইডার কত সেকেন্ড পর পর বদলাবে
+export async function saveBannerInterval(
+  _prevState: AdminState,
+  formData: FormData
+): Promise<AdminState> {
+  const adminId = await requireAdmin("banners");
+
+  const seconds = Number(formData.get("intervalSeconds"));
+  if (!Number.isInteger(seconds) || seconds < 2 || seconds > 60) {
+    return {
+      errors: { intervalSeconds: ["২ থেকে ৬০ সেকেন্ডের মধ্যে পূর্ণসংখ্যা দিন"] },
+      message: "ফর্মে ভুল আছে",
+    };
+  }
+
+  await prisma.siteSetting.upsert({
+    where: { key: SITE_SETTING_KEYS.bannerInterval },
+    update: { value: seconds },
+    create: { key: SITE_SETTING_KEYS.bannerInterval, value: seconds },
+  });
+  await logAudit(adminId, "UPDATE", "SETTING", undefined, {
+    keys: [SITE_SETTING_KEYS.bannerInterval],
+    seconds,
+  });
+
+  invalidateCache("site-settings");
+  revalidatePath("/admin/banners");
+  revalidatePath("/");
+  return { message: "ব্যানারের সময় সেভ হয়েছে" };
 }
 
 // ===== স্টাফ ম্যানেজমেন্ট (শুধু ADMIN) =====
@@ -1158,4 +1243,109 @@ export async function rejectAdminRequest(id: string) {
 
   revalidatePath("/admin/staff");
   revalidatePath("/become-admin");
+}
+
+// ===== ডেলিভারি কুরিয়ার API (অ্যাডমিন) =====
+// অ্যাডমিন এখানেই কুরিয়ারের API তথ্য দেয়; সেলার শুধু সক্রিয় কুরিয়ার বেছে নেয়।
+
+const COURIER_ID_PATTERN = /^[A-Z0-9_]{2,24}$/;
+
+async function saveDeliveryCouriers(couriers: DeliveryCourier[]) {
+  await prisma.siteSetting.upsert({
+    where: { key: DELIVERY_COURIERS_KEY },
+    create: { key: DELIVERY_COURIERS_KEY, value: { couriers } },
+    update: { value: { couriers } },
+  });
+  invalidateDeliveryCouriersCache();
+  revalidatePath("/admin/shipping");
+  revalidatePath("/seller/shipping");
+}
+
+export async function saveDeliveryCourier(
+  courierId: string,
+  _prevState: AdminState,
+  formData: FormData
+): Promise<AdminState> {
+  const adminId = await requireAdmin();
+
+  const name = String(formData.get("name") ?? "").trim();
+  const apiBaseUrl = String(formData.get("apiBaseUrl") ?? "").trim();
+  const apiKey = String(formData.get("apiKey") ?? "").trim();
+  const storeId = String(formData.get("storeId") ?? "").trim();
+  const active = formData.get("active") === "true" || formData.get("active") === "on";
+
+  if (name.length < 2 || name.length > 40) {
+    return { errors: { name: ["কুরিয়ারের নাম ২–৪০ অক্ষরের হতে হবে"] } };
+  }
+  if (apiBaseUrl && !/^https?:\/\/\S+$/i.test(apiBaseUrl)) {
+    return { errors: { apiBaseUrl: ["API URL http:// বা https:// দিয়ে শুরু হতে হবে"] } };
+  }
+  if (storeId.length > 60) {
+    return { errors: { storeId: ["স্টোর/মার্চেন্ট আইডি ৬০ অক্ষরের মধ্যে হতে হবে"] } };
+  }
+
+  const couriers = await getDeliveryCouriers();
+  const existing = couriers.find((courier) => courier.id === courierId);
+  const generatedId =
+    slugify(name).toUpperCase().replace(/[^A-Z0-9_]/g, "_").slice(0, 24) ||
+    `COURIER_${Date.now().toString().slice(-6)}`;
+  const id = existing?.id ?? generatedId;
+
+  if (!COURIER_ID_PATTERN.test(id)) {
+    return { errors: { name: ["নাম থেকে বৈধ কুরিয়ার আইডি তৈরি করা যায়নি"] } };
+  }
+  if (!existing && couriers.some((courier) => courier.id === id)) {
+    return { errors: { name: ["এই নামে আরেকটি কুরিয়ার আগে থেকেই আছে"] } };
+  }
+
+  const next: DeliveryCourier = {
+    id,
+    name,
+    apiBaseUrl,
+    // এডিটে কী খালি রাখলে আগের কী-ই থাকবে
+    apiKey: apiKey || existing?.apiKey || "",
+    storeId,
+    active,
+    createdAt: existing?.createdAt || new Date().toISOString(),
+  };
+
+  await saveDeliveryCouriers(
+    existing
+      ? couriers.map((courier) => (courier.id === id ? next : courier))
+      : [...couriers, next]
+  );
+
+  await logAudit(adminId, existing ? "UPDATE" : "CREATE", "DELIVERY_COURIER", id, {
+    name,
+    apiBaseUrl,
+    storeId,
+    active,
+    hasApiKey: Boolean(next.apiKey),
+  });
+
+  return { message: `${name} ${existing ? "আপডেট হয়েছে" : "যোগ হয়েছে"}` };
+}
+
+export async function toggleDeliveryCourier(courierId: string) {
+  const adminId = await requireAdmin();
+  const couriers = await getDeliveryCouriers();
+  const courier = couriers.find((item) => item.id === courierId);
+  if (!courier) return;
+
+  const next = couriers.map((item) =>
+    item.id === courierId ? { ...item, active: !item.active } : item
+  );
+  await saveDeliveryCouriers(next);
+  await logAudit(adminId, "UPDATE", "DELIVERY_COURIER", courierId, {
+    active: !courier.active,
+  });
+}
+
+export async function deleteDeliveryCourier(courierId: string) {
+  const adminId = await requireAdmin();
+  const couriers = await getDeliveryCouriers();
+  if (!couriers.some((courier) => courier.id === courierId)) return;
+
+  await saveDeliveryCouriers(couriers.filter((courier) => courier.id !== courierId));
+  await logAudit(adminId, "DELETE", "DELIVERY_COURIER", courierId);
 }

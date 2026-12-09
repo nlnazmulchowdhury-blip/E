@@ -56,7 +56,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const parsed = credentialsSchema.safeParse(credentials);
         if (!parsed.success) return null;
 
-        const { email, password } = parsed.data;
+        // ইমেইল সবসময় ছোট হাতের অক্ষরে সংরক্ষিত — লগইনেও একইভাবে নরমালাইজ করি
+        const email = parsed.data.email.trim().toLowerCase();
+        const { password } = parsed.data;
         const user = await prisma.user.findUnique({ where: { email } });
         if (!user) return null;
 

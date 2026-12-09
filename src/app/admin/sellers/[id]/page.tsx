@@ -107,13 +107,15 @@ export default async function AdminSellerDetailPage({ params }: { params: Promis
   // অর্ডার সামারি
   const orders = await prisma.order.findMany({
     where: { sellerId: seller.id },
-    select: { id: true, status: true, total: true },
+    select: { id: true, status: true, subtotal: true, total: true },
   });
   const orderCount = orders.length;
   const deliveredOrders = orders.filter((o) => o.status === "DELIVERED").length;
+  // সাব-অর্ডারে ``total`` ফাঁকা থাকে (শিপিং প্যারেন্টে যায়) — তাই আগে ডেলিভার্ড
+  // অর্ডার থাকলেও "আয়" ৳০ দেখাত; সাব-অর্ডারের সঠিক অংক হলো subtotal
   const revenue = orders
     .filter((o) => o.status === "DELIVERED")
-    .reduce((s, o) => s + Number(o.total ?? 0), 0);
+    .reduce((s, o) => s + Number(o.subtotal ?? o.total ?? 0), 0);
 
   // উইথড্র সামারি
   const pendingWithdrawals = await prisma.withdrawal.count({

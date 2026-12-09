@@ -6,7 +6,7 @@ import { Store, Upload, Loader2, Calendar, ShieldCheck, MapPin, RefreshCw, Messa
 import { uploadImageFile } from "@/components/shared/image-url-input";
 import { updateShopSettings } from "@/lib/actions/seller";
 import { Button } from "@/components/ui/button";
-import { ImageCropModal } from "./image-crop-modal";
+import { ImageCropModal } from "@/components/shared/image-crop-modal";
 
 type Shop = {
   name: string;

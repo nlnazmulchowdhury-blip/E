@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { SearchX } from "lucide-react";
 import { getCategories, searchProducts } from "@/lib/data";
+import { prisma } from "@/lib/prisma";
+import { SearchAutocomplete } from "@/components/search/search-autocomplete";
 import { ProductCard } from "@/components/product/product-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,8 +60,29 @@ export default async function SearchPage({
     searchProducts(filters),
   ]);
 
+  // autocomplete-এর "জনপ্রিয় সার্চ" এই লগ থেকেই তৈরি হয়। প্রতি সার্চে একটি
+  // ছোট insert; লগ ব্যর্থ হলেও ইউজার ফলাফল পাবেন (try/catch)।
+  if (sp.q?.trim() && page === 1) {
+    try {
+      await prisma.searchQueryLog.create({
+        data: { query: sp.q.trim().slice(0, 120), resultCount: total },
+      });
+    } catch {
+      // লগিং ব্যর্থতা উপেক্ষা
+    }
+  }
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-10">
+      {/* মোবাইলে হেডারের সার্চ বক্স লুকানো — তাই সার্চ পেজেই অটোকমপ্লিট-সহ বক্স */}
+      <div className="mb-6 max-w-2xl">
+        <SearchAutocomplete
+          defaultValue={sp.q}
+          placeholder="প্রোডাক্ট, ক্যাটাগরি বা ব্র্যান্ড খুঁজুন..."
+          ariaLabel="প্রোডাক্ট সার্চ"
+        />
+      </div>
+
       <h1 className="mb-1 text-2xl font-bold">
         {sp.q ? `"${sp.q}" এর ফলাফল` : "সব প্রোডাক্ট"}
       </h1>
@@ -70,6 +93,9 @@ export default async function SearchPage({
         <aside className="space-y-6">
           <form className="space-y-6">
             <Input type="hidden" name="q" value={sp.q ?? ""} />
+            {/* ক্যাটাগরি লিংক দিয়ে বাছা হয়, কিন্তু ফর্ম সাবমিটে সেটি হারিয়ে যেত —
+                তাই নির্বাচিত ক্যাটাগরি লুকানো ইনপুট হিসেবে ধরে রাখি। */}
+            <Input type="hidden" name="category" value={sp.category ?? ""} />
 
             <div>
               <Label className="mb-2 block text-sm font-semibold">ক্যাটাগরি</Label>

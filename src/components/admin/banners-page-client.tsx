@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Images } from "lucide-react";
 import Link from "next/link";
 import { BannerForm } from "@/components/admin/banner-form";
+import { BannerIntervalForm } from "@/components/admin/banner-interval-form";
 import { AdminHeroPreview } from "@/components/admin/hero-preview";
 import type { BannerPreviewItem, CollageImage } from "@/components/admin/banner-preview";
 import type { BannerSlide, SlideImage } from "@/components/home/hero-slider";
@@ -13,11 +14,14 @@ export function AdminBannersClient({
   banners,
   collageImages,
   heroBanners,
+  intervalSeconds,
 }: {
   products: { id: string; title: string; slug: string }[];
   banners: BannerPreviewItem[];
   collageImages: CollageImage[];
   heroBanners: { id: string; title: string | null; subtitle: string | null; imageUrl: string; linkUrl: string | null }[];
+  /** অটোপ্লে বিরতি (সেকেন্ড) */
+  intervalSeconds: number;
 }) {
   const [liveValues, setLiveValues] = useState<{
     title: string;
@@ -60,6 +64,7 @@ export function AdminBannersClient({
       <AdminHeroPreview
         images={collageImages as SlideImage[]}
         banners={allHeroBanners}
+        intervalSeconds={intervalSeconds}
         actions={
           <Link
             href="/admin/banners/all"
@@ -94,6 +99,11 @@ export function AdminBannersClient({
               setLiveExtras(extras);
             }}
           />
+        </div>
+
+        <div className="rounded-xl border bg-card p-5">
+          <h2 className="mb-3 font-semibold">স্লাইডার গতি</h2>
+          <BannerIntervalForm defaultValue={intervalSeconds} />
         </div>
       </div>
     </>

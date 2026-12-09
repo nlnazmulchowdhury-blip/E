@@ -316,17 +316,26 @@ export async function loginAction(
     };
   }
 
-  const user = await prisma.user.findUnique({ where: { email: parsed.data.email } });
+  // রেজিস্ট্রেশনে ইমেইল ছোট হাতের অক্ষরে সংরক্ষিত হয়, তাই লগইনেও একইভাবে
+  // নরমালাইজ করি — নাহলে বড় হাতের অক্ষরে টাইপ করা ইমেইলে মিলবে না।
+  const email = parsed.data.email.trim().toLowerCase();
+  const user = await prisma.user.findUnique({ where: { email } });
   if (user?.status === "SUSPENDED") {
     return { message: "আপনার অ্যাকাউন্ট স্থগিত করা হয়েছে — সাপোর্টে যোগাযোগ করুন" };
   }
 
-  const redirectTo =
+  // callbackUrl শুধুমাত্র অভ্যন্তরীণ পথ হলে গ্রহণ — ওপেন রিডাইরেক্ট এড়াতে
+  const rawCallback = String(formData.get("callbackUrl") ?? "").trim();
+  const safeCallback =
+    rawCallback.startsWith("/") && !rawCallback.startsWith("//") ? rawCallback : "";
+
+  const defaultRedirect =
     user?.role === "ADMIN" ? "/admin" : user?.role === "SELLER" ? "/seller" : "/";
+  const redirectTo = safeCallback || defaultRedirect;
 
   try {
     await signIn("credentials", {
-      email: parsed.data.email,
+      email,
       password: parsed.data.password,
       redirectTo,
     });

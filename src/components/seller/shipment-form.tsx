@@ -6,14 +6,19 @@ import {
   saveSellerShipment,
   type ShippingState,
 } from "@/lib/actions/seller-shipping";
-import type { ShippingProvider } from "@/lib/shipping";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+export type CourierOption = {
+  id: string;
+  name: string;
+  hasApiKey: boolean;
+};
+
 export function ShipmentForm({
   orders,
-  providers,
+  couriers,
 }: {
   orders: {
     id: string;
@@ -21,7 +26,7 @@ export function ShipmentForm({
     customerName: string;
     itemCount: number;
   }[];
-  providers: { value: ShippingProvider; label: string }[];
+  couriers: CourierOption[];
 }) {
   const [state, formAction, pending] = useActionState<ShippingState, FormData>(
     saveSellerShipment,
@@ -52,26 +57,31 @@ export function ShipmentForm({
           )}
           {orders.length === 0 && (
             <p className="mt-1 text-xs text-muted-foreground">
-              শিপমেন্ট তৈরির জন্য নতুন অর্ডার নেই।
+              ডেলিভারিতে পাঠানোর মতো নতুন অর্ডার নেই।
             </p>
           )}
         </div>
 
         <div>
-          <Label htmlFor="shipment-partner">ডেলিভারি পার্টনার</Label>
+          <Label htmlFor="shipment-partner">ডেলিভারি প্লাটফর্ম</Label>
           <select
             id="shipment-partner"
             name="partner"
             required
-            defaultValue={providers[0]?.value ?? "INHOUSE"}
+            defaultValue={couriers[0]?.id ?? ""}
             className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
           >
-            {providers.map((provider) => (
-              <option key={provider.value} value={provider.value}>
-                {provider.label}
+            {couriers.length === 0 && <option value="">— কোনো কুরিয়ার নেই —</option>}
+            {couriers.map((courier) => (
+              <option key={courier.id} value={courier.id}>
+                {courier.name}
+                {courier.hasApiKey ? " (API)" : ""}
               </option>
             ))}
           </select>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            অ্যাডমিন যেসব কুরিয়ার চালু করেছে সেগুলোই এখানে দেখা যায়
+          </p>
           {state.errors?.partner && (
             <p className="mt-1 text-xs text-destructive">{state.errors.partner[0]}</p>
           )}
@@ -95,14 +105,12 @@ export function ShipmentForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <Label htmlFor="shipment-tracking">ট্র্যাকিং নম্বর</Label>
+          <Label htmlFor="shipment-tracking">ট্র্যাকিং নম্বর (ঐচ্ছিক)</Label>
           <Input
             id="shipment-tracking"
             name="trackingCode"
-            placeholder="যেমন: PTH-2026-000123"
-            minLength={4}
+            placeholder="খালি রাখলে নিজেই তৈরি হবে"
             maxLength={60}
-            required
           />
           {state.errors?.trackingCode && (
             <p className="mt-1 text-xs text-destructive">
@@ -111,13 +119,16 @@ export function ShipmentForm({
           )}
         </div>
         <div className="flex items-end">
-          <Button type="submit" disabled={pending || orders.length === 0}>
+          <Button
+            type="submit"
+            disabled={pending || orders.length === 0 || couriers.length === 0}
+          >
             {pending ? (
               <Truck className="size-4 animate-pulse" />
             ) : (
               <PackagePlus className="size-4" />
             )}
-            {pending ? "তৈরি হচ্ছে..." : "Create Shipment"}
+            {pending ? "পাঠানো হচ্ছে..." : "কুরিয়ারে পাঠান"}
           </Button>
         </div>
       </div>

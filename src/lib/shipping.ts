@@ -51,6 +51,75 @@ export function shippingProviderLabel(provider: string | null) {
   return SHIPPING_PROVIDERS.find((item) => item.value === provider)?.label ?? "—";
 }
 
+// ===== অ্যাডমিন-নিয়ন্ত্রিত ডেলিভারি API (কুরিয়ার) =====
+// অ্যাডমিন /admin/shipping থেকে কুরিয়ার যোগ/এডিট করে API তথ্য দেয়; সেলার শুধু
+// সক্রিয় কুরিয়ারগুলোর মধ্য থেকে বেছে নিয়ে অর্ডার পাঠায়।
+export type DeliveryCourier = {
+  id: string; // Shipment.partner-এ এই আইডিই সেভ হয়
+  name: string;
+  apiBaseUrl: string;
+  apiKey: string;
+  storeId: string;
+  active: boolean;
+  createdAt: string;
+};
+
+// সেটিংসে কিছু না থাকলে এই ডিফল্ট তালিকাই ব্যবহৃত হয়
+export const DEFAULT_DELIVERY_COURIERS: DeliveryCourier[] = [
+  {
+    id: "PATHOA",
+    name: "Pathao",
+    apiBaseUrl: "https://api-hermes.pathao.com",
+    apiKey: "",
+    storeId: "",
+    active: true,
+    createdAt: "",
+  },
+  {
+    id: "STEADFAST",
+    name: "Steadfast",
+    apiBaseUrl: "https://portal.packzy.com/api/v1",
+    apiKey: "",
+    storeId: "",
+    active: true,
+    createdAt: "",
+  },
+  {
+    id: "REDX",
+    name: "RedX",
+    apiBaseUrl: "https://openapi.redx.com.bd/v1.0.0-beta",
+    apiKey: "",
+    storeId: "",
+    active: true,
+    createdAt: "",
+  },
+  {
+    id: "INHOUSE",
+    name: "In-house (নিজস্ব ডেলিভারি)",
+    apiBaseUrl: "",
+    apiKey: "",
+    storeId: "",
+    active: true,
+    createdAt: "",
+  },
+];
+
+export function courierLabel(
+  partner: string | null,
+  couriers: { id: string; name: string }[]
+) {
+  if (!partner) return "—";
+  return couriers.find((courier) => courier.id === partner)?.name ?? shippingProviderLabel(partner);
+}
+
+export function generateTrackingCode(partner: string) {
+  const prefix =
+    partner.replace(/[^A-Za-z0-9]/g, "").slice(0, 3).toUpperCase().padEnd(3, "X") || "TBL";
+  const year = new Date().getFullYear();
+  const random = Math.floor(100000 + Math.random() * 900000);
+  return `${prefix}-${year}-${random}`;
+}
+
 export type ShippingIntegrationState = {
   connected: boolean;
   connectedAt: string | null;

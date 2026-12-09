@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { stockOf } from "@/lib/inventory";
+import { recordFeedback } from "@/lib/gorse";
 
 async function requireUser() {
   const session = await auth();
@@ -57,6 +58,8 @@ export async function addToCart(
   await prisma.cartItem.create({
     data: { userId, productId, variantId, quantity: Math.min(quantity, stock) },
   });
+
+  void recordFeedback(userId, productId, "cart");
 
   revalidatePath("/cart");
   revalidatePath("/", "layout");

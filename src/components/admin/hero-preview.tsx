@@ -17,9 +17,12 @@ export function AdminHeroPreview({
   images,
   banners,
   actions,
+  intervalSeconds,
 }: {
   images: SlideImage[];
   banners: BannerSlide[];
+  /** হোমপেজের মতো একই অটোপ্লে বিরতি */
+  intervalSeconds?: number;
   /** ভিউ টগলের পাশে বসানো অতিরিক্ত বাটন (যেমন: সব ব্যানার) */
   actions?: ReactNode;
 }) {
@@ -96,7 +99,7 @@ export function AdminHeroPreview({
       {showPreview && (
         <div className="flex justify-center px-4 pb-4">
           <div className={cn("w-full transition-all", frameWidth)}>
-            <HeroSlider images={images} banners={banners} device={device} />
+            <HeroSlider images={images} banners={banners} device={device} intervalSeconds={intervalSeconds} />
           </div>
         </div>
       )}

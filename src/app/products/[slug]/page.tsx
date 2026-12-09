@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 
 import { auth } from "@/auth";
 import { getProductBySlug, getRelatedProducts } from "@/lib/data";
+import { recordFeedback, syncProductToGorse } from "@/lib/gorse";
 import { formatBDT } from "@/lib/format";
 import { stockOf } from "@/lib/inventory";
 import { StarRating } from "@/components/product/star-rating";
@@ -30,6 +31,11 @@ export default async function ProductPage({
 
   const session = await auth();
   const userId = session?.user?.id;
+  // Gorse-এ প্রোডাক্ট ইনডেক্স + ভিউ ফিডব্যাক (নীরবে, ব্যর্থ হলে সাইট চলে)
+  if (product.status === "APPROVED" && !product.deletedAt) {
+    void syncProductToGorse(product);
+    if (userId) void recordFeedback(userId, product.id, "view");
+  }
   // ইউজার-সংক্রান্ত কুয়েরিগুলো একসাথে চালাই (আগে একটার পর একটা চলত)
   const [userReview, canReview, wishlisted] = await Promise.all([
     userId

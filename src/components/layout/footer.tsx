@@ -43,7 +43,7 @@ export async function Footer() {
             <li>{t("terms")}</li>
           </ul>
         </div>
-        <div>
+        <div id="contact">
           <h2 className="font-semibold text-white">{t("contact")}</h2>
           <ul className="mt-3 space-y-2 text-sm text-[#8f8f8f]">
             <li>{t("hotline")}</li>

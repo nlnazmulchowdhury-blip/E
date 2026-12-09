@@ -6,6 +6,8 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { checkoutSchema } from "@/lib/validation";
 import { stockOf, type InventoryRow } from "@/lib/inventory";
+import { isInsideDhaka } from "@/lib/delivery";
+import { recordFeedback } from "@/lib/gorse";
 
 export type CheckoutState = {
   errors?: Record<string, string[]>;
@@ -174,7 +176,7 @@ export async function placeOrder(
   }
 
   const pricing = DELIVERY_PRICING[deliveryMethod];
-  const shippingCharge = address.division.toLowerCase().includes("dhaka")
+  const shippingCharge = isInsideDhaka(address.division)
     ? pricing.inside
     : pricing.outside;
   const total = subtotal + shippingCharge - discount;
@@ -354,6 +356,10 @@ export async function placeOrder(
       return { message: "পর্যাপ্ত স্টক নেই — কার্ট আবার চেক করুন" };
     }
     throw e;
+  }
+
+  for (const item of cartItems) {
+    void recordFeedback(userId, item.productId, "purchase");
   }
 
   revalidatePath("/cart");

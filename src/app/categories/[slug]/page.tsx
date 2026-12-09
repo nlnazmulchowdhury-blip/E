@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getProductsByCategory } from "@/lib/data";
 import { ProductCard } from "@/components/product/product-card";
@@ -29,6 +29,10 @@ export default async function CategoryPage({
   if (!category) notFound();
 
   const { products, total, pages } = await getProductsByCategory(slug, page);
+
+  // পেজ নম্বর সীমার বাইরে গেলে (পুরোনো/শেয়ার করা লিংক) ভুলভাবে "প্রোডাক্ট নেই"
+  // দেখানোর বদলে প্রথম পেজে ফিরিয়ে আনি।
+  if (page > pages) redirect(`/categories/${slug}`);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10">

@@ -293,6 +293,10 @@ export async function getSellerAnalytics(
 
   const refundTotal = refunds.reduce((sum, row) => sum + Number(row.refundAmount ?? 0), 0);
 
+  // কার্ডে লেখা আছে "রিফান্ড বাদে", কিন্তু আগে রিফান্ডের টাকা netSales থেকে বাদ যেত না —
+  // ডেলিভারড অর্ডারের রিফান্ড হলে বিক্রি পুরোপুরি দেখাত। এখন সত্যিই বাদ যায়
+  netSales = Math.max(0, netSales - refundTotal);
+
   const bestProducts = [...productMap.values()]
     .sort((a, b) => b.quantity - a.quantity || b.revenue - a.revenue)
     .slice(0, 10);

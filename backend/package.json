@@ -1,0 +1,15 @@
+{
+  "name": "temobay-ai-backend",
+  "version": "1.0.0",
+  "description": "Self-hosted AI customer support backend for TemoBay (no external API)",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "train": "node src/train.js",
+    "start": "node src/server.js",
+    "dev": "node src/server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

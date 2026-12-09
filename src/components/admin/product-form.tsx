@@ -47,12 +47,15 @@ export function ProductForm({
   productId,
   defaults,
   heading,
+  stockReadOnly = false,
 }: {
   categories: CategoryOption[];
   productId?: string;
   defaults?: ProductFormDefaults;
   /** পেজের টাইটেল রো — ডানপাশে ভিউ টগল বসে */
   heading?: ReactNode;
+  /** ভ্যারিয়েন্টযুক্ত প্রোডাক্টে স্টক ভ্যারিয়েন্ট থেকে আসে — ফর্মে বদলানো যায় না */
+  stockReadOnly?: boolean;
 }) {
   const action = productId ? updateProduct.bind(null, productId) : createProduct;
   const [state, formAction, pending] = useActionState<AdminState, FormData>(action, {});
@@ -284,8 +287,14 @@ export function ProductForm({
             placeholder="স্টক (পিস)"
             aria-label="স্টক (পিস)"
             value={values.stock}
+            readOnly={stockReadOnly}
             onChange={(e) => setValues((prev) => ({ ...prev, stock: e.target.value }))}
           />
+          {stockReadOnly && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              ভ্যারিয়েন্টের স্টকের যোগফল — ভ্যারিয়েন্ট থেকে বদলান
+            </p>
+          )}
           {state.errors?.stock && (
             <p className="mt-1 text-xs text-destructive">{state.errors.stock[0]}</p>
           )}
@@ -359,6 +368,9 @@ export function ProductForm({
           <option value="PENDING">অনুমোদন অপেক্ষায়</option>
           <option value="INACTIVE">নিষ্ক্রিয়</option>
         </select>
+        {state.errors?.status && (
+          <p className="mt-1 text-xs text-destructive">{state.errors.status[0]}</p>
+        )}
       </div>
 
       <div className="flex items-center gap-3 pt-1">

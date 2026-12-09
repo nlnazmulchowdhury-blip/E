@@ -5,7 +5,8 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { formatBDT, formatDate } from "@/lib/format";
 import { getSellerShippingMeta } from "@/lib/seller-shipping";
-import { shippingProviderLabel } from "@/lib/shipping";
+import { courierLabel } from "@/lib/shipping";
+import { getDeliveryCouriers } from "@/lib/delivery-couriers";
 import { PrintLabelButton } from "@/components/seller/print-label-button";
 
 export const dynamic = "force-dynamic";
@@ -41,7 +42,10 @@ export default async function ShippingLabelPage({
   });
   if (!order?.shipment) notFound();
 
-  const meta = await getSellerShippingMeta(profile.id);
+  const [meta, couriers] = await Promise.all([
+    getSellerShippingMeta(profile.id),
+    getDeliveryCouriers(),
+  ]);
   const shipmentMeta = meta.shipments[order.id];
   const recipientName = order.parent?.shippingName ?? order.user?.name ?? "কাস্টমার";
   const recipientPhone = order.parent?.shippingPhone ?? "—";
@@ -111,7 +115,7 @@ export default async function ShippingLabelPage({
               <p className="text-black/50">Courier</p>
               <p className="flex items-center gap-1 font-semibold">
                 <Truck className="size-3.5" />
-                {shippingProviderLabel(order.shipment.partner)}
+                {courierLabel(order.shipment.partner, couriers)}
               </p>
             </div>
             <div className="text-right">

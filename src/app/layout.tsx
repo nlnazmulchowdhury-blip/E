@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Hind_Siliguri } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
 import { Toaster } from "@/components/ui/sonner";
+import { ChatWidget } from "@/components/support/chat-widget";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { MobileNav } from "@/components/layout/mobile-nav";
@@ -52,6 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <div className="h-16 md:hidden" aria-hidden="true" />
           <MobileNav />
           <Toaster richColors position="top-center" />
+          <ChatWidget />
         </NextIntlClientProvider>
       </body>
     </html>

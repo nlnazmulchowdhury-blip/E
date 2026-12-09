@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Upload, X, ZoomIn, ZoomOut, Check, Loader2 } from "lucide-react";
-import { uploadImageFile } from "@/components/shared/image-url-input";
+import { uploadImageFile } from "@/lib/upload-image";
 import { Button } from "@/components/ui/button";
 
 type Props = {
@@ -11,6 +11,8 @@ type Props = {
   targetWidth: number;
   targetHeight: number;
   title: string;
+  /** সরাসরি একটি ফাইল দিলে মডাল খোলার সাথে সাথেই সেটি লোড হয়ে যায় */
+  initialFile?: File | null;
   onSave: (url: string) => void;
   onClose: () => void;
 };
@@ -21,6 +23,7 @@ export function ImageCropModal({
   targetWidth,
   targetHeight,
   title,
+  initialFile = null,
   onSave,
   onClose,
 }: Props) {
@@ -53,7 +56,17 @@ export function ImageCropModal({
     image.src = url;
   }
 
+  // বাইরে থেকে ফাইল দিলে সাথে সাথে লোড করো
+  useEffect(() => {
+    if (initialFile) handleFile(initialFile);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialFile]);
+
   const baseScale = img ? Math.max(W / img.naturalWidth, H / img.naturalHeight) : 1;
+  // পুরো ছবি ফ্রেমে ঢোকানোর মাপ — ১ এর নিচেও স্লাইডার নামানো যাবে, তাই ছবি ছোটও করা যায়
+  const minZoom = img
+    ? Math.max(0.05, Math.min(W / img.naturalWidth, H / img.naturalHeight) / baseScale)
+    : 1;
   const scale = baseScale * zoom;
   const dispW = img ? img.naturalWidth * scale : 0;
   const dispH = img ? img.naturalHeight * scale : 0;
@@ -103,6 +116,9 @@ export function ImageCropModal({
       canvas.width = targetWidth;
       canvas.height = targetHeight;
       const ctx = canvas.getContext("2d")!;
+      // ছবি ফ্রেমের চেয়ে ছোট হলে খালি জায়গা কালো থাকবে (প্রিভিউর মতোই)
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, targetWidth, targetHeight);
       const sx = (cropLeft - imgLeft) / scale;
       const sy = (cropTop - imgTop) / scale;
       const sw = W / scale;
@@ -198,13 +214,15 @@ export function ImageCropModal({
                 />
               )}
             </div>
-            <p className="mt-2 text-center text-xs text-muted-foreground">টেনে ছবির পজিশন ঠিক করুন — বাইরের অংশ কেটে যাবে</p>
+            <p className="mt-2 text-center text-xs text-muted-foreground">
+              টেনে পজিশন ঠিক করুন, স্লাইডার দিয়ে ছবি ছোট-বড় করুন — বাইরের অংশ কেটে যাবে
+            </p>
 
             <div className="mt-3 flex items-center gap-3">
               <ZoomOut className="size-4 text-muted-foreground" />
               <input
                 type="range"
-                min={1}
+                min={Number(minZoom.toFixed(3))}
                 max={3}
                 step={0.01}
                 value={zoom}

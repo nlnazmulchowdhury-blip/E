@@ -15,6 +15,42 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+type AdminCouponStatus = "ACTIVE" | "SCHEDULED" | "EXPIRED" | "USED_UP" | "INACTIVE";
+
+type CouponRow = {
+  isActive: boolean;
+  usedCount: number;
+  maxUses: number | null;
+  startsAt: Date | null;
+  endsAt: Date | null;
+};
+
+const COUPON_STATUS_META: Record<
+  AdminCouponStatus,
+  { label: string; variant: "default" | "secondary" | "destructive" | "outline" }
+> = {
+  ACTIVE: { label: "সক্রিয়", variant: "default" },
+  SCHEDULED: { label: "নির্ধারিত", variant: "outline" },
+  EXPIRED: { label: "মেয়াদোত্তীর্ণ", variant: "destructive" },
+  USED_UP: { label: "সীমা শেষ", variant: "secondary" },
+  INACTIVE: { label: "নিষ্ক্রিয়", variant: "secondary" },
+};
+
+// আগে শুধু isActive দেখানো হত — মেয়াদোত্তীর্ণ/সীমা শেষ কুপনও "সক্রিয়" দেখাত,
+// অথচ চেকআউটে সেগুলো গ্রহণ হয় না
+function couponStatus(coupon: CouponRow, now = Date.now()): AdminCouponStatus {
+  if (!coupon.isActive) return "INACTIVE";
+  if (coupon.maxUses != null && coupon.usedCount >= coupon.maxUses) return "USED_UP";
+  if (coupon.startsAt && now < coupon.startsAt.getTime()) return "SCHEDULED";
+  if (coupon.endsAt && now > coupon.endsAt.getTime()) return "EXPIRED";
+  return "ACTIVE";
+}
+
+function CouponStatusBadge({ coupon }: { coupon: CouponRow }) {
+  const meta = COUPON_STATUS_META[couponStatus(coupon)];
+  return <Badge variant={meta.variant}>{meta.label}</Badge>;
+}
+
 export const dynamic = "force-dynamic";
 
 export const metadata = { title: "কুপন ম্যানেজমেন্ট" };
@@ -89,9 +125,7 @@ export default async function AdminCouponsPage() {
                   )}
                 </TableCell>
                 <TableCell>
-                  <Badge variant={c.isActive ? "default" : "secondary"}>
-                    {c.isActive ? "সক্রিয়" : "নিষ্ক্রিয়"}
-                  </Badge>
+                  <CouponStatusBadge coupon={c} />
                 </TableCell>
                 <TableCell>
                   <div className="flex justify-end gap-2">

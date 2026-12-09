@@ -37,6 +37,7 @@ const ENTITY_LABELS: Record<string, string> = {
   SETTING: "সেটিং",
   COMMISSION: "কমিশন",
   USER: "ইউজার",
+  BANNER: "ব্যানার",
 };
 
 function detailsText(details: unknown): string {

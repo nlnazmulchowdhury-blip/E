@@ -13,13 +13,25 @@ export const metadata = { title: "ক্যাটাগরি ম্যানে
 export default async function AdminCategoriesPage() {
   await requireAdminOrStaff("categories");
 
-  const categories = await prisma.category.findMany({
-    include: {
-      parent: { select: { name: true } },
-      _count: { select: { products: true, children: true } },
-    },
-    orderBy: { name: "asc" },
-  });
+  const [categories, aliveProductCounts] = await Promise.all([
+    prisma.category.findMany({
+      include: {
+        parent: { select: { name: true } },
+        // _count.products-এ সফ্ট-ডিলিট প্রোডাক্টও থাকে — সেটা ডিলিট গার্ডে লাগে
+        _count: { select: { products: true, children: true } },
+      },
+      orderBy: { name: "asc" },
+    }),
+    prisma.product.groupBy({
+      by: ["categoryId"],
+      where: { deletedAt: null },
+      _count: { _all: true },
+    }),
+  ]);
+
+  const aliveByCategory = new Map(
+    aliveProductCounts.map((p) => [p.categoryId, p._count._all])
+  );
 
   return (
     <div>
@@ -50,14 +62,23 @@ export default async function AdminCategoriesPage() {
                   )}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  {c._count.products} প্রোডাক্ট • {c._count.children} সাব-ক্যাটাগরি
+                  {aliveByCategory.get(c.id) ?? 0} প্রোডাক্ট • {c._count.children} সাব-ক্যাটাগরি
                 </p>
               </div>
-              <form action={deleteCategory.bind(null, c.id)}>
-                <Button type="submit" variant="ghost" size="sm" className="text-destructive">
-                  মুছুন
-                </Button>
-              </form>
+              {c._count.products === 0 && c._count.children === 0 ? (
+                <form action={deleteCategory.bind(null, c.id)}>
+                  <Button type="submit" variant="ghost" size="sm" className="text-destructive">
+                    মুছুন
+                  </Button>
+                </form>
+              ) : (
+                <span
+                  className="text-xs text-muted-foreground"
+                  title="প্রথমে এই ক্যাটাগরির প্রোডাক্ট ও সাব-ক্যাটাগরি সরান"
+                >
+                  মুছা যাবে না
+                </span>
+              )}
             </div>
           ))}
           {categories.length === 0 && (

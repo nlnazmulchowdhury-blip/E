@@ -6,6 +6,8 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { sellerApplicationSchema, productSchema, withdrawalSchema } from "@/lib/validation";
 import { slugify, formatBDT } from "@/lib/format";
+import { clearPaymentOtp, consumePaymentOtp, createPaymentOtp, PAYMENT_METHODS, type PaymentMethod } from "@/lib/payment-otp";
+import { sendOtpSms } from "@/lib/sms";
 
 export type SellerState = {
   errors?: Record<string, string[]>;
@@ -46,6 +48,14 @@ export async function applyForSeller(
     where: { userId },
     include: { shop: true },
   });
+
+  // সফ্ট-ডিলিট করা প্রোফাইল আগের স্ট্যাটাস (APPROVED) ধরে রাখে — আবার আবেদনও
+  // করতে দেওয়া যাবে না, প্যানেলেও ঢুকতে দেওয়া যাবে না
+  if (existing?.deletedAt) {
+    return {
+      errors: { shopName: ["আপনার সেলার অ্যাকাউন্ট বন্ধ করা হয়েছে — সাপোর্টে যোগাযোগ করুন"] },
+    };
+  }
 
   if (existing?.status === "APPROVED") redirect("/seller");
   if (existing?.status === "PENDING") {
@@ -180,6 +190,127 @@ export async function updateShopSettings(
   return { message: "শপের তথ্য আপডেট হয়েছে" };
 }
 
+
+export async function updatePaymentMethods(
+  _prevState: SellerState,
+  formData: FormData
+): Promise<SellerState> {
+  const { profile } = await requireSeller();
+
+  const bkashNumber = (formData.get("bkashNumber") as string)?.trim() || "";
+  const nagadNumber = (formData.get("nagadNumber") as string)?.trim() || "";
+  const rocketNumber = (formData.get("rocketNumber") as string)?.trim() || "";
+  const upayNumber = (formData.get("upayNumber") as string)?.trim() || "";
+  const bankName = (formData.get("bankName") as string)?.trim() || "";
+  const bankAccountName = (formData.get("bankAccountName") as string)?.trim() || "";
+  const bankAccountNo = (formData.get("bankAccountNo") as string)?.trim() || "";
+
+  const mobileRe = /^01[0-9]{9}$/;
+  const errors: Record<string, string[]> = {};
+  if (bkashNumber && !mobileRe.test(bkashNumber)) errors.bkashNumber = ["সঠিক বিকাশ নম্বর দিন"];
+  if (nagadNumber && !mobileRe.test(nagadNumber)) errors.nagadNumber = ["সঠিক নগদ নম্বর দিন"];
+  if (rocketNumber && !mobileRe.test(rocketNumber)) errors.rocketNumber = ["সঠিক রকেট নম্বর দিন"];
+  if (upayNumber && !mobileRe.test(upayNumber)) errors.upayNumber = ["সঠিক উপায় নম্বর দিন"];
+  if (Object.keys(errors).length) {
+    return { errors, message: "ফর্মে ভুল আছে" };
+  }
+
+  await prisma.sellerProfile.update({
+    where: { id: profile.id },
+    data: {
+      bkashNumber: bkashNumber || null,
+      nagadNumber: nagadNumber || null,
+      rocketNumber: rocketNumber || null,
+      upayNumber: upayNumber || null,
+      bankName: bankName || null,
+      bankAccountName: bankAccountName || null,
+      bankAccountNo: bankAccountNo || null,
+    },
+  });
+
+  revalidatePath("/seller/payment-methods");
+  revalidatePath("/seller/earnings");
+  return { message: "পেমেন্ট মেথড আপডেট হয়েছে" };
+}
+
+export type PaymentOtpState = {
+  ok?: boolean;
+  message?: string;
+  cooldownSeconds?: number;
+  // SMS সার্ভিস কনফিগার না থাকলে কোডটি স্ক্রিনে দেখানো হয়
+  devCode?: string;
+};
+
+function parseMfsMethod(method: string): PaymentMethod | null {
+  return (PAYMENT_METHODS as readonly string[]).includes(method) ? (method as PaymentMethod) : null;
+}
+
+const mobileRe = /^01[0-9]{9}$/;
+
+// পেমেন্ট নম্বরে OTP পাঠানো — কোড SiteSetting-এ হ্যাশ করে রাখা হয়
+export async function sendPaymentOtp(method: string, number: string): Promise<PaymentOtpState> {
+  const { profile } = await requireSeller();
+  const parsed = parseMfsMethod(method);
+  if (!parsed) return { message: "সঠিক পেমেন্ট মেথড বেছে নিন" };
+
+  const phone = (number ?? "").trim();
+  if (!mobileRe.test(phone)) return { message: "সঠিক মোবাইল নম্বর দিন" };
+
+  const created = await createPaymentOtp(profile.id, parsed, phone);
+  if (!created.ok) {
+    return {
+      message: `আগেই কোড পাঠানো হয়েছে — ${created.cooldownSeconds} সেকেন্ড পরে আবার চেষ্টা করুন`,
+      cooldownSeconds: created.cooldownSeconds,
+    };
+  }
+
+  const sms = await sendOtpSms({ to: phone, code: created.code });
+  if (!sms.ok) {
+    if (sms.reason === "not-configured") {
+      console.info(`[payment-otp] ${phone} → ${created.code}`);
+      return {
+        ok: true,
+        devCode: created.code,
+        message: "SMS সার্ভিস চালু নেই — কোডটি স্ক্রিনে দেখানো হচ্ছে",
+      };
+    }
+    await clearPaymentOtp(profile.id, parsed);
+    console.error(`[payment-otp] send failed → ${phone}: ${sms.status ?? ""} ${sms.detail ?? ""}`);
+    return { message: "SMS পাঠানো যায়নি — আবার চেষ্টা করুন" };
+  }
+
+  return { ok: true, message: `OTP পাঠানো হয়েছে ${phone} নম্বরে` };
+}
+
+const PAYMENT_OTP_ERRORS: Record<string, string> = {
+  missing: "আগে OTP পাঠান",
+  expired: "কোডের মেয়াদ শেষ — আবার OTP পাঠান",
+  locked: "অনেকবার ভুল হয়েছে — আবার OTP পাঠান",
+  mismatch: "কোডটি সঠিক নয় — আবার চেষ্টা করুন",
+  "number-changed": "নম্বর বদলে গেছে — নতুন নম্বরে OTP পাঠান",
+};
+
+// কোড মিললে নম্বরটি যাচাই করা হিসেবে সেভ হয়
+export async function verifyPaymentOtp(
+  method: string,
+  number: string,
+  code: string
+): Promise<PaymentOtpState> {
+  const { profile } = await requireSeller();
+  const parsed = parseMfsMethod(method);
+  if (!parsed) return { message: "সঠিক পেমেন্ট মেথড বেছে নিন" };
+
+  const phone = (number ?? "").trim();
+  const digits = (code ?? "").replace(/\D/g, "");
+  if (!mobileRe.test(phone)) return { message: "সঠিক মোবাইল নম্বর দিন" };
+  if (digits.length !== 4) return { message: "৪ সংখ্যার কোডটি দিন" };
+
+  const result = await consumePaymentOtp(profile.id, parsed, phone, digits);
+  if (!result.ok) return { message: PAYMENT_OTP_ERRORS[result.reason] };
+
+  revalidatePath("/seller/payment-methods");
+  return { ok: true, message: "নম্বর যাচাই হয়েছে" };
+}
 // ===== নিজের প্রোডাক্ট ম্যানেজমেন্ট =====
 // সেলারের প্রোডাক্ট সবসময় PENDING হয়ে জমা হয় — অ্যাডমিন অনুমোদনের পর সাইটে দেখায়
 
@@ -405,6 +536,21 @@ export async function requestWithdrawal(
   if (method === "BKASH" && !profile.bkashNumber) {
     return {
       errors: { method: ["বিকাশ নম্বর দেওয়া নেই — শপ সেটিংসে বিকাশ নম্বর যোগ করুন"] },
+    };
+  }
+  if (method === "NAGAD" && !profile.nagadNumber) {
+    return {
+      errors: { method: ["নগদ নম্বর দেওয়া নেই — পেমেন্ট মেথড পেজে নগদ নম্বর যোগ করুন"] },
+    };
+  }
+  if (method === "ROCKET" && !profile.rocketNumber) {
+    return {
+      errors: { method: ["রকেট নম্বর দেওয়া নেই — পেমেন্ট মেথড পেজে রকেট নম্বর যোগ করুন"] },
+    };
+  }
+  if (method === "UPAY" && !profile.upayNumber) {
+    return {
+      errors: { method: ["উপায় নম্বর দেওয়া নেই — পেমেন্ট মেথড পেজে উপায় নম্বর যোগ করুন"] },
     };
   }
 

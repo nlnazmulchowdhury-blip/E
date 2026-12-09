@@ -17,7 +17,13 @@ import { cn } from "@/lib/utils";
 
 const REMEMBER_KEY = "temobay:login-email";
 
-export function LoginForm({ registered }: { registered: boolean }) {
+export function LoginForm({
+  registered,
+  callbackUrl,
+}: {
+  registered: boolean;
+  callbackUrl?: string;
+}) {
   const [state, formAction, pending] = useActionState<AuthState, FormData>(loginAction, {});
   const [email, setEmail] = useState("");
   const [remember, setRemember] = useState(false);
@@ -61,6 +67,9 @@ export function LoginForm({ registered }: { registered: boolean }) {
       )}
 
       <form action={handleSubmit} className="space-y-4">
+        {callbackUrl && (
+          <input type="hidden" name="callbackUrl" value={callbackUrl} />
+        )}
         <div>
           <label htmlFor="email" className="sr-only">
             ইমেইল

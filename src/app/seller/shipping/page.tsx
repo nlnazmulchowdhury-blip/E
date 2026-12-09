@@ -4,9 +4,9 @@ import {
   CheckCircle2,
   Clock3,
   History,
+  KeyRound,
   MapPin,
   Package,
-  PlugZap,
   Printer,
   RotateCcw,
   Truck,
@@ -19,16 +19,14 @@ import { getSellerShippingMeta } from "@/lib/seller-shipping";
 import {
   SHIPMENT_STATUSES,
   SHIPMENT_STATUS_LABELS,
-  SHIPPING_INTEGRATIONS,
-  SHIPPING_PROVIDERS,
-  shippingProviderLabel,
+  courierLabel,
   type ShipmentStatus,
-  type ShippingProvider,
 } from "@/lib/shipping";
+import { getDeliveryCouriers } from "@/lib/delivery-couriers";
 import {
+  assignShipmentCourier,
   generateShippingLabel,
   retryFailedDelivery,
-  toggleShippingIntegration,
   updateSellerShipmentStatus,
 } from "@/lib/actions/seller-shipping";
 import { ShipmentForm } from "@/components/seller/shipment-form";
@@ -66,7 +64,7 @@ export default async function SellerShippingPage() {
     redirect("/access-denied");
   }
 
-  const [orders, meta] = await Promise.all([
+  const [orders, meta, couriers] = await Promise.all([
     prisma.order.findMany({
       where: { sellerId: profile.id, parentId: { not: null } },
       include: {
@@ -88,7 +86,10 @@ export default async function SellerShippingPage() {
       take: 100,
     }),
     getSellerShippingMeta(profile.id),
+    getDeliveryCouriers(),
   ]);
+
+  const activeCouriers = couriers.filter((courier) => courier.active);
 
   const shipments = orders.filter((order) => order.shipment);
   const activeShipments = shipments.filter(
@@ -107,23 +108,17 @@ export default async function SellerShippingPage() {
     0
   );
 
-  const connectedProviders = SHIPPING_INTEGRATIONS.filter(
-    (integration) => meta.integrations[integration.value]?.connected
-  ).length;
-
   const createOrders = orders.filter(
     (order) =>
       !["DELIVERED", "RETURNED"].includes(order.shipment?.status ?? "") &&
       !["CANCELLED", "REFUNDED", "RETURNED", "DELIVERED"].includes(order.status)
   );
 
-  const availableProviders: { value: ShippingProvider; label: string }[] = [
-    { value: "INHOUSE", label: "In-house" },
-    ...SHIPPING_PROVIDERS.filter(
-      (provider) =>
-        provider.value !== "INHOUSE" && meta.integrations[provider.value]?.connected
-    ),
-  ];
+  const courierOptions = activeCouriers.map((courier) => ({
+    id: courier.id,
+    name: courier.name,
+    hasApiKey: Boolean(courier.apiKey),
+  }));
 
   const history = orders
     .flatMap((order) =>
@@ -142,7 +137,7 @@ export default async function SellerShippingPage() {
     { label: "ডেলিভারড", value: delivered.length, icon: CheckCircle2 },
     { label: "ব্যর্থ ডেলিভারি", value: failed.length, icon: AlertTriangle },
     { label: "মোট শিপিং খরচ", value: formatBDT(totalCost), icon: Wallet },
-    { label: "কানেক্টেড ইন্টিগ্রেশন", value: `${connectedProviders}/3`, icon: PlugZap },
+    { label: "চালু ডেলিভারি প্লাটফর্ম", value: activeCouriers.length, icon: Truck },
   ];
 
   return (
@@ -150,70 +145,51 @@ export default async function SellerShippingPage() {
       <div>
         <h1 className="text-2xl font-bold">Shipping</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Create Shipment, Generate Shipping Label, Tracking Number, Delivery Status, Shipping
-          Cost, Delivery History এবং Failed Delivery Management — সব এক জায়গায়।
+          অর্ডার বেছে নিয়ে ডেলিভারি প্লাটফর্মে পাঠান, ট্র্যাকিং নম্বর ও স্ট্যাটাস দেখুন,
+          শিপিং লেবেল প্রিন্ট করুন — সব এক জায়গায়। কুরিয়ারের তালিকা অ্যাডমিন নিয়ন্ত্রণ করে।
         </p>
       </div>
 
       <section>
         <div className="mb-3 flex items-center gap-2">
-          <PlugZap className="size-5 text-primary" />
-          <h2 className="font-semibold">Courier Integrations</h2>
+          <Truck className="size-5 text-primary" />
+          <h2 className="font-semibold">ডেলিভারি প্লাটফর্ম</h2>
         </div>
-        <div className="grid gap-3 md:grid-cols-3">
-          {SHIPPING_INTEGRATIONS.map((integration) => {
-            const connected = Boolean(meta.integrations[integration.value]?.connected);
-            return (
-              <div key={integration.value} className="rounded-xl border bg-card p-4">
+
+        {activeCouriers.length === 0 ? (
+          <p className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
+            অ্যাডমিন এখনো কোনো ডেলিভারি API চালু করেনি। কুরিয়ার যোগ হলে এখানে তালিকা দেখা যাবে।
+          </p>
+        ) : (
+          <div className="grid gap-3 md:grid-cols-3">
+            {activeCouriers.map((courier) => (
+              <div key={courier.id} className="rounded-xl border bg-card p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="font-semibold">{integration.label}</p>
+                    <p className="font-semibold">{courier.name}</p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {integration.description}
+                      {courier.apiBaseUrl || "কুরিয়ার ড্যাশবোর্ড থেকে ম্যানুয়ালি"}
                     </p>
                   </div>
-                  <span
-                    className={`mt-1 size-2.5 shrink-0 rounded-full ${
-                      connected ? "bg-emerald-500" : "bg-muted-foreground/40"
-                    }`}
-                    aria-hidden="true"
-                  />
+                  <span className="mt-1 size-2.5 shrink-0 rounded-full bg-emerald-500" />
                 </div>
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
-                  <Badge variant={connected ? "default" : "secondary"}>
-                    {connected ? "Connected" : "Not connected"}
-                  </Badge>
-                  <form action={toggleShippingIntegration}>
-                    <input type="hidden" name="provider" value={integration.value} />
-                    <input
-                      type="hidden"
-                      name="intent"
-                      value={connected ? "disconnect" : "connect"}
-                    />
-                    <Button
-                      type="submit"
-                      size="sm"
-                      variant={connected ? "outline" : "default"}
-                    >
-                      {connected ? "Disconnect" : "Connect"}
-                    </Button>
-                  </form>
+                <div className="mt-4 flex items-center justify-between gap-2">
+                  <Badge variant="default">চালু</Badge>
+                  <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <KeyRound className="size-3" />
+                    {courier.apiKey ? "API key সেট" : "API key নেই"}
+                  </span>
                 </div>
-                {connected && meta.integrations[integration.value]?.connectedAt && (
-                  <p className="mt-3 text-[11px] text-muted-foreground">
-                    কানেক্টেড: {formatDate(meta.integrations[integration.value].connectedAt!)}
-                  </p>
-                )}
               </div>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <section>
         <div className="mb-3 flex items-center gap-2">
           <Package className="size-5 text-primary" />
-          <h2 className="font-semibold">Create Shipment</h2>
+          <h2 className="font-semibold">ডেলিভারি পাঠান</h2>
         </div>
         <div className="rounded-xl border bg-card p-4 sm:p-5">
           <ShipmentForm
@@ -224,7 +200,7 @@ export default async function SellerShippingPage() {
                 order.parent?.shippingName ?? order.user?.name ?? "কাস্টমার",
               itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
             }))}
-            providers={availableProviders}
+            couriers={courierOptions}
           />
         </div>
       </section>
@@ -269,7 +245,7 @@ export default async function SellerShippingPage() {
                 <TableRow>
                   <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
                     <Truck className="mx-auto mb-2 size-8 opacity-40" />
-                    এখনো কোনো শিপমেন্ট নেই — উপরে অর্ডার নির্বাচন করে শিপমেন্ট তৈরি করুন
+                    এখনো কোনো শিপমেন্ট নেই — উপরে অর্ডার নির্বাচন করে ডেলিভারিতে পাঠান
                   </TableCell>
                 </TableRow>
               )}
@@ -291,7 +267,7 @@ export default async function SellerShippingPage() {
                       )}
                     </TableCell>
                     <TableCell className="text-sm">
-                      {shippingProviderLabel(shipment.partner)}
+                      {courierLabel(shipment.partner, couriers)}
                     </TableCell>
                     <TableCell>
                       {shipment.trackingCode ? (
@@ -347,6 +323,35 @@ export default async function SellerShippingPage() {
                           />
                           <Button type="submit" size="sm" variant="outline">
                             Update
+                          </Button>
+                        </form>
+
+                        <form
+                          action={assignShipmentCourier.bind(null, order.id)}
+                          className="flex flex-wrap items-center gap-1.5"
+                        >
+                          <select
+                            name="partner"
+                            defaultValue={shipment.partner ?? ""}
+                            className="h-8 rounded-md border border-input bg-transparent px-2 text-xs"
+                            aria-label="ডেলিভারি প্লাটফর্ম"
+                          >
+                            {shipment.partner &&
+                              !activeCouriers.some(
+                                (courier) => courier.id === shipment.partner
+                              ) && (
+                                <option value={shipment.partner}>
+                                  {courierLabel(shipment.partner, couriers)}
+                                </option>
+                              )}
+                            {activeCouriers.map((courier) => (
+                              <option key={courier.id} value={courier.id}>
+                                {courier.name}
+                              </option>
+                            ))}
+                          </select>
+                          <Button type="submit" size="sm" variant="outline">
+                            কুরিয়ার বদলান
                           </Button>
                         </form>
 
@@ -435,7 +440,7 @@ export default async function SellerShippingPage() {
                     <div>
                       <p className="font-semibold">{order.orderNumber}</p>
                       <p className="text-xs text-muted-foreground">
-                        {shippingProviderLabel(shipment.partner)}
+                        {courierLabel(shipment.partner, couriers)}
                         {shipment.trackingCode ? ` • ${shipment.trackingCode}` : ""}
                       </p>
                     </div>

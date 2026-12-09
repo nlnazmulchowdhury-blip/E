@@ -21,6 +21,8 @@ export const AUDIT_ENTITIES = [
   "SETTING",
   "COMMISSION",
   "USER",
+  // ব্যানার অ্যাকশনও লগ হয় — তালিকায় না থাকায় ফিল্টার করা যেত না
+  "BANNER",
 ] as const;
 
 export type AuditFilterInput = {

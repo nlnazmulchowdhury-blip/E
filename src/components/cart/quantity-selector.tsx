@@ -7,10 +7,12 @@ import { Button } from "@/components/ui/button";
 
 export function QuantitySelector({
   productId,
+  variantId = null,
   quantity,
   maxStock,
 }: {
   productId: string;
+  variantId?: string | null;
   quantity: number;
   maxStock: number;
 }) {
@@ -18,13 +20,13 @@ export function QuantitySelector({
 
   function change(delta: number) {
     startTransition(async () => {
-      await updateCartQuantity(productId, quantity + delta);
+      await updateCartQuantity(productId, quantity + delta, variantId);
     });
   }
 
   function remove() {
     startTransition(async () => {
-      await removeFromCart(productId);
+      await removeFromCart(productId, variantId);
     });
   }
 

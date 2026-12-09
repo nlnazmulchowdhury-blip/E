@@ -22,11 +22,9 @@ export default async function SellerShopPage() {
 
   const products = await getShopProducts(profile.id);
 
-  const followerRows = await prisma.order.groupBy({
-    by: ["userId"],
-    where: { sellerId: profile.id },
-  });
-  const followerCount = followerRows.length;
+  // এখানে আগে অর্ডারকারী ইউজার গোনা হত (ফollower নয়) — তাই অনুসরণকারী ১ জন
+  // থাকলেও "0 Followers" দেখাত, আর কেউ ফলো না করেও কেনাকাটা করলে সংখ্যা বাড়ত
+  const followerCount = await prisma.shopFollow.count({ where: { shopId: profile.shop.id } });
 
   const totalReviews = products.reduce((s, p) => s + (p.ratingCount ?? 0), 0);
   const weightedRating = totalReviews

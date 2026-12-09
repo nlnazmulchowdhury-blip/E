@@ -5,14 +5,14 @@ import { getTranslations } from "next-intl/server";
 import {
   getCategories,
   getFlashSaleProducts,
-  getNewArrivals,
-  getBestRatedProducts,
   getActiveBanners,
   getHeroCollageImages,
 } from "@/lib/data";
-import { getSiteSettings, SITE_SETTING_KEYS } from "@/lib/site-settings";
+import { getSiteSettings, getBannerIntervalSeconds, SITE_SETTING_KEYS } from "@/lib/site-settings";
 import { ProductCard } from "@/components/product/product-card";
 import { HeroSlider } from "@/components/home/hero-slider";
+import { ForYouGrid } from "@/components/home/for-you-grid";
+import { getForYouPage } from "@/lib/for-you";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
@@ -63,10 +63,11 @@ function CatalogSkeleton() {
 // ইউজার প্রথমে যা দেখে — ঘোষণা বার + হিরো। শুধু হালকা কুয়েরিগুলো এখানে,
 // তাই নামের নিচের প্রোডাক্ট সেকশনের জন্য অপেক্ষা না করেই এটা আঁকা হয়ে যায়।
 async function HomeHero() {
-  const [banners, settings, heroImages] = await Promise.all([
+  const [banners, settings, heroImages, bannerInterval] = await Promise.all([
     getActiveBanners(),
     getSiteSettings([SITE_SETTING_KEYS.announcement]),
     getHeroCollageImages(),
+    getBannerIntervalSeconds(),
   ]);
 
   const announcement =
@@ -92,7 +93,7 @@ async function HomeHero() {
         </div>
       )}
 
-      <HeroSlider images={heroImages} banners={heroBanners} />
+      <HeroSlider images={heroImages} banners={heroBanners} intervalSeconds={bannerInterval} />
     </>
   );
 }
@@ -100,24 +101,18 @@ async function HomeHero() {
 // স্ক্রল করে নিচে গেলে যেসব সেকশন আসে — এগুলো আলাদা স্ট্রিমে পাঠাই।
 async function HomeCatalog() {
   const t = await getTranslations("Home");
-  const [categories, flashSale, newArrivals, bestRated, banners, settings] =
+  const [categories, flashSale, banners, settings] =
     await Promise.all([
       getCategories(),
       getFlashSaleProducts(),
-      getNewArrivals(),
-      getBestRatedProducts(),
       getActiveBanners(),
       // চারটি আলাদা সেটিং কুয়েরির বদলে একটাই কুয়েরি
       getSiteSettings([
         SITE_SETTING_KEYS.showFlashSale,
-        SITE_SETTING_KEYS.showNewArrivals,
-        SITE_SETTING_KEYS.showBestRated,
       ]),
     ]);
 
   const showFlashSale = settings[SITE_SETTING_KEYS.showFlashSale];
-  const showNewArrivals = settings[SITE_SETTING_KEYS.showNewArrivals];
-  const showBestRated = settings[SITE_SETTING_KEYS.showBestRated];
 
   const stripBanners = banners.filter((b) => b.position === "STRIP");
   const promoBanners = banners.filter((b) => b.position === "PROMO");
@@ -223,37 +218,31 @@ async function HomeCatalog() {
         </section>
       )}
 
-      {/* New arrivals */}
-      {showNewArrivals !== false && (
-        <section className="mx-auto max-w-7xl px-4 py-10">
-          <div className="mb-6 flex items-center justify-between">
-            <h2 className="text-xl font-bold md:text-2xl">{t("newArrivals")}</h2>
-            <Button asChild variant="link">
-              <Link href="/search?sort=newest">{t("seeAll")}</Link>
-            </Button>
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-            {newArrivals.map((p) => (
-              <ProductCard key={p.id} product={p} />
-            ))}
-          </div>
-        </section>
-      )}
 
-      {/* Best rated */}
-      {showBestRated !== false && bestRated.length > 0 && (
-        <section>
-          <div className="mx-auto max-w-7xl px-4 py-10">
-            <h2 className="mb-6 text-xl font-bold md:text-2xl">{t("bestRated")}</h2>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-              {bestRated.map((p) => (
-                <ProductCard key={p.id} product={p} />
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
     </>
+  );
+}
+
+// Gorse-ভিত্তিক পার্সোনালাইজড রিকমেন্ডেশন — লগইন ইউজারের জন্য getRecommend,
+// না হলে getLatest; Gorse না থাকলে ফলব্যাক best-rated।
+async function HomeRecommendations() {
+  const page = await getForYouPage(0);
+  if (page.products.length === 0) return null;
+
+  return (
+    <section className="mx-auto max-w-7xl px-4 py-10">
+      <div className="mb-6 flex items-center justify-between">
+        <h2 className="text-xl font-bold md:text-2xl">আপনার জন্য সুপারিশ</h2>
+        <Button asChild variant="link">
+          <Link href="/search">সব দেখুন</Link>
+        </Button>
+      </div>
+      <ForYouGrid
+        initialProducts={page.products}
+        initialWishlisted={page.wishlistedIds}
+        initialHasMore={page.hasMore}
+      />
+    </section>
   );
 }
 
@@ -265,6 +254,9 @@ export default function HomePage() {
       </Suspense>
       <Suspense fallback={<CatalogSkeleton />}>
         <HomeCatalog />
+      </Suspense>
+      <Suspense fallback={<CatalogSkeleton />}>
+        <HomeRecommendations />
       </Suspense>
     </div>
   );

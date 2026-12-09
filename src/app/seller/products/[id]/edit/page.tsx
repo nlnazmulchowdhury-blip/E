@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { stockOf } from "@/lib/inventory";
 import { SellerProductForm } from "@/components/seller/seller-product-form";
 import DeleteProductButton from "@/components/shared/delete-product-button";
 import { deleteSellerProduct } from "@/lib/actions/seller";
@@ -42,6 +43,15 @@ export default async function SellerEditProductPage({
 
   const categories = await prisma.category.findMany({ orderBy: { name: "asc" } });
 
+  // আগে inventory[0] পড়া হত — ভ্যারিয়েন্টযুক্ত প্রোডাক্টে লিস্টে ৬০ দেখিয়ে
+  // এডিটে ০/১৫ দেখাত, আর সেভ করলে বেস রো-তে লেখা হত যা কার্যকর স্টক বদলাত না
+  const inventoryRows = product.inventory.map((row) => ({
+    variantId: row.variantId,
+    stock: row.stock,
+  }));
+  const hasVariants = inventoryRows.some((row) => row.variantId !== null);
+  const totalStock = stockOf(inventoryRows);
+
   return (
     <div className="max-w-2xl">
       <Button asChild variant="ghost" size="sm" className="mb-4 -ml-2">
@@ -62,10 +72,11 @@ export default async function SellerEditProductPage({
           description: product.description,
           price: product.price.toString(),
           compareAtPrice: product.compareAtPrice?.toString() ?? "",
-          stock: String(product.inventory[0]?.stock ?? 0),
+          stock: String(totalStock),
           imageUrls: product.images.map((i) => i.url).join("\n"),
           categoryId: product.categoryId,
         }}
+        stockReadOnly={hasVariants}
       />
 
       <div className="mt-8 border-t pt-4">

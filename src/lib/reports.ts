@@ -54,7 +54,8 @@ export async function getReportsData() {
       orderBy: { _sum: { subtotal: "desc" } },
       take: 10,
     }),
-    prisma.user.count(),
+    // কার্ডের লেবেল "কাস্টমার" — admin/seller বাদ দিয়ে শুধু CUSTOMER গোনা হয়
+    prisma.user.count({ where: { role: "CUSTOMER" } }),
     prisma.sellerProfile.count({ where: { deletedAt: null } }),
     prisma.product.count({ where: { deletedAt: null } }),
     prisma.returnRequest.count({ where: { status: "REQUESTED" } }),

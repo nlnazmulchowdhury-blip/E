@@ -17,7 +17,6 @@ export type BannerSlide = {
   linkUrl: string | null;
 };
 
-const SLIDE_INTERVAL = 5000;
 
 function Highlight({ children }: { children: React.ReactNode }) {
   return (
@@ -90,64 +89,16 @@ type Slide = {
   href?: string;
 };
 
-export function HeroSlider({ images, banners, device }: { images: SlideImage[]; banners: BannerSlide[]; device?: "desktop" | "tablet" | "mobile" }) {
+export function HeroSlider({ images, banners, device, intervalSeconds = 5 }: { images: SlideImage[]; banners: BannerSlide[]; device?: "desktop" | "tablet" | "mobile"; /** অটোপ্লের বিরতি (সেকেন্ড) — অ্যাডমিন থেকে সেট করা যায় */ intervalSeconds?: number }) {
   const t = useTranslations("HeroSlider");
+  const slideInterval = Math.min(60, Math.max(2, Math.round(intervalSeconds || 5))) * 1000;
 
   const slides: Slide[] = [
-    {
-      headline: t.rich("slide1Headline", {
-        br: () => <br className="hidden md:block" />,
-        hl: (chunks) => <Highlight>{chunks}</Highlight>,
-      }),
-      sub: t("slide1Sub"),
-      cta: (
-        <Button asChild size="lg" className="bg-[#111827] text-white hover:bg-[#111827]/90">
-          <Link href="/categories">
-            <ShoppingBag className="size-4" />
-            {t("startShopping")}
-          </Link>
-        </Button>
-      ),
-      secondary: (
-        <Button asChild size="lg" variant="outline" className="bg-white hover:bg-white/80">
-          <Link href="/search?q=">{t("allProducts")}</Link>
-        </Button>
-      ),
-    },
-    {
-      headline: t.rich("slide2Headline", {
-        br: () => <br className="hidden md:block" />,
-        hl: (chunks) => <Highlight>{chunks}</Highlight>,
-      }),
-      sub: t("slide2Sub"),
-      cta: (
-        <Button asChild size="lg" className="bg-[#111827] text-white hover:bg-[#111827]/90">
-          <Link href="/categories">{t("shopNow")}</Link>
-        </Button>
-      ),
-      secondary: null,
-    },
-    {
-      headline: t.rich("slide3Headline", {
-        br: () => <br className="hidden md:block" />,
-        hl: (chunks) => <Highlight>{chunks}</Highlight>,
-      }),
-      sub: t("slide3Sub"),
-      cta: (
-        <Button asChild size="lg" className="bg-[#111827] text-white hover:bg-[#111827]/90">
-          <Link href="/checkout">{t("orderNow")}</Link>
-        </Button>
-      ),
-      secondary: null,
-    },
     ...banners.map((b) => ({
       headline: b.title ?? "",
       sub: b.subtitle ?? "",
-      cta: b.linkUrl ? (
-        <span className="inline-flex h-9 items-center rounded-md bg-brand px-4 text-sm font-medium text-[#111827]">
-          {t("shopNow")}
-        </span>
-      ) : null,
+      // লিংক/প্রোডাক্ট থাকলে ব্যানারের উপরে কোনো বাটন বসবে না — পুরো ব্যানারটাই ক্লিকযোগ্য
+      cta: null,
       secondary: null,
       image: { url: b.imageUrl, alt: b.title ?? "" },
       href: b.linkUrl ?? undefined,
@@ -161,13 +112,20 @@ export function HeroSlider({ images, banners, device }: { images: SlideImage[]; 
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [noAnim, setNoAnim] = useState(false);
-  const [paused, setPaused] = useState(false);
+  // মাউস ব্যানারের উপরে থাকা পর্যন্ত অটোপ্লে বন্ধ
+  const [hovered, setHovered] = useState(false);
   const [animating, setAnimating] = useState(false);
   const animTimer = useRef<number | null>(null);
   const dragStartX = useRef<number | null>(null);
+  const dragActive = useRef(false);
+  const suppressClick = useRef(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const logicalIndex = total === 0 ? 0 : pos === 0 ? total - 1 : pos === total + 1 ? 0 : pos - 1;
+
+  // ০ ও total+1 হলো ক্লোনের জায়গা — এগুলো আসলে শেষ ও প্রথম স্লাইড।
+  // দ্রুত বারবার টানলে ক্লোনের অবস্থান থেকে গোণা হলে স্লাইডার একই ব্যানারেই ফিরে আসে
+  const resolvePos = (p: number) => (p === 0 ? total : p === total + 1 ? 1 : p);
 
   useEffect(() => {
     if (!noAnim) return;
@@ -181,48 +139,77 @@ export function HeroSlider({ images, banners, device }: { images: SlideImage[]; 
     };
   }, []);
 
-  const settleLoop = () => {
-    if (pos === 0) {
+  // ক্লোন স্লাইডে (০ বা total+1) পৌঁছালে অ্যানিমেশন শেষে আসল স্লাইডে লাফ দেওয়া হয়।
+  // transitionend-এর ভরসায় না রেখে টাইমার ব্যবহার — ট্রানজিশন কেটে গেলেও আটকে যায় না
+  useEffect(() => {
+    if (dragging) return;
+    if (pos !== 0 && pos !== total + 1) return;
+    const id = window.setTimeout(() => {
       setNoAnim(true);
-      setPos(total);
-    } else if (pos === total + 1) {
-      setNoAnim(true);
-      setPos(1);
-    }
-  };
+      setPos(pos === 0 ? total : 1);
+    }, 570);
+    return () => window.clearTimeout(id);
+  }, [pos, dragging, total]);
 
   useEffect(() => {
-    if (paused || dragging || animating || total <= 1) return;
-    const timer = setInterval(() => setPos((p) => Math.min(p + 1, total + 1)), SLIDE_INTERVAL);
+    if (hovered || dragging || animating || total <= 1) return;
+    const timer = setInterval(() => setPos((p) => Math.min(p + 1, total + 1)), slideInterval);
     return () => clearInterval(timer);
-  }, [paused, dragging, animating, total]);
+  }, [hovered, dragging, animating, total, slideInterval]);
 
   useEffect(() => {
     if (!dragging) return;
+    const DRAG_START = 24;
     const move = (e: PointerEvent) => {
-      if (dragStartX.current !== null) setDragX(e.clientX - dragStartX.current);
+      if (dragStartX.current === null) return;
+      const dx = e.clientX - dragStartX.current;
+      // minimum ২৪px না সরলে ড্র্যাগ শুরুই হবে না — ক্লিক/হালকা টানলে ব্যানার নড়বে না
+      if (!dragActive.current) {
+        if (Math.abs(dx) < DRAG_START) return;
+        dragActive.current = true;
+      }
+      // এক স্লাইডের বেশি টানলে খালি জায়গা দেখায় না
+      const width = containerRef.current?.getBoundingClientRect().width ?? 0;
+      const limited = width > 0 ? Math.max(-width, Math.min(width, dx)) : dx;
+      setDragX(limited - Math.sign(limited) * DRAG_START);
     };
     const end = (e: PointerEvent) => {
       const start = dragStartX.current;
       dragStartX.current = null;
-      setDragging(false);
-      setPaused(false);
-      setDragX(0);
-      if (start === null) return;
+      const activated = dragActive.current;
+      dragActive.current = false;
+      if (start === null) {
+        setDragging(false);
+        setDragX(0);
+        return;
+      }
       const dx = e.clientX - start;
       const containerWidth = containerRef.current?.getBoundingClientRect().width ?? containerRef.current?.clientWidth ?? 0;
-      const threshold = containerWidth > 0 ? containerWidth / 2 : 40;
-      if (Math.abs(dx) < threshold) return;
-      if (dx < 0) setPos((p) => Math.min(p + 1, total + 1));
-      else setPos((p) => Math.max(p - 1, 0));
+      const threshold = containerWidth > 0 ? Math.max(60, containerWidth * 0.15) : 60;
+      const shouldChange = activated && Math.abs(dx) >= threshold;
+      if (activated) suppressClick.current = true;
+      // update position BEFORE releasing dragging state, so React batches correctly
+      if (shouldChange) {
+        if (dx < 0) setPos((p) => Math.min(resolvePos(p) + 1, total + 1));
+        else setPos((p) => Math.max(resolvePos(p) - 1, 0));
+      }
+      setDragX(0);
+      setDragging(false);
+    };
+    // pointercancel মানে ব্রাউজারই gesture নিয়ে নিয়েছে — স্লাইড বদলাবে না
+    const cancel = () => {
+      dragStartX.current = null;
+      dragActive.current = false;
+      setDragX(0);
+      setDragging(false);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", end);
-    window.addEventListener("pointercancel", end);
+    window.addEventListener("pointercancel", cancel);
     return () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", end);
-      window.removeEventListener("pointercancel", end);
+      window.removeEventListener("pointercancel", cancel);
     };
   }, [dragging, total]);
 
@@ -231,16 +218,31 @@ export function HeroSlider({ images, banners, device }: { images: SlideImage[]; 
   const loopSlides = [slides[slides.length - 1], ...slides, slides[0]];
 
   return (
-    <section className="border-b bg-white" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+    <section className="border-b bg-white" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
       <div className="mx-auto max-w-7xl px-4 py-4 md:py-6">
         <div
                     ref={containerRef}
-          className={cn("group relative overflow-hidden select-none", dragging ? "cursor-grabbing" : "cursor-grab")}
+          className={cn("group relative touch-pan-y overflow-hidden select-none", dragging ? "cursor-grabbing" : "cursor-pointer")}
+          onDragStart={(e) => e.preventDefault()}
+          onClickCapture={(e) => {
+            // সত্যিকারের ড্র্যাগের পরে লিংক ক্লিক আটকাও, নইলে সোয়াইপে নেভিগেট হয়ে যায়
+            if (suppressClick.current) {
+              suppressClick.current = false;
+              e.preventDefault();
+              e.stopPropagation();
+            }
+          }}
           onPointerDown={(e) => {
             if ((e.target as HTMLElement).closest("button")) return;
+            // ক্লোন স্লাইডে থাকা অবস্থায় টান শুরু হলে আগে আসল স্লাইডে বসে যাই (দেখতে একই লাগে)
+            if (pos === 0 || pos === total + 1) {
+              setNoAnim(true);
+              setPos(resolvePos(pos));
+            }
+            suppressClick.current = false;
             dragStartX.current = e.clientX;
+            dragActive.current = false;
             setDragging(true);
-            setPaused(true);
           }}
         >
           {/* Left / Right navigation arrows */}
@@ -252,7 +254,7 @@ export function HeroSlider({ images, banners, device }: { images: SlideImage[]; 
               setAnimating(true);
               if (animTimer.current) window.clearTimeout(animTimer.current);
               setNoAnim(false);
-              setPos((p) => Math.max(p - 1, 0));
+              setPos((p) => Math.max(resolvePos(p) - 1, 0));
               animTimer.current = window.setTimeout(() => {
                 setAnimating(false);
                 animTimer.current = null;
@@ -270,7 +272,7 @@ export function HeroSlider({ images, banners, device }: { images: SlideImage[]; 
               setAnimating(true);
               if (animTimer.current) window.clearTimeout(animTimer.current);
               setNoAnim(false);
-              setPos((p) => Math.min(p + 1, total + 1));
+              setPos((p) => Math.min(resolvePos(p) + 1, total + 1));
               animTimer.current = window.setTimeout(() => {
                 setAnimating(false);
                 animTimer.current = null;
@@ -286,26 +288,24 @@ export function HeroSlider({ images, banners, device }: { images: SlideImage[]; 
               transform: `translateX(calc(${-pos * 100}% + ${dragX}px))`,
               transition: dragging || noAnim ? "none" : "transform 550ms cubic-bezier(0.22, 1, 0.36, 1)",
             }}
-            onTransitionEnd={settleLoop}
           >
             {loopSlides.map((slide, i) => {
               const slideIndex = i - 1;
               const Heading = slideIndex === 0 ? "h1" : "h2";
               if (slide.image) {
                 const hasText = !!(slide.headline || slide.sub || slide.cta);
+                // ছবির নিজের অনুপাতেই বক্সটা বড়-ছোট হয় — কেটে যায় না, দুই পাশে খালি জায়গাও থাকে না
                 const banner = (
-                  <div className="relative overflow-hidden rounded-2xl bg-[#f5f6f8] h-auto md:h-[21rem] lg:h-[24rem]">
+                  <div className="relative overflow-hidden rounded-2xl bg-[#f5f6f8]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={slide.image.url}
                       alt={slide.image.alt}
+                      draggable={false}
                       loading={i === 1 ? "eager" : "lazy"}
                       fetchPriority={i === 1 ? "high" : undefined}
                       decoding="async"
-                      className={cn(
-                        "block w-full h-auto object-contain md:absolute md:inset-0 md:h-full md:w-full",
-                        hasText ? "md:object-contain" : "md:object-cover"
-                      )}
+                      className="block h-auto w-full object-contain"
                     />
                     {hasText && (
                       <>

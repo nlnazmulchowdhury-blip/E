@@ -90,6 +90,7 @@ export default async function CartPage() {
                   <div className="flex items-center justify-between">
                     <QuantitySelector
                       productId={item.productId}
+                      variantId={item.variantId}
                       quantity={item.quantity}
                       maxStock={stock}
                     />

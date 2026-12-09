@@ -228,7 +228,6 @@ function BannerSlide({
   image,
   title,
   subtitle,
-  link,
   device,
   inactive,
   editable,
@@ -239,7 +238,6 @@ function BannerSlide({
   image: string;
   title: string;
   subtitle: string;
-  link: string;
   device: PreviewDevice;
   inactive?: boolean;
   editable?: boolean;
@@ -249,25 +247,27 @@ function BannerSlide({
   imageBusy?: boolean;
 }) {
   const img = image.trim();
-  const hasText = !!(title.trim() || subtitle.trim() || link.trim());
+  const hasText = !!(title.trim() || subtitle.trim());
   return (
     <div
       className={cn(
         "relative overflow-hidden rounded-2xl bg-[#f5f6f8]",
-        BANNER_HEIGHT[device],
+        // ছবি থাকলে বক্স উচ্চতা ছবির অনুপাতেই — কাটা যায় না, পাশে ফাঁকাও থাকে না
+        !img && BANNER_HEIGHT[device],
         editable && "border border-dashed border-primary/40"
       )}
     >
       {img && (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={img} alt="" className={cn("absolute inset-0 size-full", hasText ? "object-contain" : "object-cover")} />
+          <img src={img} alt="" className="block h-auto w-full object-contain" />
           {hasText && <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/40 to-black/10" />}
         </>
       )}
       <div
         className={cn(
-          "relative z-10 grid h-full items-center gap-4 px-5 py-6 sm:px-8 sm:py-8",
+          "z-10 grid items-center gap-4 px-5 py-6 sm:px-8 sm:py-8",
+          img ? "absolute inset-0" : "relative h-full",
           img && device !== "mobile" && "grid-cols-[1fr_auto]"
         )}
       >
@@ -287,11 +287,6 @@ function BannerSlide({
             <p className={cn(img ? "text-white/90" : "text-muted-foreground", SUB_SIZE[device])}>
               {subtitle}
             </p>
-          )}
-          {link.trim() && (
-            <span className="inline-flex h-9 items-center rounded-md bg-brand px-4 text-sm font-medium text-[#111827]">
-              এখনই শপিং করুন
-            </span>
           )}
         </div>
         {!img &&
@@ -492,7 +487,6 @@ export function BannerPreview({
           image={b.imageUrl}
           title={b.title ?? ""}
           subtitle={b.subtitle ?? ""}
-          link={b.linkUrl ?? ""}
           device={device}
         />
       )),
@@ -501,7 +495,6 @@ export function BannerPreview({
         image={values.imageUrl}
         title={values.title}
         subtitle={values.subtitle}
-        link={values.linkUrl}
         device={device}
         inactive={!values.isActive}
       />,
@@ -511,7 +504,6 @@ export function BannerPreview({
           image={extra.imageUrl}
           title={extra.title}
           subtitle={extra.subtitle}
-          link={extra.linkUrl}
           device={device}
           editable
           onRemove={onRemoveExtra ? () => onRemoveExtra(i) : undefined}

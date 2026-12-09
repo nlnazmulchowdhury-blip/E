@@ -6,6 +6,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { reviewSchema } from "@/lib/validation";
 import { hasDeliveredPurchase, REVIEW_NOT_DELIVERED_MESSAGE } from "@/lib/reviews";
+import { recordFeedback } from "@/lib/gorse";
 
 export type ReviewState = {
   errors?: Record<string, string[]>;
@@ -79,6 +80,8 @@ export async function submitReview(
       ratingCount: agg._count.rating,
     },
   });
+
+  void recordFeedback(userId, productId, "rating", parsed.data.rating);
 
   revalidatePath(`/products/${product.slug}`);
   return { message: "রিভিউ সফলভাবে জমা হয়েছে" };

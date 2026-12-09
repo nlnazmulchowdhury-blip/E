@@ -13,8 +13,11 @@ export default async function StaffPage() {
   await requireAdminOrStaff();
 
   const [staffList, adminRequests] = await Promise.all([
+    // পুরো User রো সিলেক্ট করা হতো — password হ্যাশও ক্লায়েন্ট কম্পোনেন্টে
+    // সিরিয়ালাইজ হয়ে ব্রাউজারে চলে যেত; এখন শুধু দরকারি ফিল্ড
     prisma.user.findMany({
       where: { role: "STAFF" },
+      select: { id: true, name: true, email: true, permissions: true },
       orderBy: { createdAt: "asc" },
     }),
     prisma.adminRequest.findMany({

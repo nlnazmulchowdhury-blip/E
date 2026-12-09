@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Bell } from "lucide-react";
 import { auth } from "@/auth";
-import { getNotifications } from "@/lib/data";
+import { getNotifications, getUnreadNotificationCount } from "@/lib/data";
 import { markAllNotificationsRead, markNotificationRead } from "@/lib/actions/notifications";
 import { Button } from "@/components/ui/button";
 
@@ -13,8 +13,13 @@ export default async function NotificationsPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
 
-  const notifications = await getNotifications(session.user.id);
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  const [notifications, unreadCount] = await Promise.all([
+    getNotifications(session.user.id),
+    getUnreadNotificationCount(session.user.id),
+  ]);
+  // লিস্টে শুধু সাম্প্রতিক ৫০টি আসে — তার বেশি পুরোনো অপঠিত থাকলে আগে
+  // ”সব পঠিত” বলে দেখাত আর হেডারের বেজে সংখ্যা থেকে যেত
+  const hiddenUnread = unreadCount - notifications.filter((n) => !n.read).length;
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
@@ -24,6 +29,12 @@ export default async function NotificationsPage() {
           <p className="text-sm text-muted-foreground">
             {unreadCount > 0 ? `${unreadCount}টি অপঠিত নোটিফিকেশন` : "সব নোটিফিকেশন পড়া হয়েছে"}
           </p>
+          {hiddenUnread > 0 && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              সাম্প্রতিক ৫০টি দেখানো হচ্ছে; আরও {hiddenUnread}টি অপঠিত আছে — “সব পঠিত করুন”
+              চাপলে সেগুলোও পঠিত হবে।
+            </p>
+          )}
         </div>
         {unreadCount > 0 && (
           <form action={markAllNotificationsRead}>

@@ -139,6 +139,11 @@ model SellerProfile {
   bankAccountName String?
   bankAccountNo   String?
   bkashNumber     String?
+  nagadNumber     String?
+  rocketNumber    String?
+  upayNumber      String?
+  otherPaymentMethodName String?
+  otherPaymentMethodNumber String?
   products        Product[]
   orderItems      OrderItem[]
   orders          Order[]
@@ -579,4 +584,17 @@ model SiteSetting {
   key       String   @id
   value     Json
   updatedAt DateTime @updatedAt
+}
+
+// ===== search analytics =====
+
+// autocomplete-এর "জনপ্রিয় সার্চ" এখান থেকে আসে — শেষ ৩০ দিনের কুয়েরি গুনে
+model SearchQueryLog {
+  id          String   @id @default(cuid())
+  query       String
+  resultCount Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([query])
 }

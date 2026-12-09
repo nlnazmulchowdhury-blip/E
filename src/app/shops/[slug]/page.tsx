@@ -5,6 +5,38 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { toggleShopFollow } from "@/lib/actions/follow";
 import { ProductCard } from "@/components/product/product-card";
+import { ShopSortSelect } from "@/components/shop/shop-sort-select";
+
+const PRODUCT_SORTS = ["popular", "newest", "price-low", "price-high"] as const;
+type ProductSort = (typeof PRODUCT_SORTS)[number];
+
+function isProductSort(value: string | undefined): value is ProductSort {
+  return !!value && (PRODUCT_SORTS as readonly string[]).includes(value);
+}
+
+// ?sort= অনুযায়ী প্রোডাক্ট তালিকা সাজাই (আগে সিলেক্টটি onChangeহীন ছিল, কিছুই হত না)
+function sortProducts<T extends {
+  price: unknown;
+  ratingCount?: number | null;
+  createdAt: Date | string;
+}>(products: T[], sort: ProductSort): T[] {
+  const list = [...products];
+  const time = (p: T) => new Date(p.createdAt).getTime();
+  switch (sort) {
+    case "newest":
+      list.sort((a, b) => time(b) - time(a));
+      break;
+    case "price-low":
+      list.sort((a, b) => Number(a.price) - Number(b.price));
+      break;
+    case "price-high":
+      list.sort((a, b) => Number(b.price) - Number(a.price));
+      break;
+    default:
+      list.sort((a, b) => (b.ratingCount ?? 0) - (a.ratingCount ?? 0) || time(b) - time(a));
+  }
+  return list;
+}
 
 export const dynamic = "force-dynamic";
 
@@ -30,10 +62,14 @@ function initials(name: string) {
 
 export default async function ShopPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ sort?: string }>;
 }) {
   const { slug } = await params;
+  const { sort: rawSort } = await searchParams;
+  const sort: ProductSort = isProductSort(rawSort) ? rawSort : "popular";
   const shop = await getShopBySlug(slug);
   const profile = shop?.sellerProfile;
 
@@ -41,7 +77,7 @@ export default async function ShopPage({
     notFound();
   }
 
-  const products = await getShopProducts(profile.id);
+  const products = sortProducts(await getShopProducts(profile.id), sort);
 
   const session = await auth();
   const followerCount = shop?._count?.followers ?? 0;
@@ -194,16 +230,7 @@ export default async function ShopPage({
           </h2>
           <div className="flex items-center gap-2">
             <span className="text-sm text-muted-foreground">Sort by:</span>
-            <select
-              aria-label="Sort products"
-              defaultValue="popular"
-              className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
-            >
-              <option value="popular">Popular</option>
-              <option value="newest">Newest</option>
-              <option value="price-low">Price: Low to High</option>
-              <option value="price-high">Price: High to Low</option>
-            </select>
+            <ShopSortSelect value={sort} />
           </div>
         </div>
 

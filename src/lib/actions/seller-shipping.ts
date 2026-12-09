@@ -6,13 +6,12 @@ import { Prisma } from "@prisma/client";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import {
+  generateTrackingCode,
   SHIPMENT_STATUSES,
-  SHIPPING_INTEGRATIONS,
-  shippingProviderLabel,
   type ShipmentStatus,
-  type ShippingProvider,
 } from "@/lib/shipping";
 import { getSellerShippingMeta, sellerShippingKey } from "@/lib/seller-shipping";
+import { getDeliveryCouriers } from "@/lib/delivery-couriers";
 import type { SellerShippingMeta } from "@/lib/shipping";
 
 export type ShippingState = {
@@ -49,20 +48,10 @@ function isShipmentStatus(value: string): value is ShipmentStatus {
   return (SHIPMENT_STATUSES as readonly string[]).includes(value);
 }
 
-export async function toggleShippingIntegration(formData: FormData) {
-  const profile = await requireSeller();
-  const provider = String(formData.get("provider") ?? "");
-  const integration = SHIPPING_INTEGRATIONS.find((item) => item.value === provider);
-  if (!integration) return;
-
-  const connected = String(formData.get("intent") ?? "") === "connect";
-  const meta = await getSellerShippingMeta(profile.id);
-  meta.integrations[provider] = {
-    connected,
-    connectedAt: connected ? new Date().toISOString() : null,
-  };
-  await saveMeta(profile.id, meta);
-  revalidatePath("/seller/shipping");
+// অ্যাডমিন /admin/shipping-এ যে কুরিয়ারগুলো চালু করেছে, সেলার শুধু সেগুলোই বেছে নিতে পারে
+async function findCourier(partner: string) {
+  const couriers = await getDeliveryCouriers();
+  return couriers.find((courier) => courier.id === partner && courier.active) ?? null;
 }
 
 export async function saveSellerShipment(
@@ -74,16 +63,22 @@ export async function saveSellerShipment(
   const orderId = String(formData.get("orderId") ?? "").trim();
   if (!orderId) return { errors: { orderId: ["শিপমেন্টের জন্য একটি অর্ডার নির্বাচন করুন"] } };
 
-  const partner = String(formData.get("partner") ?? "") as ShippingProvider;
-  const validProviders: ShippingProvider[] = ["INHOUSE", "PATHOA", "STEADFAST", "REDX"];
-  if (!validProviders.includes(partner)) {
-    return { errors: { partner: ["ডেলিভারি পার্টনার নির্বাচন করুন"] } };
+  const partner = String(formData.get("partner") ?? "").trim();
+  const courier = await findCourier(partner);
+  if (!courier) {
+    return {
+      errors: {
+        partner: ["অ্যাডমিনের চালু করা ডেলিভারি তালিকা থেকে একটি কুরিয়ার নির্বাচন করুন"],
+      },
+    };
   }
 
-  const trackingCode = String(formData.get("trackingCode") ?? "").trim();
-  if (trackingCode.length < 4 || trackingCode.length > 60) {
+  const trackingInput = String(formData.get("trackingCode") ?? "").trim();
+  if (trackingInput && (trackingInput.length < 4 || trackingInput.length > 60)) {
     return { errors: { trackingCode: ["ট্র্যাকিং নম্বর ৪–৬০ অক্ষরের হতে হবে"] } };
   }
+  // কুরিয়ার API থেকে নম্বর এলে সেটাই; না দিলে অটো-জেনারেটেড নম্বর
+  const trackingCode = trackingInput || generateTrackingCode(partner);
 
   const costRaw = String(formData.get("cost") ?? "").trim();
   const cost = costRaw ? Number(costRaw) : 0;
@@ -97,15 +92,6 @@ export async function saveSellerShipment(
   });
   if (!order) {
     return { errors: { orderId: ["অর্ডারটি আপনার শপের নয় বা খুঁজে পাওয়া যায়নি"] } };
-  }
-
-  const meta = await getSellerShippingMeta(profile.id);
-  if (partner !== "INHOUSE" && !meta.integrations[partner]?.connected) {
-    return {
-      errors: {
-        partner: [`প্রথমে ${shippingProviderLabel(partner)} ইন্টিগ্রেশন কানেক্ট করুন`],
-      },
-    };
   }
 
   const now = new Date();
@@ -127,6 +113,7 @@ export async function saveSellerShipment(
     },
   });
 
+  const meta = await getSellerShippingMeta(profile.id);
   const previous = meta.shipments[orderId];
   meta.shipments[orderId] = {
     cost,
@@ -136,7 +123,7 @@ export async function saveSellerShipment(
       ...(previous?.history ?? []),
       {
         status: "PICKED_UP",
-        note: `${shippingProviderLabel(partner)} • ${trackingCode}`,
+        note: `${courier.name} • ${trackingCode}`,
         at: now.toISOString(),
       },
     ],
@@ -146,8 +133,48 @@ export async function saveSellerShipment(
   revalidatePath("/seller/shipping");
   revalidatePath(`/seller/shipping/label/${orderId}`);
   return {
-    message: `${order.orderNumber} — শিপমেন্ট তৈরি হয়েছে। ট্র্যাকিং: ${trackingCode}`,
+    message: `${order.orderNumber} — ${courier.name}-এ পাঠানো হয়েছে। ট্র্যাকিং: ${trackingCode}`,
   };
+}
+
+// আগে তৈরি শিপমেন্টের কুরিয়ার বদল — সেলার অন্য ডেলিভারি প্লাটফর্মে পাঠাতে পারবে
+export async function assignShipmentCourier(orderId: string, formData: FormData) {
+  const profile = await requireSeller();
+  const partner = String(formData.get("partner") ?? "").trim();
+  const courier = await findCourier(partner);
+  if (!courier) return;
+
+  const order = await prisma.order.findFirst({
+    where: { id: orderId, sellerId: profile.id, parentId: { not: null } },
+    select: { shipment: true },
+  });
+  if (!order?.shipment) return;
+
+  await prisma.shipment.update({
+    where: { orderId },
+    data: { partner },
+  });
+
+  const now = new Date();
+  const meta = await getSellerShippingMeta(profile.id);
+  const previous = meta.shipments[orderId];
+  meta.shipments[orderId] = {
+    cost: previous?.cost ?? 0,
+    labelGeneratedAt: previous?.labelGeneratedAt ?? null,
+    failedReason: previous?.failedReason ?? null,
+    history: [
+      ...(previous?.history ?? []),
+      {
+        status: order.shipment.status,
+        note: `কুরিয়ার পরিবর্তন: ${courier.name}`,
+        at: now.toISOString(),
+      },
+    ],
+  };
+  await saveMeta(profile.id, meta);
+
+  revalidatePath("/seller/shipping");
+  revalidatePath(`/seller/shipping/label/${orderId}`);
 }
 
 export async function updateSellerShipmentStatus(orderId: string, formData: FormData) {
@@ -258,4 +285,3 @@ export async function retryFailedDelivery(orderId: string, formData: FormData) {
   await saveMeta(profile.id, meta);
   revalidatePath("/seller/shipping");
 }
-

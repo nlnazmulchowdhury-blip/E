@@ -4,6 +4,9 @@ import { CACHE_TTL, cached } from "@/lib/cache";
 export const COMMISSION_SETTING_KEY = "commission.defaultRate";
 export const DEFAULT_COMMISSION_RATE = 5;
 
+// হিরো ব্যানার কত সেকেন্ড পর পর বদলাবে
+export const DEFAULT_BANNER_INTERVAL_SECONDS = 5;
+
 // অ্যাডমিন সেটিংস পেজ থেকে এডিটযোগ্য সাইট সেটিংস কী
 export const SITE_SETTING_KEYS = {
   siteName: "site.name",
@@ -15,6 +18,7 @@ export const SITE_SETTING_KEYS = {
   showFlashSale: "homepage.showFlashSale",
   showNewArrivals: "homepage.showNewArrivals",
   showBestRated: "homepage.showBestRated",
+  bannerInterval: "homepage.bannerInterval",
 } as const;
 
 const KNOWN_KEYS: string[] = [...Object.values(SITE_SETTING_KEYS), COMMISSION_SETTING_KEY];
@@ -46,6 +50,13 @@ export async function getSiteSettings(keys: readonly string[]): Promise<Record<s
   }
   const all = await settingsSnapshot();
   return Object.fromEntries(keys.map((key) => [key, all[key]]));
+}
+
+export async function getBannerIntervalSeconds(): Promise<number> {
+  const value = await getSiteSetting<number>(SITE_SETTING_KEYS.bannerInterval);
+  return typeof value === "number" && value >= 2 && value <= 60
+    ? Math.round(value)
+    : DEFAULT_BANNER_INTERVAL_SECONDS;
 }
 
 export async function getDefaultCommissionRate(): Promise<number> {

@@ -38,11 +38,12 @@ export default async function AdminProductsPage() {
         include: PRODUCT_INCLUDE,
         orderBy: { createdAt: "asc" },
       }),
+      // কোনো take নেই: তালিকায় ক্লায়েন্ট-সাইড সার্চ, তাই ৫০-এ ক্যাপ থাকলে
+      // পুরোনো প্রোডাক্ট খুঁজেই পাওয়া যেত না (অথচ হেডারে সেগুলোও গোনা হতো)
       prisma.product.findMany({
         where: { deletedAt: null },
         include: PRODUCT_INCLUDE,
         orderBy: { createdAt: "desc" },
-        take: 50,
       }),
       prisma.product.count({ where: { deletedAt: null } }),
       prisma.category.count(),

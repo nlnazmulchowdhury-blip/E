@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { requireAdminOrStaff } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
+import { stockOf } from "@/lib/inventory";
 import { ProductForm } from "@/components/admin/product-form";
 import DeleteProductButton from "@/components/shared/delete-product-button";
 import { deleteProduct } from "@/lib/actions/admin";
@@ -36,6 +37,15 @@ export default async function AdminEditProductPage({
 
   const categories = await prisma.category.findMany({ orderBy: { name: "asc" } });
 
+  // ভ্যারিয়েন্ট থাকলে স্টক আসে ভ্যারিয়েন্ট রো-গুলোর যোগফল থেকে; বেস রো প্রায়ই ০ থাকে,
+  // আগে সেটাই দেখাত — লিস্টে ৬০ দেখিয়ে এডিটে ০ দেখাত এবং সেভ করলে পরিবর্তনও কার্যকর হত না
+  const inventoryRows = product.inventory.map((row) => ({
+    variantId: row.variantId,
+    stock: row.stock,
+  }));
+  const hasVariants = inventoryRows.some((row) => row.variantId !== null);
+  const totalStock = stockOf(inventoryRows);
+
   return (
     <div className="mx-auto max-w-2xl">
       <Button asChild variant="ghost" size="sm" className="mb-4">
@@ -58,13 +68,14 @@ export default async function AdminEditProductPage({
           categoryId: product.categoryId,
           price: product.price.toString(),
           compareAtPrice: product.compareAtPrice?.toString() ?? "",
-          stock: String(product.inventory.find((i) => i.variantId === null)?.stock ?? 0),
+          stock: String(totalStock),
           description: product.description,
           imageUrls: product.images.map((i) => i.url).join("\n"),
           isFlashSale: product.isFlashSale,
           flashSalePrice: product.flashSalePrice?.toString() ?? "",
           status: product.status,
         }}
+        stockReadOnly={hasVariants}
       />
 
       <div className="mt-8 border-t pt-4">

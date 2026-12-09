@@ -32,11 +32,11 @@ export default async function AdminAllBannersPage() {
 
       {banners.length === 0 ? (
         <p className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
-          এখনো কোনো ব্যানার নেই —{" "}
+          এখনো কোনো ব্যানার নেই — হোমপেজের হিরো স্লাইডারে ৩টি ডিফল্ট স্লাইড দেখানো হয় (এগুলো এখানে তালিকাভুক্ত নয়)।{" "}
           <Link href="/admin/banners" className="font-medium underline">
             ব্যানার ম্যানেজমেন্ট
           </Link>{" "}
-          থেকে তৈরি করুন
+          থেকে নতুন ব্যানার তৈরি করুন
         </p>
       ) : (
         <div className="space-y-3">

@@ -39,14 +39,25 @@ const STATUS_VARIANTS: Record<string, "default" | "secondary" | "destructive" | 
 
 export default async function AdminSellersPage() {
   await requireAdminOrStaff("sellers");
-  const sellers = await prisma.sellerProfile.findMany({
-    include: {
-      user: { select: { name: true, email: true, phone: true } },
-      shop: true,
-      _count: { select: { products: true } },
-    },
-    orderBy: { createdAt: "desc" },
-  });
+  // সফ্ট-ডিলিট করা প্রোডাক্ট বাদ দিয়ে গণনা — আগে _count.products ডিলিটেডগুলোও গুনত
+  const [sellers, productCounts] = await Promise.all([
+    prisma.sellerProfile.findMany({
+      include: {
+        user: { select: { name: true, email: true, phone: true } },
+        shop: true,
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.product.groupBy({
+      by: ["sellerId"],
+      where: { deletedAt: null },
+      _count: { _all: true },
+    }),
+  ]);
+
+  const productCountBySeller = new Map(
+    productCounts.filter((p) => p.sellerId).map((p) => [p.sellerId as string, p._count._all])
+  );
 
   const pendingCount = sellers.filter((s) => s.status === "PENDING").length;
 
@@ -103,7 +114,7 @@ export default async function AdminSellersPage() {
                     {s.user.phone ? ` • ${s.user.phone}` : ""}
                   </p>
                 </TableCell>
-                <TableCell>{s._count.products}</TableCell>
+                <TableCell>{productCountBySeller.get(s.id) ?? 0}</TableCell>
                 <TableCell>
                   {isDeleted ? (
                     <Badge variant="destructive">ডিলিটেড</Badge>

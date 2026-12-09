@@ -62,6 +62,13 @@ describe("updateDefaultCommission", () => {
     expect(mocks.prisma.siteSetting.upsert).not.toHaveBeenCalled();
   });
 
+  it("খালি হার বাতিল হয় (নীরবে ০% হয়ে সেভ হয় না)", async () => {
+    const res = await updateDefaultCommission({}, form(""));
+
+    expect(res.errors?.rate).toBeDefined();
+    expect(mocks.prisma.siteSetting.upsert).not.toHaveBeenCalled();
+  });
+
   it("সাংখ্যিক নয় এমন মান বাতিল হয়", async () => {
     const res = await updateDefaultCommission({}, form("abc"));
 

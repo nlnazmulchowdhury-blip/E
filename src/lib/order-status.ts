@@ -22,6 +22,22 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   REFUNDED: "টাকা ফেরত",
 };
 
+// পেমেন্টের কাঁচা এনাম ("COD", "PENDING") ব্যবহারকারীকে দেখানো বন্ধ করতে লেবেল
+// অর্ডার লিস্ট ও অর্ডার ডিটেইল একই ম্যাপ ব্যবহার করে
+export const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  COD: "ক্যাশ অন ডেলিভারি",
+  BKASH: "বিকাশ",
+  NAGAD: "নগদ",
+  SSLCOMMERZ: "কার্ড/অনলাইন",
+};
+
+export const PAYMENT_STATUS_LABELS: Record<string, string> = {
+  PENDING: "পেমেন্ট বাকি",
+  PAID: "পরিশোধিত",
+  FAILED: "ব্যর্থ",
+  REFUNDED: "ফেরত দেওয়া হয়েছে",
+};
+
 // স্ট্যাটাস-বদল বাটনের লেবেল (সেলার ও অ্যাডমিন UI-তে একই)
 export const TRANSITION_LABELS: Record<string, string> = {
   CONFIRMED: "কনফার্ম করুন",

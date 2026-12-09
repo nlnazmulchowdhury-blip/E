@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Heart, User, Search, Bell } from "lucide-react";
+import { Heart, User, Bell } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { signOut } from "@/auth";
 import { getSession } from "@/lib/session";
@@ -9,6 +9,7 @@ import { toCartDrawerItems } from "@/lib/cart-view";
 import { Button } from "@/components/ui/button";
 import { CartDrawer, CartTrigger } from "@/components/cart/cart-drawer";
 import { LocaleSwitcher } from "@/components/layout/locale-switcher";
+import { SearchAutocomplete } from "@/components/search/search-autocomplete";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -125,24 +126,11 @@ export async function Header() {
           />
         </Link>
 
-        <form action="/search" className="hidden flex-1 md:flex">
-          <div className="relative w-full max-w-xl">
-            <input
-              type="search"
-              name="q"
-              aria-label={t("search")}
-              placeholder={t("searchPlaceholder")}
-              className="h-10 w-full rounded-l-lg border border-input bg-white pl-4 pr-14 text-sm outline-none focus:ring-2 focus:ring-ring"
-            />
-            <button
-              type="submit"
-              aria-label={t("search")}
-              className="absolute right-0 top-0 flex h-10 w-12 cursor-pointer items-center justify-center rounded-r-lg bg-navy text-white transition-colors hover:bg-navy/90"
-            >
-              <Search className="size-5" />
-            </button>
-          </div>
-        </form>
+        <SearchAutocomplete
+          ariaLabel={t("search")}
+          placeholder={t("searchPlaceholder")}
+          className="hidden max-w-xl flex-1 md:block"
+        />
 
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <LocaleSwitcher />

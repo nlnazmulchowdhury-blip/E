@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ImageUrlInput } from "@/components/shared/image-url-input";
 import { ProductLinkPicker } from "@/components/admin/product-link-picker";
+import { BannerSizeNote } from "@/components/admin/banner-size-note";
 import {
   type BannerPreviewItem,
   type CollageImage,
@@ -32,6 +33,17 @@ export type BannerFormDefaults = {
 };
 
 export type BannerProductOption = { id: string; title: string; slug: string };
+
+// নতুন ব্যানার তৈরির পর ফর্ম ও প্রিভিউ এই খালি মানে ফিরে যায়
+const EMPTY_VALUES = {
+  title: "",
+  subtitle: "",
+  imageUrl: "",
+  linkUrl: "",
+  position: "HERO",
+  sortOrder: "0",
+  isActive: true,
+};
 
 export function BannerForm({
   bannerId,
@@ -73,6 +85,13 @@ export function BannerForm({
   useEffect(() => {
     onLiveChangeRef.current?.(values, []);
   }, [values]);
+
+  // সফলভাবে নতুন ব্যানার তৈরি হলে পুরো ফর্ম খালি হয় — বারবার ক্লিকে একই ব্যানার ডুপ্লিকেট হয় না
+  useEffect(() => {
+    if (!isEdit && state.message && !state.errors) {
+      setValues(EMPTY_VALUES);
+    }
+  }, [state, isEdit]);
 
 
   // লিংকের বদলে লিস্ট থেকে প্রোডাক্ট বেছে নিলে সরাসরি তার পেজে যাবে
@@ -118,6 +137,7 @@ export function BannerForm({
         name="imageUrl"
         single
         hideLabel
+        crop={{ aspect: 2.5, targetWidth: 1500, targetHeight: 600, title: "ব্যানার ক্রপ করুন" }}
         placeholder="ছবির লিংক"
         value={values.imageUrl}
         onValueChange={(v) => setValues((prev) => ({ ...prev, imageUrl: v }))}
@@ -182,6 +202,9 @@ export function BannerForm({
           {state.errors?.sortOrder && (
             <p className="mt-1 text-xs text-destructive">{state.errors.sortOrder[0]}</p>
           )}
+        </div>
+        <div className="flex items-center">
+          <BannerSizeNote />
         </div>
       </div>
 

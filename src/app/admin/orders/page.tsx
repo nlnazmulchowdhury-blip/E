@@ -1,7 +1,12 @@
 import { prisma } from "@/lib/prisma";
 import { requireAdminOrStaff } from "@/lib/permissions";
 import { formatBDT, formatDate } from "@/lib/format";
-import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/order-status";
+import {
+  ORDER_STATUS_LABELS,
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_STATUS_LABELS,
+  type OrderStatus,
+} from "@/lib/order-status";
 import { OrderStatusSelect } from "@/components/admin/order-status-select";
 import { ShipmentEditor } from "@/components/admin/shipment-editor";
 import { Badge } from "@/components/ui/badge";
@@ -40,6 +45,11 @@ export default async function AdminOrdersPage() {
   return (
     <div>
       <h1 className="mb-6 text-2xl font-bold">অর্ডার ম্যানেজমেন্ট</h1>
+      {parents.length === 0 && (
+        <p className="rounded-xl border bg-card p-10 text-center text-sm text-muted-foreground">
+          এখনো কোনো অর্ডার আসেনি
+        </p>
+      )}
       <div className="space-y-6">
         {parents.map((parent) => (
           <div key={parent.id} className="overflow-hidden rounded-xl border bg-card">
@@ -52,8 +62,14 @@ export default async function AdminOrdersPage() {
               </div>
               <div className="flex items-center gap-3 text-sm">
                 <span className="font-semibold">{formatBDT(parent.total ?? 0)}</span>
-                <Badge variant="secondary">{parent.paymentMethod}</Badge>
-                <Badge variant="secondary">{parent.paymentStatus}</Badge>
+                <Badge variant="secondary">
+                  {parent.paymentMethod
+                    ? (PAYMENT_METHOD_LABELS[parent.paymentMethod] ?? parent.paymentMethod)
+                    : "—"}
+                </Badge>
+                <Badge variant="secondary">
+                  {PAYMENT_STATUS_LABELS[parent.paymentStatus] ?? parent.paymentStatus}
+                </Badge>
                 <Badge variant="outline">
                   {ORDER_STATUS_LABELS[parent.status as OrderStatus] ?? parent.status}
                 </Badge>

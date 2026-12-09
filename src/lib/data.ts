@@ -196,7 +196,8 @@ export async function getCartCount(userId: string) {
 
 export async function getWishlist(userId: string) {
   return prisma.wishlistItem.findMany({
-    where: { userId },
+    // সফ্ট-ডিলিট/অননুমোদিত প্রোডাক্ট উইশলিস্টে দেখাব না — ওগুলোতে ক্লিক করলে ৪০৪ হয়
+    where: { userId, product: { status: "APPROVED", deletedAt: null } },
     include: {
       product: { include: { images: { orderBy: { position: "asc" } }, inventory: true } },
     },
@@ -251,7 +252,7 @@ export async function getOrderById(userId: string, orderId: string) {
         include: {
           items: { include: { product: { include: { images: { orderBy: { position: "asc" } } } } } },
           shipment: true,
-          seller: { include: { shop: true } },
+          seller: { include: { shop: true, user: { select: { phone: true } } } },
           statusHistory: { orderBy: { createdAt: "desc" } },
         },
         orderBy: { createdAt: "asc" },
@@ -282,7 +283,8 @@ export async function getAdminStats() {
     prisma.user.count({ where: { role: "CUSTOMER" } }),
     prisma.user.count({ where: { role: "SELLER" } }),
     prisma.product.count({ where: { deletedAt: null } }),
-    prisma.order.count(),
+    // সাব-অর্ডারও Order রো — parentId: null না দিলে একই অর্ডার দুবার গোনা হয়
+    prisma.order.count({ where: { parentId: null } }),
     prisma.product.count({ where: { status: "PENDING", deletedAt: null } }),
     prisma.order.aggregate({
       _sum: { total: true },

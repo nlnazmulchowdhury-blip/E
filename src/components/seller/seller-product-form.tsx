@@ -45,10 +45,13 @@ export function SellerProductForm({
   categories,
   defaults,
   productId,
+  stockReadOnly = false,
 }: {
   categories: CategoryOption[];
   defaults?: ProductDefaults;
   productId?: string;
+  /** ভ্যারিয়েন্টযুক্ত প্রোডাক্টে স্টক ভ্যারিয়েন্ট থেকে আসে — ফর্মে বদলানো যায় না */
+  stockReadOnly?: boolean;
 }) {
   const action = productId
     ? updateSellerProduct.bind(null, productId)
@@ -266,10 +269,16 @@ export function SellerProductForm({
             min="0"
             step="1"
             value={values.stock}
+            readOnly={stockReadOnly}
             onChange={(e) => setValues((prev) => ({ ...prev, stock: e.target.value }))}
             placeholder="স্টক / কনটিটি"
             aria-invalid={!!state.errors?.stock}
           />
+          {stockReadOnly && (
+            <p className="text-xs text-muted-foreground">
+              ভ্যারিয়েন্টের স্টকের যোগফল — ভ্যারিয়েন্ট থেকে বদলান
+            </p>
+          )}
           {state.errors?.stock && (
             <p className="text-xs text-destructive">{state.errors.stock[0]}</p>
           )}

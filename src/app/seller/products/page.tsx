@@ -54,13 +54,15 @@ export default async function SellerProductsPage({
     orderBy: { createdAt: "desc" },
   });
 
+  // সার্চ টেক্সট আগে দেখি — আগে ফিল্টার থাকলে q একেবারে উপেক্ষিত হত
+  const needle = q.toLowerCase();
   const filtered = products.filter((p) => {
+    if (needle && !p.title.toLowerCase().includes(needle)) return false;
     if (filter === "approved") return p.status === "APPROVED";
     if (filter === "pending") return p.status === "PENDING";
     if (filter === "rejected") return p.status === "REJECTED";
     if (filter === "out_of_stock") return stockOf(p.inventory) <= 0;
     if (filter === "hidden") return p.status === "INACTIVE";
-    if (q && !p.title.toLowerCase().includes(q.toLowerCase())) return false;
     return true;
   });
 

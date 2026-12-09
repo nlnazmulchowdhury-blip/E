@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getCart, getUserAddresses } from "@/lib/data";
+import { isInsideDhaka } from "@/lib/delivery";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
 import { OrderSummaryCard } from "@/components/checkout/order-summary-card";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,7 @@ export default async function CheckoutPage() {
   }, 0);
 
   const defaultAddress = addresses.find((a) => a.isDefault) ?? addresses[0];
-  const isDhaka = defaultAddress?.division.toLowerCase().includes("dhaka") ?? true;
+  const isDhaka = isInsideDhaka(defaultAddress?.division);
 
   const summaryItems = items.map((item) => {
     const unitPrice =
