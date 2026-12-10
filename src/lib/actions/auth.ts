@@ -340,6 +340,9 @@ export async function loginAction(
       redirectTo,
     });
   } catch (error) {
+    // signIn সফল হলে রিডাইরেক্ট ছোঁড়ে; NEXT_REDIRECT পুনরায় না ছুঁড়লে
+    // অ্যাকশন কলার সেটি ধরে পেজে ত্রুটি দেখায় — এখানে re-throw জরুরি।
+    if ((error as { digest?: string })?.digest?.startsWith("NEXT_REDIRECT")) throw error;
     if (error instanceof AuthError && error.type === "CredentialsSignin") {
       return { message: "ইমেইল বা পাসওয়ার্ড সঠিক নয়" };
     }

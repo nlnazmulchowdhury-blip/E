@@ -89,9 +89,6 @@ export default async function SellerMarketingPage() {
     <div className="space-y-8">
       <div>
         <h1 className="text-2xl font-bold">Marketing &amp; Promotion</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          ক্যাম্পেইন তৈরি করুন, পারফরম্যান্স দেখুন এবং শিডিউল পরিচালনা করুন।
-        </p>
       </div>
 
       <section>

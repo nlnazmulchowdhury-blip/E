@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { PaymentMethodsForm } from "@/components/seller/payment-methods-form";
 import { readVerifiedHistory, readVerifiedNumbers } from "@/lib/payment-otp";
+import { getSiteSettings, SITE_SETTING_KEYS } from "@/lib/site-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,22 @@ export default async function SellerPaymentMethodsPage() {
   const verified = await readVerifiedNumbers(profile.id);
   const history = await readVerifiedHistory(profile.id);
 
+  const enabledSettings = await getSiteSettings([
+    SITE_SETTING_KEYS.paymentBkash,
+    SITE_SETTING_KEYS.paymentNagad,
+    SITE_SETTING_KEYS.paymentRocket,
+    SITE_SETTING_KEYS.paymentUpay,
+    SITE_SETTING_KEYS.paymentBank,
+  ]);
+  const enabled = (key: string) => enabledSettings[key] !== false;
+  const enabledMethods: ("BKASH" | "NAGAD" | "ROCKET" | "UPAY" | "BANK")[] = [];
+  if (enabled(SITE_SETTING_KEYS.paymentBkash)) enabledMethods.push("BKASH");
+  if (enabled(SITE_SETTING_KEYS.paymentNagad)) enabledMethods.push("NAGAD");
+  if (enabled(SITE_SETTING_KEYS.paymentRocket)) enabledMethods.push("ROCKET");
+  if (enabled(SITE_SETTING_KEYS.paymentUpay)) enabledMethods.push("UPAY");
+  if (enabled(SITE_SETTING_KEYS.paymentBank)) enabledMethods.push("BANK");
+  if (enabledMethods.length === 0) enabledMethods.push("BKASH");
+
   return (
     <div>
       <h1 className="mb-6 text-2xl font-bold">পেমেন্ট মেথড</h1>
@@ -35,6 +52,7 @@ export default async function SellerPaymentMethodsPage() {
         }}
         verified={verified}
         savedNumbers={history}
+        enabledMethods={enabledMethods}
       />
     </div>
   );

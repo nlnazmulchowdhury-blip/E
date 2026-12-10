@@ -30,7 +30,15 @@ export function isEmailConfigured(): boolean {
 }
 
 /** OTP ইমেইলের ডিজাইন — Supabase টেমপ্লেট (email-templates/otp.html) এর সাথে একই রকম। */
-function otpHtml(name: string, code: string): string {
+function otpHtml(name: string, code: string, purpose: "registration" | "payment" = "registration"): string {
+  const heading =
+    purpose === "payment"
+      ? "পেমেন্ট নম্বর যাচাইয়ের কোড"
+      : "ইমেইল ভেরিফিকেশন কোড";
+  const body =
+    purpose === "payment"
+      ? "আপনার পেমেন্ট নম্বর যাচাই করতে নিচের ৪ সংখ্যার কোডটি ব্যবহার করুন।"
+      : "TemoBay অ্যাকাউন্ট খোলা সম্পূর্ণ করতে নিচের ৬ সংখ্যার কোডটি ব্যবহার করুন।";
   const safeName = name.replace(/[<>&"]/g, "");
   return `<!doctype html>
 <html lang="bn">
@@ -46,9 +54,9 @@ function otpHtml(name: string, code: string): string {
           <div style="padding-top:2px;font-size:12px;color:#8a93a3">ই-কমার্স ও মার্কেটপ্লেস</div>
         </td></tr>
         <tr><td style="padding:24px 32px 0 32px">
-          <h1 style="margin:0;font-size:18px;line-height:26px;color:#1a2b4a;font-weight:700">ইমেইল ভেরিফিকেশন কোড</h1>
+          <h1 style="margin:0;font-size:18px;line-height:26px;color:#1a2b4a;font-weight:700">${heading}</h1>
           <p style="margin:8px 0 0 0;font-size:14px;line-height:22px;color:#4b5563">
-            হ্যালো ${safeName},<br/>TemoBay অ্যাকাউন্ট খোলা সম্পূর্ণ করতে নিচের ৬ সংখ্যার কোডটি ব্যবহার করুন।
+            হ্যালো ${safeName},<br/>${body}
           </p>
         </td></tr>
         <tr><td align="center" style="padding:24px 32px 8px 32px">
@@ -79,10 +87,12 @@ async function sendViaResend({
   to,
   name,
   code,
+  purpose = "registration",
 }: {
   to: string;
   name: string;
   code: string;
+  purpose?: "registration" | "payment";
 }): Promise<MailResult> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) return { ok: false, reason: "not-configured" };
@@ -101,7 +111,7 @@ async function sendViaResend({
         to: [to],
         subject: `TemoBay ভেরিফিকেশন কোড: ${code}`,
         text: `হ্যালো ${name},\n\nTemoBay অ্যাকাউন্ট ভেরিফাই করার কোড: ${code}\n\nকোডটির মেয়াদ ১০ মিনিট।`,
-        html: otpHtml(name, code),
+        html: otpHtml(name, code, purpose),
       }),
     });
 
@@ -145,4 +155,32 @@ export async function sendRegistrationOtpEmail({
   }
 
   return sendViaResend({ to, name, code });
+}
+
+export async function sendPaymentOtpEmail({
+  to,
+  name,
+  code,
+}: {
+  to: string;
+  name: string;
+  code: string;
+}): Promise<MailResult> {
+  const provider = otpEmailProvider();
+  if (!provider) return { ok: false, reason: "not-configured" };
+
+  if (provider === "supabase") {
+    const result = await sendSupabaseOtpEmail(to);
+    if (result.ok) return { ok: true, via: "supabase" };
+    if (result.reason === "not-configured") return { ok: false, reason: "not-configured" };
+    return {
+      ok: false,
+      reason: "provider-error",
+      code: result.code,
+      status: result.status,
+      detail: result.detail,
+    };
+  }
+
+  return sendViaResend({ to, name, code, purpose: "payment" });
 }

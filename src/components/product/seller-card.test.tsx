@@ -48,9 +48,10 @@ describe("SellerCard", () => {
     expect(view).toBeNull();
   });
 
-  it("অর্ডার ফোন সেট না থাকলে কিছু রেন্ডার করে না", async () => {
+  it("অর্ডার ফোন সেট না থাকলেও শপ-লিংক দেখায়, চ্যাট বাটন দেখায় না", async () => {
     mockGetSiteSetting.mockResolvedValue(null);
-    const view = await SellerCard({ shop, title: "টেস্ট", slug: "t" });
-    expect(view).toBeNull();
+    const { container } = render(await SellerCard({ shop, title: "টেস্ট", slug: "t" }));
+    expect(container.querySelector('a[href="/shops/demo-store"]')).toBeTruthy();
+    expect(container.querySelector('a[href*="wa.me"]')).toBeNull();
   });
 });

@@ -205,3 +205,18 @@ export async function sendOtpSms({ to, code }: { to: string; code: string }): Pr
     "custom"
   );
 }
+
+export async function sendOtpWhatsApp({ to, code }: { to: string; code: string }): Promise<SmsResult> {
+  // WhatsApp শুধু Sent (channel whatsapp) দিয়ে যায় — BD গেটওয়েগুলো SMS-এর জন্য।
+  if (!process.env.SENT_API_KEY) return { ok: false, reason: "not-configured" };
+
+  const message = otpText(code);
+  const headers: Record<string, string> = { "x-api-key": process.env.SENT_API_KEY as string };
+  if (process.env.SENT_PROFILE_ID) headers["x-profile-id"] = process.env.SENT_PROFILE_ID;
+  return post(
+    SENT_ENDPOINT,
+    headers,
+    { to: [toE164(to)], channel: ["whatsapp"], text: message },
+    "sent"
+  );
+}

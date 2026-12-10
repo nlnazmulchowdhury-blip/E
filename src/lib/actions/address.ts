@@ -67,6 +67,46 @@ export async function addAddressAction(
   return { message: "ঠিকানা যোগ হয়েছে", address: created };
 }
 
+export async function updateAddressAction(
+  _prevState: AddressState,
+  formData: FormData
+): Promise<AddressState> {
+  const session = await auth();
+  if (!session?.user?.id) {
+    redirect("/login");
+  }
+
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id) return { message: "ঠিকানা পাওয়া যায়নি" };
+
+  const parsed = addressSchema.safeParse({
+    fullName: formData.get("fullName"),
+    phone: formData.get("phone"),
+    division: formData.get("division"),
+    district: formData.get("district"),
+    thana: formData.get("thana"),
+    addressLine: formData.get("addressLine"),
+  });
+
+  if (!parsed.success) {
+    return { errors: parsed.error.flatten().fieldErrors, message: "ফর্মে ভুল আছে" };
+  }
+
+  const userId = session.user.id;
+  const updated = await prisma.address.updateMany({
+    where: { id, userId },
+    data: parsed.data,
+  });
+
+  if (updated.count === 0) {
+    return { message: "ঠিকানা পাওয়া যায়নি" };
+  }
+
+  const address = await prisma.address.findFirst({ where: { id, userId } });
+  revalidatePath("/checkout");
+  return { message: "ঠিকানা আপডেট হয়েছে", address: address ?? undefined };
+}
+
 export async function deleteAddress(id: string) {
   const session = await auth();
   if (!session?.user?.id) {

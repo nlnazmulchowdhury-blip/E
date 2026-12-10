@@ -7,6 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { checkoutSchema } from "@/lib/validation";
 import { stockOf, type InventoryRow } from "@/lib/inventory";
 import { isInsideDhaka } from "@/lib/delivery";
+import { getDeliveryCouriers } from "@/lib/delivery-couriers";
+import { redxCharge, redxDeliveryAreas, redxPickupStores } from "@/lib/redx";
 import { recordFeedback } from "@/lib/gorse";
 
 export type CheckoutState = {
@@ -122,6 +124,20 @@ export async function placeOrder(
   if (!address) {
     return { errors: { addressId: ["ঠিকানাটি পাওয়া যায়নি"] } };
   }
+  // কুরিয়ার ডেলিভারির জন্য ঠিকানার সব তথ্য অবশ্যই থাকতে হবে
+  if (
+    !address.fullName?.trim() ||
+    !address.phone?.trim() ||
+    !address.division?.trim() ||
+    !address.district?.trim() ||
+    !address.thana?.trim() ||
+    !address.addressLine?.trim()
+  ) {
+    return {
+      errors: { addressId: ["কুরিয়ার ডেলিভারির জন্য নাম, ফোন, বিভাগ, জেলা, থানা ও সম্পূর্ণ ঠিকানা প্রয়োজন"] },
+      message: "ঠিকানা সম্পূর্ণ নয় — কুরিয়ার ডেলিভারির জন্য সব তথ্য দিন",
+    };
+  }
   if (cartItems.length === 0) {
     return { message: "কার্ট খালি" };
   }
@@ -175,11 +191,40 @@ export async function placeOrder(
     }
   }
 
-  const pricing = DELIVERY_PRICING[deliveryMethod];
-  const shippingCharge = isInsideDhaka(address.division)
-    ? pricing.inside
-    : pricing.outside;
-  const total = subtotal + shippingCharge - discount;
+  const totalWeight = cartItems.reduce(
+    (sum, item) => sum + Number(item.product.weight ?? 0) * item.quantity,
+    0
+  );
+  // ওজন + ঠিকানা অনুযায়ী RedX থেকে চার্জ হিসাব; না পাওয়া গেলে ফিক্সড রেট
+  const redx = await fetchDeliveryCharge(
+    address.district,
+    totalWeight,
+    paymentMethod === "COD" ? subtotal : 0
+  );
+  const isDhaka = isInsideDhaka(address.division);
+  const weightCharge =
+    totalWeight > 0 ? totalWeight * (isDhaka ? 15 : 30) : 0;
+  let redxFlat = false;
+  // ১ কেজি বা তার কম হলে তুলনা অর্থহীন — RedX চার্জই পূর্ণ চার্জ ধরি
+  if (redx.charge != null && totalWeight > 1) {
+    const base = await fetchDeliveryCharge(
+      address.district,
+      1,
+      paymentMethod === "COD" ? subtotal : 0
+    );
+    redxFlat = base.charge === redx.charge;
+  }
+  const weightAware = redx.charge != null && !redxFlat;
+  let shippingCharge: number;
+  if (weightAware) {
+    shippingCharge =
+      deliveryMethod === "EXPRESS" ? redx.charge! + 80 : redx.charge!;
+  } else {
+    const pricing = DELIVERY_PRICING[deliveryMethod];
+    shippingCharge = isDhaka ? pricing.inside : pricing.outside;
+  }
+  const extraWeightCharge = weightAware ? 0 : weightCharge;
+  const total = subtotal + shippingCharge + extraWeightCharge - discount;
 
   // কার্টের আইটেমগুলো Seller অনুযায়ী ভাগ — null = প্ল্যাটফর্মের নিজস্ব পণ্য
   const groups = new Map<string | null, typeof cartItems>();
@@ -365,4 +410,54 @@ export async function placeOrder(
   revalidatePath("/cart");
   revalidatePath("/account/orders");
   redirect(`/account/orders/${orderId}?placed=1`);
+}
+
+// চেকআউটে কাস্টমারের ঠিকানা + কার্টের মোট ওজন দিয়ে RedX API থেকে ডেলিভারি চার্জ হিসাব করে ফেরত দেয়
+export async function fetchDeliveryCharge(
+  district: string,
+  weightKg: number,
+  codAmount: number
+): Promise<{ charge: number | null }> {
+  try {
+    const couriers = await getDeliveryCouriers();
+    const courier = couriers.find((c) => c.id === "REDX" && c.active);
+    if (!courier || !courier.apiKey) return { charge: null };
+
+    const stores = await redxPickupStores(courier.apiBaseUrl, courier.apiKey);
+    const store =
+      (courier.storeId && stores.find((s) => String(s.id) === courier.storeId)) ||
+      stores[0];
+    if (!store) return { charge: null };
+
+    let areas: Awaited<ReturnType<typeof redxDeliveryAreas>> = [];
+    try {
+      areas = await redxDeliveryAreas(courier.apiBaseUrl, courier.apiKey, district);
+    } catch {
+      areas = [];
+    }
+    if (areas.length === 0) {
+      try {
+        areas = await redxDeliveryAreas(courier.apiBaseUrl, courier.apiKey);
+      } catch {
+        areas = [];
+      }
+    }
+    const area = areas[0];
+    if (!area) return { charge: null };
+
+    const { deliveryCharge, codCharge } = await redxCharge(
+      courier.apiBaseUrl,
+      courier.apiKey,
+      {
+        deliveryAreaId: area.id,
+        pickupAreaId: store.area_id,
+        weight: weightKg && weightKg > 0 ? weightKg : 1,
+        codAmount,
+      }
+    );
+
+    return { charge: deliveryCharge + codCharge };
+  } catch {
+    return { charge: null };
+  }
 }

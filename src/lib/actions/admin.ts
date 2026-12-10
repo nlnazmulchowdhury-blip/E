@@ -8,6 +8,7 @@ import { invalidateCache } from "@/lib/cache";
 import { hashPassword } from "@/lib/password";
 import { categorySchema, productSchema, couponSchema, bannerSchema, siteSettingsSchema, staffSchema, staffPermissionsSchema } from "@/lib/validation";
 import { slugify, formatBDT } from "@/lib/format";
+import { stockOf } from "@/lib/inventory";
 import { COMMISSION_SETTING_KEY, SITE_SETTING_KEYS } from "@/lib/site-settings";
 import {
   DELIVERY_COURIERS_KEY,
@@ -152,6 +153,38 @@ export async function setProductStatus(id: string, status: "APPROVED" | "REJECTE
   await logAudit(adminId, "STATUS_CHANGE", "PRODUCT", id, { status });
   revalidatePath("/admin/products");
   revalidatePath("/admin/sellers", "layout");
+}
+
+export async function getAdminProductsPage(page = 1, pageSize = 20) {
+  await requireAdmin("products");
+  const skip = (page - 1) * pageSize;
+  const [products, total] = await Promise.all([
+    prisma.product.findMany({
+      where: { deletedAt: null },
+      include: {
+        category: true,
+        images: { orderBy: { position: "asc" } },
+        inventory: true,
+      },
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: pageSize,
+    }),
+    prisma.product.count({ where: { deletedAt: null } }),
+  ]);
+  return {
+    rows: products.map((p) => ({
+      id: p.id,
+      title: p.title,
+      image: p.images[0]?.url ?? "/placeholder.svg",
+      category: p.category.name,
+      price: formatBDT(p.price),
+      stock: stockOf(p.inventory),
+      status: p.status,
+    })),
+    total,
+    hasMore: skip + products.length < total,
+  };
 }
 
 // ===== সেলার ম্যানেজমেন্ট =====
@@ -372,6 +405,7 @@ export async function createProduct(
     description: formData.get("description"),
     price: formData.get("price"),
     compareAtPrice: formData.get("compareAtPrice") || "",
+    weight: formData.get("weight") || "",
     categoryId: formData.get("categoryId"),
     stock: formData.get("stock"),
     imageUrls: formData.get("imageUrls"),
@@ -408,6 +442,7 @@ export async function createProduct(
       description: d.description,
       price: d.price,
       compareAtPrice: typeof d.compareAtPrice === "number" ? d.compareAtPrice : null,
+      weight: typeof d.weight === "number" ? d.weight : null,
       status: d.status,
       isFlashSale: !!d.isFlashSale,
       flashSalePrice:
@@ -451,6 +486,7 @@ export async function updateProduct(
     description: formData.get("description"),
     price: formData.get("price"),
     compareAtPrice: formData.get("compareAtPrice") || "",
+    weight: formData.get("weight") || "",
     categoryId: formData.get("categoryId"),
     stock: formData.get("stock"),
     imageUrls: formData.get("imageUrls"),
@@ -499,6 +535,7 @@ export async function updateProduct(
       description: d.description,
       price: d.price,
       compareAtPrice: typeof d.compareAtPrice === "number" ? d.compareAtPrice : null,
+      weight: typeof d.weight === "number" ? d.weight : null,
       status: d.status,
       isFlashSale: !!d.isFlashSale,
       flashSalePrice:
@@ -1041,6 +1078,11 @@ export async function saveSiteSettings(
     showFlashSale: formData.get("showFlashSale") || undefined,
     showNewArrivals: formData.get("showNewArrivals") || undefined,
     showBestRated: formData.get("showBestRated") || undefined,
+    paymentBkash: formData.get("paymentBkash") || undefined,
+    paymentNagad: formData.get("paymentNagad") || undefined,
+    paymentRocket: formData.get("paymentRocket") || undefined,
+    paymentUpay: formData.get("paymentUpay") || undefined,
+    paymentBank: formData.get("paymentBank") || undefined,
   });
 
   if (!parsed.success) {
@@ -1058,6 +1100,11 @@ export async function saveSiteSettings(
     [SITE_SETTING_KEYS.showFlashSale, !!d.showFlashSale],
     [SITE_SETTING_KEYS.showNewArrivals, !!d.showNewArrivals],
     [SITE_SETTING_KEYS.showBestRated, !!d.showBestRated],
+    [SITE_SETTING_KEYS.paymentBkash, !!d.paymentBkash],
+    [SITE_SETTING_KEYS.paymentNagad, !!d.paymentNagad],
+    [SITE_SETTING_KEYS.paymentRocket, !!d.paymentRocket],
+    [SITE_SETTING_KEYS.paymentUpay, !!d.paymentUpay],
+    [SITE_SETTING_KEYS.paymentBank, !!d.paymentBank],
   ];
 
   await prisma.$transaction(
@@ -1304,7 +1351,7 @@ export async function saveDeliveryCourier(
     apiBaseUrl,
     // এডিটে কী খালি রাখলে আগের কী-ই থাকবে
     apiKey: apiKey || existing?.apiKey || "",
-    storeId,
+    storeId: storeId || existing?.storeId || "",
     active,
     createdAt: existing?.createdAt || new Date().toISOString(),
   };

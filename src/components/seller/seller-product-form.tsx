@@ -30,6 +30,7 @@ type ProductDefaults = {
   stock: string;
   imageUrls: string;
   categoryId: string;
+  weight?: string;
 };
 
 const PREVIEW_HIDDEN_KEY = "seller:productPreviewHidden";
@@ -64,6 +65,7 @@ export function SellerProductForm({
     price: defaults?.price ?? "",
     compareAtPrice: defaults?.compareAtPrice ?? "",
     stock: defaults?.stock ?? "",
+    weight: defaults?.weight ?? "",
     imageUrls: defaults?.imageUrls ?? "",
     description: defaults?.description ?? "",
   });
@@ -281,6 +283,26 @@ export function SellerProductForm({
           )}
           {state.errors?.stock && (
             <p className="text-xs text-destructive">{state.errors.stock[0]}</p>
+          )}
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="space-y-2">
+          <Input
+            id="weight"
+            name="weight"
+            type="number"
+            min="0"
+            step="0.001"
+            value={values.weight}
+            onChange={(e) => setValues((prev) => ({ ...prev, weight: e.target.value }))}
+            placeholder="ওজন (কেজি)"
+            aria-invalid={!!state.errors?.weight || !values.weight}
+            className={!values.weight ? "border-destructive focus:border-destructive focus:ring-destructive/20" : ""}
+          />
+          {state.errors?.weight && (
+            <p className="text-xs text-destructive">{state.errors.weight[0]}</p>
           )}
         </div>
       </div>

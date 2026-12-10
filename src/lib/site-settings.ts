@@ -19,6 +19,11 @@ export const SITE_SETTING_KEYS = {
   showNewArrivals: "homepage.showNewArrivals",
   showBestRated: "homepage.showBestRated",
   bannerInterval: "homepage.bannerInterval",
+  paymentBkash: "payment.method.bkash",
+  paymentNagad: "payment.method.nagad",
+  paymentRocket: "payment.method.rocket",
+  paymentUpay: "payment.method.upay",
+  paymentBank: "payment.method.bank",
 } as const;
 
 const KNOWN_KEYS: string[] = [...Object.values(SITE_SETTING_KEYS), COMMISSION_SETTING_KEY];

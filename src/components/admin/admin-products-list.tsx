@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition, useRef, useEffect } from "react";
 import Link from "next/link";
 import {
   CheckCircle2,
@@ -24,6 +24,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
+import {
+  getAdminProductsPage,
+  setProductStatus,
+  deleteProduct,
+} from "@/lib/actions/admin";
 
 export type ProductStatus = "APPROVED" | "PENDING" | "REJECTED" | "INACTIVE";
 
@@ -35,8 +40,6 @@ export type AdminProductRow = {
   price: string;
   stock: number;
   status: ProductStatus;
-  setStatus: (status: "APPROVED" | "REJECTED" | "INACTIVE") => Promise<void>;
-  remove: () => Promise<void>;
 };
 
 const STATUS_LABELS: Record<ProductStatus, string> = {
@@ -80,7 +83,22 @@ function stockColor(stock: number) {
   return "text-foreground";
 }
 
-export function AdminProductsList({ rows }: { rows: AdminProductRow[] }) {
+const PAGE_SIZE = 20;
+
+export function AdminProductsList({
+  rows: initialRows,
+  hasMore: initialHasMore = false,
+}: {
+  rows: AdminProductRow[];
+  hasMore?: boolean;
+}) {
+  const [items, setItems] = useState<AdminProductRow[]>(initialRows);
+  const [hasMore, setHasMore] = useState(initialHasMore);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadingRef = useRef(false);
+  const pageRef = useRef(1);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<ProductStatus | "ALL">("ALL");
   const [filterOpen, setFilterOpen] = useState(false);
@@ -88,14 +106,14 @@ export function AdminProductsList({ rows }: { rows: AdminProductRow[] }) {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return rows.filter((row) => {
+    return items.filter((row) => {
       if (status !== "ALL" && row.status !== status) return false;
       if (!q) return true;
       return (
         row.title.toLowerCase().includes(q) || row.category.toLowerCase().includes(q)
       );
     });
-  }, [rows, query, status]);
+  }, [items, query, status]);
 
   const isFiltered = query.trim() !== "" || status !== "ALL";
 
@@ -104,6 +122,40 @@ export function AdminProductsList({ rows }: { rows: AdminProductRow[] }) {
       await fn();
     });
   };
+
+  const loadMore = async () => {
+    if (loadingRef.current || !hasMore) return;
+    loadingRef.current = true;
+    setLoadingMore(true);
+    try {
+      const nextPage = pageRef.current + 1;
+      const res = await getAdminProductsPage(nextPage, PAGE_SIZE);
+      setItems((prev) => {
+        const ids = new Set(prev.map((r) => r.id));
+        const next = (res.rows as AdminProductRow[]).filter((r) => !ids.has(r.id));
+        return [...prev, ...next];
+      });
+      pageRef.current = nextPage;
+      setHasMore(res.hasMore);
+    } finally {
+      loadingRef.current = false;
+      setLoadingMore(false);
+    }
+  };
+
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) void loadMore();
+      },
+      { rootMargin: "200px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasMore, loadingMore]);
 
   return (
     <div>
@@ -317,13 +369,35 @@ export function AdminProductsList({ rows }: { rows: AdminProductRow[] }) {
                     </Link>
                   </DropdownMenuItem>
                   {row.status !== "APPROVED" && (
-                    <DropdownMenuItem onSelect={() => run(() => row.setStatus("APPROVED"))}>
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        run(async () => {
+                          await setProductStatus(row.id, "APPROVED");
+                          setItems((prev) =>
+                            prev.map((r) =>
+                              r.id === row.id ? { ...r, status: "APPROVED" } : r
+                            )
+                          );
+                        })
+                      }
+                    >
                       <CheckCircle2 className="size-4" />
                       অনুমোদন দিন
                     </DropdownMenuItem>
                   )}
                   {row.status === "APPROVED" && (
-                    <DropdownMenuItem onSelect={() => run(() => row.setStatus("INACTIVE"))}>
+                    <DropdownMenuItem
+                      onSelect={() =>
+                        run(async () => {
+                          await setProductStatus(row.id, "INACTIVE");
+                          setItems((prev) =>
+                            prev.map((r) =>
+                              r.id === row.id ? { ...r, status: "INACTIVE" } : r
+                            )
+                          );
+                        })
+                      }
+                    >
                       <EyeOff className="size-4" />
                       নিষ্ক্রিয় করুন
                     </DropdownMenuItem>
@@ -337,7 +411,10 @@ export function AdminProductsList({ rows }: { rows: AdminProductRow[] }) {
                           "এই প্রোডাক্টটি ডিলিট করবেন? পুরোনো অর্ডারের রেকর্ড অক্ষত থাকবে, শুধু সাইট থেকে লুকিয়ে যাবে।"
                         )
                       ) {
-                        run(row.remove);
+                        run(async () => {
+                          await deleteProduct(row.id);
+                          setItems((prev) => prev.filter((r) => r.id !== row.id));
+                        });
                       }
                     }}
                   >
@@ -348,6 +425,14 @@ export function AdminProductsList({ rows }: { rows: AdminProductRow[] }) {
               </DropdownMenu>
             </div>
           ))
+        )}
+        {hasMore && (
+          <div
+            ref={sentinelRef}
+            className="flex items-center justify-center py-4 text-xs text-muted-foreground"
+          >
+            {loadingMore ? "লোড হচ্ছে..." : "আরও লোড হবে"}
+          </div>
         )}
       </div>
     </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { KeyRound, Plus, Save, Trash2, Truck } from "lucide-react";
+import { AlertTriangle, KeyRound, Plus, Save, Store, Trash2, Truck } from "lucide-react";
 import {
   deleteDeliveryCourier,
   saveDeliveryCourier,
@@ -55,6 +55,9 @@ function CourierForm({ courier }: { courier?: CourierFormValues }) {
             placeholder="কুরিয়ার ড্যাশবোর্ডের merchant/store id"
             maxLength={60}
           />
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            RedX-এর মতো কুরিয়ারে pickup store id লাগে; খালি রাখলে sandbox-এর প্রথম store ব্যবহার হয়।
+          </p>
           {state.errors?.storeId && (
             <p className="mt-1 text-xs text-destructive">{state.errors.storeId[0]}</p>
           )}
@@ -124,8 +127,11 @@ export function DeliveryCourierCreate() {
 }
 
 export function DeliveryCourierRow({ courier }: { courier: CourierFormValues }) {
+  const missingStoreId = !courier.storeId;
+  const needsStoreId = courier.id === "REDX" || /redx/i.test(courier.name);
+  const warnStoreId = missingStoreId && needsStoreId;
   return (
-    <div className="rounded-xl border bg-card">
+    <div className={`rounded-xl border bg-card ${warnStoreId ? "border-amber-300" : ""}`}>
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex items-center gap-3">
           <span className="grid size-9 place-items-center rounded-full bg-primary/10 text-primary">
@@ -158,6 +164,24 @@ export function DeliveryCourierRow({ courier }: { courier: CourierFormValues }) 
             <KeyRound className="size-3" />
             {courier.hasApiKey ? "API key সেট" : "API key নেই"}
           </span>
+          <span
+            className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+              missingStoreId
+                ? warnStoreId
+                  ? "bg-amber-50 text-amber-700"
+                  : "bg-muted text-muted-foreground"
+                : "bg-sky-50 text-sky-700"
+            }`}
+          >
+            <Store className="size-3" />
+            {missingStoreId ? "Store ID নেই" : `Store ID: ${courier.storeId}`}
+          </span>
+          {warnStoreId && (
+            <span className="flex items-center gap-1 text-[11px] text-amber-700">
+              <AlertTriangle className="size-3" />
+              store id সেট করুন
+            </span>
+          )}
           <form action={toggleDeliveryCourier.bind(null, courier.id)}>
             <Button type="submit" size="sm" variant="outline">
               {courier.active ? "বন্ধ করুন" : "চালু করুন"}

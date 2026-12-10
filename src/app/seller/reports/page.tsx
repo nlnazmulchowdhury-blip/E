@@ -613,9 +613,6 @@ export default async function SellerReportsPage({
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold">Reports</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {profile.shop.name} • {data.rangeLabel}
-            </p>
           </div>
           <ReportsExport
             fileName={`temobay-${report}-report`}

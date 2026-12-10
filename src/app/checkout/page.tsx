@@ -42,6 +42,11 @@ export default async function CheckoutPage() {
     return sum + unitPrice * item.quantity;
   }, 0);
 
+  const totalWeight = items.reduce(
+    (sum, item) => sum + Number(item.product.weight ?? 0) * item.quantity,
+    0
+  );
+
   const defaultAddress = addresses.find((a) => a.isDefault) ?? addresses[0];
   const isDhaka = isInsideDhaka(defaultAddress?.division);
 
@@ -64,7 +69,7 @@ export default async function CheckoutPage() {
       <h1 className="mb-8 text-2xl font-bold">চেকআউট</h1>
       <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
         <CheckoutForm addresses={addresses} />
-        <OrderSummaryCard items={summaryItems} subtotal={subtotal} isDhaka={isDhaka} />
+        <OrderSummaryCard items={summaryItems} subtotal={subtotal} isDhaka={isDhaka} totalWeight={totalWeight} initialDistrict={defaultAddress?.district ?? ""} />
       </div>
     </div>
   );

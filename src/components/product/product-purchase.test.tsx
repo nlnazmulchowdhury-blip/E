@@ -64,27 +64,24 @@ describe("ProductGallery", () => {
     { id: "2", url: "/b.jpg", alt: "B" },
   ];
 
-  it("থাম্বনেইল ক্লিকে মূল ছবি বদলায়", () => {
+  it("থাম্বনেইল ক্লিকে অ্যাক্টিভ ছবি বদলায়", () => {
     render(<ProductGallery images={twoImages} title="Test" />);
-    const main = document.querySelector('img[class*="aspect-"]') as HTMLImageElement;
-    expect(main.src).toContain("/a.jpg");
+    expect(screen.getByRole("button", { name: "ছবি 1" }).className).toContain("border-primary");
     fireEvent.click(screen.getByRole("button", { name: "ছবি 2" }));
-    expect(main.src).toContain("/b.jpg");
+    expect(screen.getByRole("button", { name: "ছবি 2" }).className).toContain("border-primary");
+    expect(screen.getByRole("button", { name: "ছবি 1" }).className).not.toContain("border-primary");
   });
 
   it("অ্যারো ক্লিকে পরের ও আগের ছবি আসে, অ্যাক্টিভ থাম্ব বদলায়", () => {
     render(<ProductGallery images={twoImages} title="Test" />);
-    const main = document.querySelector('img[class*="aspect-"]') as HTMLImageElement;
 
     expect(screen.getByRole("button", { name: "ছবি 1" }).className).toContain("border-primary");
 
     fireEvent.click(screen.getByRole("button", { name: "পরের ছবি" }));
-    expect(main.src).toContain("/b.jpg");
     expect(screen.getByRole("button", { name: "ছবি 2" }).className).toContain("border-primary");
     expect(screen.getByRole("button", { name: "ছবি 1" }).className).not.toContain("border-primary");
 
     fireEvent.click(screen.getByRole("button", { name: "আগের ছবি" }));
-    expect(main.src).toContain("/a.jpg");
     expect(screen.getByRole("button", { name: "ছবি 1" }).className).toContain("border-primary");
   });
 

@@ -120,9 +120,6 @@ export default async function SellerReviewsPage({
     <div className="space-y-8">
       <div>
         <h1 className="text-2xl font-bold">Reviews &amp; Ratings</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          গ্রাহকদের রিভিউ দেখুন, রিপ্লাই দিন এবং ফেক রিভিউ রিপোর্ট করুন।
-        </p>
       </div>
 
       <section>
@@ -131,9 +128,6 @@ export default async function SellerReviewsPage({
             <Star className="size-5 text-primary" />
             <h2 className="font-semibold">All Product Reviews</h2>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Customer Review Details, Reply to Reviews এবং Report Fake Reviews — সব এক জায়গায়।
-          </p>
         </div>
 
         <div className="mb-3 rounded-xl border bg-card p-3">

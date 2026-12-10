@@ -253,6 +253,11 @@ function validSettingsForm() {
   fd.set("showFlashSale", "on");
   fd.set("showNewArrivals", "on");
   fd.set("showBestRated", "on");
+  fd.set("paymentBkash", "on");
+  fd.set("paymentNagad", "on");
+  fd.set("paymentRocket", "on");
+  fd.set("paymentUpay", "on");
+  fd.set("paymentBank", "on");
   return fd;
 }
 
@@ -266,17 +271,22 @@ const ALL_KEYS = [
   "homepage.showFlashSale",
   "homepage.showNewArrivals",
   "homepage.showBestRated",
+  "payment.method.bkash",
+  "payment.method.nagad",
+  "payment.method.rocket",
+  "payment.method.upay",
+  "payment.method.bank",
 ];
 
 describe("saveSiteSettings", () => {
-  it("৯টি কী-তে upsert করে + অডিট + রিভ্যালিডেট", async () => {
+  it("১৪টি কী-তে upsert করে + অডিট + রিভ্যালিডেট", async () => {
     const result = await saveSiteSettings({}, validSettingsForm());
 
     expect(result).toEqual({ message: "সেটিংস সেভ হয়েছে" });
     expect(mocks.prisma.$transaction).toHaveBeenCalledTimes(1);
     const ops = mocks.prisma.$transaction.mock.calls[0][0];
-    expect(ops).toHaveLength(9);
-    expect(mocks.prisma.siteSetting.upsert).toHaveBeenCalledTimes(9);
+    expect(ops).toHaveLength(14);
+    expect(mocks.prisma.siteSetting.upsert).toHaveBeenCalledTimes(14);
     const upserted = mocks.prisma.siteSetting.upsert.mock.calls.map((c) => c[0]);
     expect(upserted.map((u) => u.where.key)).toEqual(ALL_KEYS);
     expect(upserted.find((u) => u.where.key === "site.name").create.value).toBe("ShopDesh BD");

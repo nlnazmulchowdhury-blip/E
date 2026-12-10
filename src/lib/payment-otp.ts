@@ -181,3 +181,50 @@ export async function consumePaymentOtp(
   });
   return { ok: true };
 }
+
+// এডিট করা নম্বর সেভ করা হয় কিন্তু যাচাই (verified) হিসেবে নয় — OTP মিললে
+// তবেই যাচাই হিসেবে সেটি ওই মেথডের চালু নম্বর হয়ে ওঠে।
+export async function replaceSavedNumber(
+  sellerProfileId: string,
+  method: PaymentMethod,
+  oldNumber: string,
+  newNumber: string
+): Promise<void> {
+  const store = await readStore(sellerProfileId);
+  const at = new Date().toISOString();
+  const history = (store.history?.[method] ?? []).map((record) =>
+    record.number === oldNumber ? { number: newNumber, at } : record
+  );
+  const verified = { ...store.verified };
+  if (verified[method]?.number === oldNumber) delete verified[method];
+  await writeStore(sellerProfileId, {
+    ...store,
+    verified,
+    history: { ...store.history, [method]: history },
+  });
+}
+
+// একটি সেভ করা নম্বর মুছলে তালিকা থেকে সরিয়ে দেওয়া হয় — সেটাই চালু নম্বর হলে
+// যাচাইয়ের নিশ্চানাও মুছে যায়। চালু নম্বর অন্য একটি সেভ নম্বর হলে তালিকায়
+// থাকলে স্বয়ংক্রিয়ভাবে সেটিই যাচাই করা নম্বর হয়ে ওঠে।
+export async function removeSavedNumber(
+  sellerProfileId: string,
+  method: PaymentMethod,
+  number: string
+): Promise<void> {
+  const store = await readStore(sellerProfileId);
+  const history = (store.history?.[method] ?? []).filter(
+    (record) => record.number !== number
+  );
+  const verified = { ...store.verified };
+  if (verified[method]?.number === number) {
+    const next = history[0];
+    if (next) verified[method] = next;
+    else delete verified[method];
+  }
+  await writeStore(sellerProfileId, {
+    ...store,
+    verified,
+    history: { ...store.history, [method]: history },
+  });
+}

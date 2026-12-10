@@ -9,7 +9,7 @@ export const metadata = { title: "ওয়েবসাইট সেটিংস
 export default async function AdminSettingsPage() {
   await requireAdminOrStaff("settings");
 
-  const [siteName, siteTagline, supportPhone, supportEmail, orderPhone, announcement, showFlashSale, showNewArrivals, showBestRated] =
+  const [siteName, siteTagline, supportPhone, supportEmail, orderPhone, announcement, showFlashSale, showNewArrivals, showBestRated, paymentBkash, paymentNagad, paymentRocket, paymentUpay, paymentBank] =
     await Promise.all([
       getSiteSetting<string>(SITE_SETTING_KEYS.siteName),
       getSiteSetting<string>(SITE_SETTING_KEYS.siteTagline),
@@ -20,6 +20,11 @@ export default async function AdminSettingsPage() {
       getSiteSetting<boolean>(SITE_SETTING_KEYS.showFlashSale),
       getSiteSetting<boolean>(SITE_SETTING_KEYS.showNewArrivals),
       getSiteSetting<boolean>(SITE_SETTING_KEYS.showBestRated),
+      getSiteSetting<boolean>(SITE_SETTING_KEYS.paymentBkash),
+      getSiteSetting<boolean>(SITE_SETTING_KEYS.paymentNagad),
+      getSiteSetting<boolean>(SITE_SETTING_KEYS.paymentRocket),
+      getSiteSetting<boolean>(SITE_SETTING_KEYS.paymentUpay),
+      getSiteSetting<boolean>(SITE_SETTING_KEYS.paymentBank),
     ]);
 
   return (
@@ -40,6 +45,11 @@ export default async function AdminSettingsPage() {
             showFlashSale: showFlashSale !== false,
             showNewArrivals: showNewArrivals !== false,
             showBestRated: showBestRated !== false,
+            paymentBkash: paymentBkash !== false,
+            paymentNagad: paymentNagad !== false,
+            paymentRocket: paymentRocket !== false,
+            paymentUpay: paymentUpay !== false,
+            paymentBank: paymentBank !== false,
           }}
         />
       </div>

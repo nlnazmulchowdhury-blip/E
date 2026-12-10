@@ -72,6 +72,7 @@ export default async function SellerEditProductPage({
           description: product.description,
           price: product.price.toString(),
           compareAtPrice: product.compareAtPrice?.toString() ?? "",
+          weight: product.weight?.toString() ?? "",
           stock: String(totalStock),
           imageUrls: product.images.map((i) => i.url).join("\n"),
           categoryId: product.categoryId,

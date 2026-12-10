@@ -7,7 +7,7 @@ export const authConfig = {
   // authjs.session-token কুকির সাথে সংঘর্ষ (JWTSessionError) এড়াতে
   cookies: {
     sessionToken: {
-      name: "shopdesh.session-token",
+      name: "temobay.session-token",
       options: {
         httpOnly: true,
         sameSite: "lax" as const,

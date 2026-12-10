@@ -131,9 +131,6 @@ export default async function SellerCouponsPage() {
     <div className="space-y-8">
       <div>
         <h1 className="text-2xl font-bold">Coupons &amp; Discounts</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          ডিসকাউন্ট কুপন তৈরি করুন এবং ব্যবহারের হিসাব দেখুন।
-        </p>
       </div>
 
       <section>

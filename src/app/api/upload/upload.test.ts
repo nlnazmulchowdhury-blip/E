@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
 vi.mock("@/lib/prisma", () => ({
-  prisma: { mediaAsset: { create: mocks.createAsset } },
+  prisma: { mediaAsset: { create: mocks.createAsset }, sellerProfile: { findUnique: vi.fn().mockResolvedValue(null) } },
 }));
 
 const IMGBB_URL = "https://i.ibb.co/demo/photo.png";

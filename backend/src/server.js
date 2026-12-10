@@ -4,12 +4,14 @@ const { load, chat } = require("./model");
 const PORT = process.env.AI_PORT || 4000;
 const HOST = process.env.AI_HOST || "127.0.0.1";
 
-// preload model
+// preload model — মডেল না থাকলে সার্ভার চালু করাই অর্থহীন, তাই স্পষ্টভাবে থামি
   try {
     load();
     console.log("Model loaded.");
   } catch (e) {
   console.error("Model load failed:", e.message);
+  console.error("Run: npm run train  (backend ফোল্ডারে)");
+  process.exit(1);
 }
 
 function readBody(req) {

@@ -68,7 +68,7 @@ export default async function SellerShippingPage() {
     prisma.order.findMany({
       where: { sellerId: profile.id, parentId: { not: null } },
       include: {
-        items: { select: { quantity: true } },
+        items: { select: { quantity: true, product: { select: { weight: true } } } },
         shipment: true,
         parent: {
           select: {
@@ -137,54 +137,14 @@ export default async function SellerShippingPage() {
     { label: "ডেলিভারড", value: delivered.length, icon: CheckCircle2 },
     { label: "ব্যর্থ ডেলিভারি", value: failed.length, icon: AlertTriangle },
     { label: "মোট শিপিং খরচ", value: formatBDT(totalCost), icon: Wallet },
-    { label: "চালু ডেলিভারি প্লাটফর্ম", value: activeCouriers.length, icon: Truck },
   ];
 
   return (
     <div className="space-y-8">
       <div>
         <h1 className="text-2xl font-bold">Shipping</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          অর্ডার বেছে নিয়ে ডেলিভারি প্লাটফর্মে পাঠান, ট্র্যাকিং নম্বর ও স্ট্যাটাস দেখুন,
-          শিপিং লেবেল প্রিন্ট করুন — সব এক জায়গায়। কুরিয়ারের তালিকা অ্যাডমিন নিয়ন্ত্রণ করে।
-        </p>
       </div>
 
-      <section>
-        <div className="mb-3 flex items-center gap-2">
-          <Truck className="size-5 text-primary" />
-          <h2 className="font-semibold">ডেলিভারি প্লাটফর্ম</h2>
-        </div>
-
-        {activeCouriers.length === 0 ? (
-          <p className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
-            অ্যাডমিন এখনো কোনো ডেলিভারি API চালু করেনি। কুরিয়ার যোগ হলে এখানে তালিকা দেখা যাবে।
-          </p>
-        ) : (
-          <div className="grid gap-3 md:grid-cols-3">
-            {activeCouriers.map((courier) => (
-              <div key={courier.id} className="rounded-xl border bg-card p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="font-semibold">{courier.name}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {courier.apiBaseUrl || "কুরিয়ার ড্যাশবোর্ড থেকে ম্যানুয়ালি"}
-                    </p>
-                  </div>
-                  <span className="mt-1 size-2.5 shrink-0 rounded-full bg-emerald-500" />
-                </div>
-                <div className="mt-4 flex items-center justify-between gap-2">
-                  <Badge variant="default">চালু</Badge>
-                  <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                    <KeyRound className="size-3" />
-                    {courier.apiKey ? "API key সেট" : "API key নেই"}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
 
       <section>
         <div className="mb-3 flex items-center gap-2">
@@ -199,6 +159,10 @@ export default async function SellerShippingPage() {
               customerName:
                 order.parent?.shippingName ?? order.user?.name ?? "কাস্টমার",
               itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
+              totalWeight: order.items.reduce(
+                (sum, item) => sum + Number(item.product?.weight ?? 0) * item.quantity,
+                0
+              ),
             }))}
             couriers={courierOptions}
           />
@@ -418,57 +382,6 @@ export default async function SellerShippingPage() {
         )}
       </section>
 
-      <section>
-        <div className="mb-3 flex items-center gap-2">
-          <AlertTriangle className="size-5 text-destructive" />
-          <h2 className="font-semibold">Failed Delivery Management</h2>
-        </div>
-
-        {failed.length === 0 ? (
-          <p className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
-            কোনো ব্যর্থ ডেলিভারি নেই
-          </p>
-        ) : (
-          <div className="grid gap-3 md:grid-cols-2">
-            {failed.map((order) => {
-              const shipment = order.shipment!;
-              const reason =
-                meta.shipments[order.id]?.failedReason || "ডেলিভারি ব্যর্থ হয়েছে";
-              return (
-                <div key={order.id} className="rounded-xl border border-destructive/30 bg-card p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <p className="font-semibold">{order.orderNumber}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {courierLabel(shipment.partner, couriers)}
-                        {shipment.trackingCode ? ` • ${shipment.trackingCode}` : ""}
-                      </p>
-                    </div>
-                    <Badge variant="destructive">Failed</Badge>
-                  </div>
-                  <p className="mt-3 rounded-lg bg-destructive/5 px-3 py-2 text-sm text-destructive">
-                    {reason}
-                  </p>
-                  <form
-                    action={retryFailedDelivery.bind(null, order.id)}
-                    className="mt-3 flex flex-wrap items-center gap-2"
-                  >
-                    <Input
-                      name="note"
-                      placeholder="রিট্রাই নোট (ঐচ্ছিক)"
-                      className="h-8 max-w-56 text-xs"
-                    />
-                    <Button type="submit" size="sm" variant="outline">
-                      <RotateCcw className="size-3.5" />
-                      Retry Delivery
-                    </Button>
-                  </form>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
     </div>
   );
 }

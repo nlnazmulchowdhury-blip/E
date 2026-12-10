@@ -26,7 +26,7 @@ const getSessionUserStatus = cache(async (userId: string): Promise<string | null
   return dbUser?.status ?? null;
 });
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+const _nextAuth = NextAuth({
   ...authConfig,
   callbacks: {
     ...authConfig.callbacks,
@@ -79,3 +79,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     }),
   ],
 });
+
+export const { handlers, signIn, signOut } = _nextAuth;
+const _rawAuth = _nextAuth.auth as (...args: any[]) => any;
+
+// স্টেল/অমিল সিক্রেটের কুকি ডিক্রিপ্ট ব্যর্থ হলে JWTSessionError ছোঁড়ে,
+// যা পেজ রেন্ডার ভেঙে দেয়। সেটা ধরে null ফেরাই, ফলে অ্যাপ অতিথি হিসেবে চলে।
+export const auth = async (...args: any[]) => {
+  try {
+    return await _rawAuth(...args);
+  } catch {
+    return null;
+  }
+};

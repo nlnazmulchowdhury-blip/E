@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { PackagePlus, Truck } from "lucide-react";
 import {
   saveSellerShipment,
+  fetchRedXCharge,
   type ShippingState,
 } from "@/lib/actions/seller-shipping";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ export function ShipmentForm({
     orderNumber: string;
     customerName: string;
     itemCount: number;
+    totalWeight: number;
   }[];
   couriers: CourierOption[];
 }) {
@@ -32,6 +34,18 @@ export function ShipmentForm({
     saveSellerShipment,
     {}
   );
+  const [selectedOrderId, setSelectedOrderId] = useState(orders[0]?.id ?? "");
+  const [cost, setCost] = useState("0");
+  const firstWeight = orders[0]?.totalWeight;
+  const [weight, setWeight] = useState(firstWeight && firstWeight > 0 ? String(firstWeight) : "1");
+
+  // অর্ডার বদলালে ওজন অটো-আপডেট (প্রোডাক্ট ওজন × পরিমাণ)
+  useEffect(() => {
+    const o = orders.find((x) => x.id === selectedOrderId);
+    if (o && o.totalWeight > 0) setWeight(String(o.totalWeight));
+  }, [selectedOrderId, orders]);
+  const [chargeLoading, setChargeLoading] = useState(false);
+  const [chargeMsg, setChargeMsg] = useState("");
 
   return (
     <form action={formAction} className="space-y-4">
@@ -42,7 +56,8 @@ export function ShipmentForm({
             id="shipment-order"
             name="orderId"
             required
-            defaultValue=""
+            value={selectedOrderId}
+            onChange={(e) => setSelectedOrderId(e.target.value)}
             className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
           >
             <option value="">— অর্ডার নির্বাচন করুন —</option>
@@ -95,10 +110,52 @@ export function ShipmentForm({
             type="number"
             min="0"
             step="0.01"
-            defaultValue="0"
+            value={cost}
+            onChange={(e) => setCost(e.target.value)}
           />
+          <div className="mt-1 flex items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={chargeLoading || !selectedOrderId}
+              onClick={async () => {
+                setChargeLoading(true);
+                setChargeMsg("");
+                const res = await fetchRedXCharge(selectedOrderId, Number(weight));
+                if (res.charge != null) {
+                  setCost(String(res.charge));
+                  setChargeMsg(`RedX চার্জ: ৳${res.charge}`);
+                } else {
+                  setChargeMsg(res.error ?? "চার্জ পাওয়া যায়নি");
+                }
+                setChargeLoading(false);
+              }}
+            >
+              {chargeLoading ? "হিসাব হচ্ছে..." : "RedX চার্জ হিসাব"}
+            </Button>
+            {chargeMsg && <span className="text-[11px] text-muted-foreground">{chargeMsg}</span>}
+          </div>
           {state.errors?.cost && (
             <p className="mt-1 text-xs text-destructive">{state.errors.cost[0]}</p>
+          )}
+        </div>
+
+        <div>
+          <Label htmlFor="shipment-weight">ওজন (কেজি)</Label>
+          <Input
+            id="shipment-weight"
+            name="weight"
+            type="number"
+            min="0"
+            step="0.001"
+            value={weight}
+            onChange={(e) => setWeight(e.target.value)}
+            className={!weight || Number(weight) <= 0 ? "border-destructive focus:border-destructive focus:ring-destructive/20" : ""}
+          />
+          <p className="mt-1 text-[11px] text-muted-foreground">ডেলিভারি চার্জ ওজন অনুযায়ী হিসাব হয়</p>
+          {state.errors?.weight && (
+            <p className="mt-1 text-xs text-destructive">{state.errors.weight[0]}</p>
           )}
         </div>
       </div>

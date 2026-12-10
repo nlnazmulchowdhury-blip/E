@@ -44,6 +44,7 @@ export default async function AdminProductsPage() {
         where: { deletedAt: null },
         include: PRODUCT_INCLUDE,
         orderBy: { createdAt: "desc" },
+        take: 20,
       }),
       prisma.product.count({ where: { deletedAt: null } }),
       prisma.category.count(),
@@ -73,8 +74,6 @@ export default async function AdminProductsPage() {
     price: formatBDT(p.price),
     stock: stockOf(p.inventory),
     status: p.status as ProductStatus,
-    setStatus: setProductStatus.bind(null, p.id),
-    remove: deleteProduct.bind(null, p.id),
   }));
 
   const stats = [
@@ -131,25 +130,31 @@ export default async function AdminProductsPage() {
           <div className="divide-y">
             {pending.map((p) => (
               <div key={p.id} className="flex flex-wrap items-center gap-3 px-3 py-3 sm:px-4">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={p.images[0]?.url ?? "/placeholder.svg"}
-                  alt=""
-                  className="size-10 shrink-0 rounded-md border bg-muted object-cover"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{p.title}</p>
-                  <p className="mt-0.5 truncate text-[11px] text-muted-foreground sm:text-xs">
-                    {p.category.name} · {formatBDT(p.price)} · স্টক: {stockOf(p.inventory)}
-                    {p.seller && (
-                      <>
-                        <span className="mx-1">·</span>
-                        <Store className="mr-0.5 inline size-3 align-[-2px]" />
-                        {p.seller.shop?.name ?? "-"}
-                      </>
-                    )}
-                  </p>
-                </div>
+                <Link
+                  href={`/products/${p.slug}`}
+                  prefetch={false}
+                  className="flex min-w-0 flex-1 items-center gap-3 rounded-md transition-colors hover:bg-muted/50"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={p.images[0]?.url ?? "/placeholder.svg"}
+                    alt=""
+                    className="size-10 shrink-0 rounded-md border bg-muted object-cover"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium hover:text-primary">{p.title}</p>
+                    <p className="mt-0.5 truncate text-[11px] text-muted-foreground sm:text-xs">
+                      {p.category.name} · {formatBDT(p.price)} · স্টক: {stockOf(p.inventory)}
+                      {p.seller && (
+                        <>
+                          <span className="mx-1">·</span>
+                          <Store className="mr-0.5 inline size-3 align-[-2px]" />
+                          {p.seller.shop?.name ?? "-"}
+                        </>
+                      )}
+                    </p>
+                  </div>
+                </Link>
                 <div className="flex shrink-0 gap-2">
                   <form action={approveProduct.bind(null, p.id)}>
                     <Button type="submit" size="sm" className="h-8 px-3">
@@ -173,7 +178,7 @@ export default async function AdminProductsPage() {
         </section>
       )}
 
-      <AdminProductsList rows={rows} />
+      <AdminProductsList rows={rows} hasMore={rows.length < totalProducts} />
     </div>
   );
 }

@@ -17,6 +17,11 @@ export type SiteSettingsDefaults = {
   showFlashSale: boolean;
   showNewArrivals: boolean;
   showBestRated: boolean;
+  paymentBkash: boolean;
+  paymentNagad: boolean;
+  paymentRocket: boolean;
+  paymentUpay: boolean;
+  paymentBank: boolean;
 };
 
 export function SiteSettingsForm({ defaults }: { defaults: SiteSettingsDefaults }) {
@@ -92,6 +97,32 @@ export function SiteSettingsForm({ defaults }: { defaults: SiteSettingsDefaults 
           <label className="flex cursor-pointer items-center gap-2 text-sm">
             <Checkbox name="showBestRated" className="size-4" defaultChecked={defaults.showBestRated} />
             সেরা রেটেড সেকশন দেখান
+          </label>
+        </div>
+      </div>
+
+      <div className="rounded-xl border bg-card p-4">
+        <p className="mb-3 text-sm font-semibold">পেমেন্ট মেথড (সেলার)</p>
+        <div className="space-y-2">
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <Checkbox name="paymentBkash" className="size-4" defaultChecked={defaults.paymentBkash} />
+            bKash
+          </label>
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <Checkbox name="paymentNagad" className="size-4" defaultChecked={defaults.paymentNagad} />
+            Nagad
+          </label>
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <Checkbox name="paymentRocket" className="size-4" defaultChecked={defaults.paymentRocket} />
+            Rocket
+          </label>
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <Checkbox name="paymentUpay" className="size-4" defaultChecked={defaults.paymentUpay} />
+            Upay
+          </label>
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <Checkbox name="paymentBank" className="size-4" defaultChecked={defaults.paymentBank} />
+            Bank
           </label>
         </div>
       </div>

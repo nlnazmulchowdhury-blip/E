@@ -13,16 +13,12 @@ export const metadata = { title: "ডেলিভারি API" };
 export default async function AdminShippingPage() {
   await requireAdminOrStaff();
   const couriers = await getDeliveryCouriers();
-  const activeCount = couriers.filter((courier) => courier.active).length;
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="max-w-4xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold">ডেলিভারি API</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          কুরিয়ারের API তথ্য এখানে যোগ করুন — সেলার Shipping পেজে এই তালিকা থেকেই বেছে নিয়ে
-          অর্ডার পাঠাবে। এখন {activeCount}টি কুরিয়ার সেলারের জন্য চালু আছে।
-        </p>
+
       </div>
 
       <DeliveryCourierCreate />

@@ -51,6 +51,10 @@ export const productSchema = z
     // খালি রাখা বৈধ — আগে "" কে undefined বানিয়ে coerce.number(NaN) হত,
     // তাই পুরনো দাম না দিলে "আগের দাম দিন" এরর দিয়ে প্রোডাক্টই তৈরি হত না
     compareAtPrice: optionalPrice.optional(),
+    weight: z.preprocess(
+      (v) => (v === "" || v === null || v === undefined ? undefined : Number(v)),
+      z.number().min(0, "সঠিক ওজন দিন").optional()
+    ),
     categoryId: z.string().min(1, "ক্যাটাগরি নির্বাচন করুন"),
     stock: z.preprocess(
       (v) => (v === "" || v === null || v === undefined ? undefined : v),
@@ -206,4 +210,9 @@ export const siteSettingsSchema = z.object({
   showFlashSale: z.string().optional(),
   showNewArrivals: z.string().optional(),
   showBestRated: z.string().optional(),
+  paymentBkash: z.string().optional(),
+  paymentNagad: z.string().optional(),
+  paymentRocket: z.string().optional(),
+  paymentUpay: z.string().optional(),
+  paymentBank: z.string().optional(),
 });

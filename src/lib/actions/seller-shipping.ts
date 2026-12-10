@@ -12,6 +12,7 @@ import {
 } from "@/lib/shipping";
 import { getSellerShippingMeta, sellerShippingKey } from "@/lib/seller-shipping";
 import { getDeliveryCouriers } from "@/lib/delivery-couriers";
+import { redxCharge, redxDeliveryAreas, redxPickupStores } from "@/lib/redx";
 import type { SellerShippingMeta } from "@/lib/shipping";
 
 export type ShippingState = {
@@ -81,9 +82,19 @@ export async function saveSellerShipment(
   const trackingCode = trackingInput || generateTrackingCode(partner);
 
   const costRaw = String(formData.get("cost") ?? "").trim();
-  const cost = costRaw ? Number(costRaw) : 0;
+  let cost = costRaw ? Number(costRaw) : 0;
   if (!Number.isFinite(cost) || cost < 0) {
     return { errors: { cost: ["সঠিক শিপিং খরচ দিন"] } };
+  }
+  const weightRaw = String(formData.get("weight") ?? "").trim();
+  const weight = weightRaw ? Number(weightRaw) : 0;
+  if (weightRaw && (!Number.isFinite(weight) || weight < 0)) {
+    return { errors: { weight: ["সঠিক ওজন দিন (কেজিতে)"] } };
+  }
+  // চার্জ ০ হলে এবং RedX API থাকলে API থেকে চার্জ নিই (ভুল/বেশি চার্জ এড়াতে)
+  if (cost === 0 && courier.apiKey) {
+    const fetched = await fetchRedXCharge(orderId, weight);
+    if (fetched.charge != null) cost = fetched.charge;
   }
 
   const order = await prisma.order.findFirst({
@@ -284,4 +295,60 @@ export async function retryFailedDelivery(orderId: string, formData: FormData) {
   };
   await saveMeta(profile.id, meta);
   revalidatePath("/seller/shipping");
+}
+
+// RedX ডেলিভারি API থেকে চার্জ হিসাব করে ফেরত দেয় (ম্যানুয়াল টাইপ এড়াতে)
+export async function fetchRedXCharge(orderId: string, weightKg?: number): Promise<{ charge: number | null; error?: string }> {
+  const profile = await requireSeller();
+
+  const order = await prisma.order.findFirst({
+    where: { id: orderId, sellerId: profile.id, parentId: { not: null } },
+    select: { id: true, total: true, parent: { select: { shippingAddress: true } } },
+  });
+  if (!order) return { charge: null, error: "অর্ডার খুঁজে পাওয়া যায়নি" };
+
+  const couriers = await getDeliveryCouriers();
+  const courier = couriers.find((c) => c.id === "REDX" && c.active);
+  if (!courier || !courier.apiKey) {
+    return { charge: null, error: "RedX API কী সেট করা নেই" };
+  }
+
+  try {
+    const stores = await redxPickupStores(courier.apiBaseUrl, courier.apiKey);
+    const store =
+      (courier.storeId && stores.find((s) => String(s.id) === courier.storeId)) ||
+      stores[0];
+    if (!store) return { charge: null, error: "RedX পিকআপ স্টোর পাওয়া যায়নি" };
+
+    const address = order.parent?.shippingAddress ?? "";
+    const parts = address.split(",").map((p) => p.trim());
+    const district = parts.length >= 3 ? parts[parts.length - 2] : parts[parts.length - 1];
+
+    let areas: Awaited<ReturnType<typeof redxDeliveryAreas>> = [];
+    try {
+      areas = await redxDeliveryAreas(courier.apiBaseUrl, courier.apiKey, district);
+    } catch {
+      areas = [];
+    }
+    if (areas.length === 0) {
+      try {
+        areas = await redxDeliveryAreas(courier.apiBaseUrl, courier.apiKey);
+      } catch {
+        areas = [];
+      }
+    }
+    const area = areas[0];
+    if (!area) return { charge: null, error: "RedX ডেলিভারি এরিয়া পাওয়া যায়নি" };
+
+    const { deliveryCharge, codCharge } = await redxCharge(courier.apiBaseUrl, courier.apiKey, {
+      deliveryAreaId: area.id,
+      pickupAreaId: store.area_id,
+      weight: weightKg && weightKg > 0 ? weightKg : 1,
+      codAmount: Number(order.total ?? 0),
+    });
+
+    return { charge: deliveryCharge + codCharge };
+  } catch (e) {
+    return { charge: null, error: e instanceof Error ? e.message : "চার্জ হিসাব করা যায়নি" };
+  }
 }

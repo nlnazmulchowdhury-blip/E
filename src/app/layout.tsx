@@ -7,7 +7,12 @@ import { ChatWidget } from "@/components/support/chat-widget";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
 import { MobileNav } from "@/components/layout/mobile-nav";
+import { config } from "@fortawesome/fontawesome-svg-core";
+import "@fortawesome/fontawesome-svg-core/styles.css";
 import "./globals.css";
+
+// Font Awesome-এর CSS Next-এর সাথে নিজে থেকে ইনজেক্ট না করে এই ইমপোর্ট থেকেই আসে
+config.autoAddCss = false;
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

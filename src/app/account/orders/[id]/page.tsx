@@ -420,11 +420,20 @@ export default async function OrderDetailPage({
                   const partner = shipment.partner;
                   return (
                     <div key={shipment.id} className="flex items-center gap-3">
+                      {partner === "REDX" ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src="/logos/redx.png"
+                        alt="RedX"
+                        className="size-11 shrink-0 rounded-lg object-cover"
+                      />
+                    ) : (
                       <span
                         className={`grid size-11 shrink-0 place-items-center rounded-full text-sm font-bold text-white ${courierTone(partner)}`}
                       >
                         {(COURIER_LABELS[partner ?? ""] ?? partner ?? "T").charAt(0)}
                       </span>
+                    )}
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold">
                           {partner ? (COURIER_LABELS[partner] ?? partner) : "TemoBay"}

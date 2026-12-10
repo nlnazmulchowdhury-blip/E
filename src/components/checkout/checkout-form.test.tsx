@@ -8,6 +8,8 @@ vi.mock("@/lib/actions/checkout", () => ({
 }));
 vi.mock("@/lib/actions/address", () => ({
   addAddressAction: vi.fn().mockResolvedValue({}),
+  updateAddressAction: vi.fn().mockResolvedValue({}),
+  deleteAddress: vi.fn().mockResolvedValue(undefined),
 }));
 
 afterEach(() => {
@@ -51,7 +53,7 @@ describe("CheckoutForm", () => {
     rerender(<CheckoutForm addresses={[addr]} />);
     expect(confirm().disabled).toBe(false);
     expect((document.querySelector('input[name="addressId"]') as HTMLInputElement).value).toBe("addr1");
-    expect(screen.getByText(/Demo Customer/).closest("label")?.className).toContain("border-primary");
+    expect(screen.getByText(/Demo Customer/).closest("div")?.className).toContain("border-primary");
   });
 
   it("সেভ বাটন প্রাইমারি স্টাইলে থাকে — ডিসেবল দেখায় না", () => {

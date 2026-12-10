@@ -1,10 +1,19 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { MessageCircle, X, Send, Loader2 } from "lucide-react";
+import { MessageCircle, X, Send, Loader2, Mic, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { AddToCartButton } from "@/components/product/add-to-cart-button";
+import {
+  createSpeechRecognition,
+  micErrorMessage,
+  speak,
+  speechRecognitionSupported,
+  speechText,
+  stopSpeaking,
+  type SpeechRecognitionLike,
+} from "@/lib/speech";
 
 function renderContent(content: string) {
   const parts = content.split(/(\[[^\]]+\]\([^)]+\))/g);
@@ -57,8 +66,15 @@ export function ChatWidget() {
   ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(true);
+  const [speaking, setSpeaking] = useState(false);
+  const [micSupported, setMicSupported] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const voiceOnRef = useRef(true);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -67,8 +83,95 @@ export function ChatWidget() {
   }, [messages, loading]);
 
   useEffect(() => {
-    if (open) inputRef.current?.focus();
+    if (open) {
+      inputRef.current?.focus();
+    } else {
+      recognitionRef.current?.abort();
+      setListening(false);
+      stopSpeaking();
+      setSpeaking(false);
+    }
   }, [open]);
+
+  // ব্রাউজার সাপোর্ট শুধু ক্লায়েন্টে জানা যায় — SSR mismatch এড়াতে effect-এ
+  useEffect(() => {
+    setMicSupported(speechRecognitionSupported());
+  }, []);
+
+  useEffect(() => {
+    voiceOnRef.current = voiceOn;
+    if (!voiceOn) {
+      stopSpeaking();
+      setSpeaking(false);
+    }
+  }, [voiceOn]);
+
+  // উইজেট বন্ধ বা আনমাউন্ট হলে মাইক ও কণ্ঠ বন্ধ
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.abort();
+      stopSpeaking();
+    };
+  }, []);
+
+  function speakReply(text: string) {
+    if (!voiceOnRef.current) return;
+    const spoken = speechText(text);
+    if (!spoken) return;
+    setSpeaking(true);
+    speak(spoken, { onEnd: () => setSpeaking(false) });
+  }
+
+  function toggleMic() {
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      return;
+    }
+    const rec = createSpeechRecognition();
+    if (!rec) {
+      setVoiceNotice("এই ব্রাউজারে ভয়েস কাজ করে না। Chrome ব্যবহার করুন।");
+      return;
+    }
+    setVoiceNotice(null);
+    if (voiceOnRef.current) {
+      stopSpeaking();
+      setSpeaking(false);
+    }
+    rec.lang = "bn-BD";
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+    rec.onresult = (e) => {
+      let finalText = "";
+      let interim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const result = e.results[i];
+        const said = result[0]?.transcript ?? "";
+        if (result.isFinal) finalText += said;
+        else interim += said;
+      }
+      setInput(finalText || interim);
+      if (finalText.trim()) {
+        rec.stop();
+        setListening(false);
+        setInput("");
+        void send(finalText.trim());
+      }
+    };
+    rec.onerror = (e) => {
+      setListening(false);
+      setVoiceNotice(micErrorMessage(e.error));
+    };
+    rec.onend = () => setListening(false);
+    recognitionRef.current = rec;
+    try {
+      rec.start();
+      setListening(true);
+    } catch {
+      setListening(false);
+    }
+  }
 
   async function send(text?: string) {
     const content = (text ?? input).trim();
@@ -84,14 +187,16 @@ export function ChatWidget() {
         body: JSON.stringify({ messages: next }),
       });
       const data = await res.json();
+      const reply = data.reply || "দুঃখিত, উত্তর পাওয়া যায়নি।";
       setMessages((prev) => [
         ...prev,
         {
           role: "assistant",
-          content: data.reply || "দুঃখিত, উত্তর পাওয়া যায়নি।",
+          content: reply,
           products: Array.isArray(data.products) ? data.products : undefined,
         },
       ]);
+      speakReply(reply);
     } catch {
       setMessages((prev) => [
         ...prev,
@@ -128,14 +233,25 @@ export function ChatWidget() {
                 <p className="text-[11px] opacity-80">ভার্চুয়াল কাস্টমার সার্ভিস</p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="বন্ধ করুন"
-              className="rounded-full p-1 hover:bg-white/20"
-            >
-              <X className="size-5" />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setVoiceOn((v) => !v)}
+                aria-label={voiceOn ? "কণ্ঠ বন্ধ করুন" : "কণ্ঠ চালু করুন"}
+                title={voiceOn ? "উত্তর শোনানো চালু" : "উত্তর শোনানো বন্ধ"}
+                className="rounded-full p-1 hover:bg-white/20"
+              >
+                {voiceOn ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="বন্ধ করুন"
+                className="rounded-full p-1 hover:bg-white/20"
+              >
+                <X className="size-5" />
+              </button>
+            </div>
           </div>
 
           {/* Messages */}
@@ -220,6 +336,32 @@ export function ChatWidget() {
             )}
           </div>
 
+          {/* কণ্ঠের অবস্থা */}
+          {(listening || speaking || voiceNotice) && (
+            <div className="flex items-center gap-2 border-t bg-muted/40 px-3 py-1.5 text-[11px] text-muted-foreground">
+              {(listening || speaking) && (
+                <span
+                  className={`size-2 rounded-full ${listening ? "animate-pulse bg-red-500" : "bg-primary"}`}
+                />
+              )}
+              <span>
+                {voiceNotice ?? (listening ? "শুনছি… বাংলায় বলুন" : "উত্তর শোনানো হচ্ছে…")}
+              </span>
+              {speaking && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopSpeaking();
+                    setSpeaking(false);
+                  }}
+                  className="ml-auto rounded-full border px-2 py-0.5 hover:bg-background"
+                >
+                  থামাও
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Input */}
           <form
             onSubmit={(e) => {
@@ -228,6 +370,20 @@ export function ChatWidget() {
             }}
             className="flex items-center gap-2 border-t bg-background p-2"
           >
+            {micSupported && (
+              <Button
+                type="button"
+                size="icon"
+                variant={listening ? "destructive" : "outline"}
+                onClick={toggleMic}
+                disabled={loading}
+                aria-label={listening ? "শোনা বন্ধ করুন" : "মাইকে বলুন"}
+                title={listening ? "শোনা বন্ধ করুন" : "মাইকে বলুন"}
+                className="size-9 shrink-0 rounded-full"
+              >
+                <Mic className="size-4" />
+              </Button>
+            )}
             <input
               ref={inputRef}
               value={input}

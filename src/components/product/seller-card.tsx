@@ -23,7 +23,6 @@ export async function SellerCard({
   if (!shop) return null;
 
   const phone = await getSiteSetting<string>(SITE_SETTING_KEYS.orderPhone);
-  if (!phone) return null;
 
   const headersList = await headers();
   const host = headersList.get("x-forwarded-host") ?? headersList.get("host");
@@ -31,8 +30,7 @@ export async function SellerCard({
   const message = url
     ? `আসসালামু আলাইকুম, আমি "${title}" প্রোডাক্টটি নিয়ে কথা বলতে চাই:\n${url}`
     : `আসসালামু আলাইকুম, আমি "${title}" প্রোডাক্টটি নিয়ে কথা বলতে চাই`;
-  const wa = whatsappLink(phone, message);
-  if (!wa) return null;
+  const wa = phone ? whatsappLink(phone, message) : null;
 
   return (
     <section aria-label="বিক্রেতা তথ্য" className="rounded-xl border bg-card p-4">
@@ -41,15 +39,17 @@ export async function SellerCard({
           <p className="text-xs text-muted-foreground">বিক্রেতা</p>
           <p className="truncate font-bold">{shop.name}</p>
         </div>
-        <a
-          href={wa}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex shrink-0 items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/20"
-        >
-          <MessageCircle className="size-4" />
-          চ্যাট করুন
-        </a>
+        {wa && (
+          <a
+            href={wa}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex shrink-0 items-center gap-1.5 rounded-lg bg-primary/10 px-3 py-2 text-sm font-semibold text-primary transition-colors hover:bg-primary/20"
+          >
+            <MessageCircle className="size-4" />
+            চ্যাট করুন
+          </a>
+        )}
       </div>
 
       <div className="mt-4 grid grid-cols-3 divide-x divide-border border-t pt-4">

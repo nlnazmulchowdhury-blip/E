@@ -102,16 +102,24 @@ export async function POST(req: Request) {
   // detect product-suggestion intent and fetch a few top products
   const lastUserMsg = cleaned[cleaned.length - 1]?.content || "";
   const requestedCount = extractProductCount(lastUserMsg);
-  let products: { title: string; slug: string; price: number }[] = [];
-  if (PRODUCT_INTENT_RE.test(lastUserMsg)) {
+  type SuggestedProduct = {
+    id: string;
+    title: string;
+    slug: string;
+    price: number;
+    imageUrl: string | null;
+  };
+  let products: SuggestedProduct[] = [];
+
+  async function loadProducts(count: number): Promise<SuggestedProduct[]> {
     try {
       const rows = await prisma.product.findMany({
         where: { status: "APPROVED", deletedAt: null },
         include: { images: { orderBy: { position: "asc" }, take: 1 } },
         orderBy: [{ ratingAvg: "desc" }, { createdAt: "desc" }],
-        take: requestedCount,
+        take: count,
       });
-      products = rows.map((p) => ({
+      return rows.map((p) => ({
         id: p.id,
         title: p.title,
         slug: p.slug,
@@ -119,16 +127,22 @@ export async function POST(req: Request) {
         imageUrl: p.images?.[0]?.url ?? null,
       }));
     } catch {
-      products = [];
+      return [];
     }
+  }
+
+  if (PRODUCT_INTENT_RE.test(lastUserMsg)) {
+    products = await loadProducts(requestedCount);
   }
 
   const backendUrl =
     process.env.AI_BACKEND_URL || "http://127.0.0.1:4000";
 
-  try {
+  const askBackend = async (items: SuggestedProduct[]) => {
     const res = await fetch(`${backendUrl.replace(/\/$/, "")}/chat`, {
       method: "POST",
+      // ব্যাকএন্ড ঝুলে গেলে চ্যাট আটকে থাকবে না
+      signal: AbortSignal.timeout(8000),
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         messages: cleaned,
@@ -138,14 +152,31 @@ export async function POST(req: Request) {
           supportEmail,
           orderPhone,
         },
-        products,
+        products: items,
       }),
     });
-
     if (!res.ok) {
       throw new Error(`backend ${res.status}`);
     }
-    const data = await res.json();
+    return res.json();
+  };
+
+  try {
+    let data = await askBackend(products);
+
+    // ওপরের রেগেক্স ধরে না নিলেও ব্যাকএন্ড বলতে পারে প্রশ্নটা প্রোডাক্ট নিয়ে।
+    // তখন তালিকা এনে আবার জিজ্ঞাসা করি, যাতে উত্তরে প্রোডাক্টের নাম বসে।
+    if (
+      products.length === 0 &&
+      (data?.intent === "product_suggest" || data?.intent === "product_search")
+    ) {
+      const extra = await loadProducts(requestedCount);
+      if (extra.length > 0) {
+        products = extra;
+        data = await askBackend(products);
+      }
+    }
+
     const reply =
       (typeof data?.reply === "string" && data.reply.trim()) ||
       "দুঃখিত, উত্তর পাওয়া যায়নি। আবার চেষ্টা করুন।";
