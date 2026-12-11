@@ -43,6 +43,11 @@ export default async function SellerEditProductPage({
 
   const categories = await prisma.category.findMany({ orderBy: { name: "asc" } });
 
+  const optionImages = (product.optionImages ?? {}) as {
+    colors?: Record<string, string>;
+    sizes?: Record<string, string>;
+  };
+
   // আগে inventory[0] পড়া হত — ভ্যারিয়েন্টযুক্ত প্রোডাক্টে লিস্টে ৬০ দেখিয়ে
   // এডিটে ০/১৫ দেখাত, আর সেভ করলে বেস রো-তে লেখা হত যা কার্যকর স্টক বদলাত না
   const inventoryRows = product.inventory.map((row) => ({
@@ -76,6 +81,10 @@ export default async function SellerEditProductPage({
           stock: String(totalStock),
           imageUrls: product.images.map((i) => i.url).join("\n"),
           categoryId: product.categoryId,
+          colors: product.colors,
+          sizes: product.sizes,
+          colorImages: optionImages.colors ?? {},
+          sizeImages: optionImages.sizes ?? {},
         }}
         stockReadOnly={hasVariants}
       />

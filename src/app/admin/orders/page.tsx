@@ -9,6 +9,8 @@ import {
 } from "@/lib/order-status";
 import { OrderStatusSelect } from "@/components/admin/order-status-select";
 import { ShipmentEditor } from "@/components/admin/shipment-editor";
+import { syncOrderTrackingAdmin } from "@/lib/actions/admin-tracking";
+import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -106,12 +108,19 @@ export default async function AdminOrdersPage() {
                     </TableCell>
                     <TableCell className="text-xs">
                       {sub.shipment ? (
-                        <ShipmentEditor
-                          orderId={sub.id}
-                          partner={sub.shipment.partner}
-                          trackingCode={sub.shipment.trackingCode}
-                          status={sub.shipment.status}
-                        />
+                        <div className="space-y-1.5">
+                          <ShipmentEditor
+                            orderId={sub.id}
+                            partner={sub.shipment.partner}
+                            trackingCode={sub.shipment.trackingCode}
+                            status={sub.shipment.status}
+                          />
+                          <form action={syncOrderTrackingAdmin.bind(null, sub.id)}>
+                            <Button type="submit" size="sm" variant="ghost" className="h-7 px-2">
+                              কুরিয়ার আপডেট
+                            </Button>
+                          </form>
+                        </div>
                       ) : (
                         "—"
                       )}

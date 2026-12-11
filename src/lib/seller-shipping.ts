@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
   emptySellerShippingMeta,
@@ -61,6 +62,38 @@ export function normalizeSellerShippingMeta(value: unknown): SellerShippingMeta 
   }
 
   return meta;
+}
+
+// কুরিয়ার/ওয়েবহুক থেকেও হিস্ট্রি লেখা হয় — একই ইভেন্ট দুবার ঢোকে না
+export async function appendShippingHistory(
+  sellerId: string,
+  orderId: string,
+  entry: ShippingHistoryEntry
+): Promise<boolean> {
+  const meta = await getSellerShippingMeta(sellerId);
+  const current = meta.shipments[orderId] ?? emptyShipmentMeta();
+  const duplicate = current.history.some(
+    (item) => item.at === entry.at && item.note === entry.note
+  );
+  if (duplicate) return false;
+
+  meta.shipments[orderId] = {
+    cost: current.cost,
+    labelGeneratedAt: current.labelGeneratedAt,
+    failedReason:
+      entry.status === "RETURNED" || entry.status === "DELIVERY_FAILED"
+        ? entry.note
+        : current.failedReason,
+    history: [...current.history, entry].slice(-300),
+  };
+
+  const key = sellerShippingKey(sellerId);
+  await prisma.siteSetting.upsert({
+    where: { key },
+    create: { key, value: meta as unknown as Prisma.InputJsonValue },
+    update: { value: meta as unknown as Prisma.InputJsonValue },
+  });
+  return true;
 }
 
 export async function getSellerShippingMeta(sellerId: string): Promise<SellerShippingMeta> {

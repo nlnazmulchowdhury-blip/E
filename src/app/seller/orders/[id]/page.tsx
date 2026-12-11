@@ -1,12 +1,23 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Truck, User as UserIcon, Phone } from "lucide-react";
+import { ArrowLeft, MapPin, Phone, Truck, User as UserIcon } from "lucide-react";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { formatBDT, formatDate } from "@/lib/format";
-import { ORDER_STATUS_LABELS, ALLOWED_TRANSITIONS, TRANSITION_LABELS, type OrderStatus } from "@/lib/order-status";
-import { updateOrderStatus } from "@/lib/actions/orders";
+import {
+  ORDER_FLOW,
+  ORDER_STATUS_LABELS,
+  PAYMENT_METHOD_LABELS,
+  TRANSITION_LABELS,
+  sellerNextStatuses,
+  type OrderStatus,
+} from "@/lib/order-status";
+import { SHIPMENT_STATUS_LABELS, courierLabel, type ShipmentStatus } from "@/lib/shipping";
+import { getDeliveryCouriers } from "@/lib/delivery-couriers";
+import { getSellerShippingMeta } from "@/lib/seller-shipping";
+import { updateOrderStatusAction } from "@/lib/actions/orders";
+import { packOrderForPickup } from "@/lib/actions/seller-shipping";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
@@ -31,18 +42,31 @@ export default async function SellerOrderDetailPage({
     where: { id, sellerId: profile.id },
     include: {
       items: true,
+      shipment: true,
+      parent: {
+        select: {
+          shippingName: true,
+          shippingPhone: true,
+          shippingAddress: true,
+          paymentMethod: true,
+        },
+      },
       statusHistory: { orderBy: { createdAt: "desc" } },
     },
   });
   if (!order || !order.parentId) notFound();
 
-  const nextStatuses = ALLOWED_TRANSITIONS[order.status] ?? [];
-  const paymentMethodLabel: Record<string, string> = {
-    COD: "ক্যাশ অন ডেলিভারি",
-    BKASH: "বিকাশ",
-    NAGAD: "নগদ",
-    SSLCOMMERZ: "কার্ড/অনলাইন",
-  };
+  const [couriers, meta] = await Promise.all([
+    getDeliveryCouriers(),
+    getSellerShippingMeta(profile.id),
+  ]);
+
+  const nextStatuses = sellerNextStatuses(order.status);
+  const shipment = order.shipment;
+  const timeline = [...(meta.shipments[order.id]?.history ?? [])].sort(
+    (a, b) => Date.parse(b.at) - Date.parse(a.at)
+  );
+  const flowIndex = ORDER_FLOW.indexOf(order.status as (typeof ORDER_FLOW)[number]);
 
   return (
     <div className="max-w-3xl">
@@ -61,6 +85,30 @@ export default async function SellerOrderDetailPage({
         <Badge variant={order.status === "CANCELLED" ? "destructive" : "default"}>
           {ORDER_STATUS_LABELS[order.status as OrderStatus] ?? order.status}
         </Badge>
+      </div>
+
+      {/* অর্ডার ধাপ */}
+      <div className="mb-6 rounded-xl border bg-card p-4">
+        <div className="flex flex-wrap gap-2 text-xs">
+          {ORDER_FLOW.map((step, index) => (
+            <span
+              key={step}
+              className={
+                index <= flowIndex
+                  ? "rounded-full bg-primary/10 px-2.5 py-1 font-semibold text-primary"
+                  : "rounded-full bg-muted px-2.5 py-1 text-muted-foreground"
+              }
+            >
+              {ORDER_STATUS_LABELS[step]}
+            </span>
+          ))}
+        </div>
+        {shipment?.status === "PENDING" && (
+          <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            কুরিয়ারে পিকআপ রিকোয়েস্ট পাঠানো হয়েছে। ডেলিভারিম্যান প্যাকেজ নিলে অর্ডার নিজেই
+            &quot;পাঠানো হয়েছে&quot; হবে। সেলার নিজে ডেলিভারি সম্পন্ন করতে পারে না।
+          </p>
+        )}
       </div>
 
       {/* আইটেম তালিকা */}
@@ -94,28 +142,95 @@ export default async function SellerOrderDetailPage({
         <div className="grid gap-2 text-sm sm:grid-cols-3">
           <p className="flex items-center gap-2">
             <UserIcon className="size-4 text-muted-foreground" />
-            {order.shippingName ?? "—"}
+            {order.parent?.shippingName ?? order.shippingName ?? "—"}
           </p>
           <p className="flex items-center gap-2">
             <Phone className="size-4 text-muted-foreground" />
-            {order.shippingPhone ?? "—"}
+            {order.parent?.shippingPhone ?? order.shippingPhone ?? "—"}
           </p>
-          <p className="sm:col-span-3 text-muted-foreground">{order.shippingAddress}</p>
-          <p className="sm:col-span-3 text-xs text-muted-foreground">
-            পেমেন্ট: {paymentMethodLabel[order.paymentMethod ?? ""] ?? "—"} • ডেলিভারি:{" "}
+          <p className="flex items-start gap-2 text-muted-foreground sm:col-span-3">
+            <MapPin className="mt-0.5 size-4 shrink-0" />
+            {order.parent?.shippingAddress ?? order.shippingAddress}
+          </p>
+          <p className="text-xs text-muted-foreground sm:col-span-3">
+            পেমেন্ট: {PAYMENT_METHOD_LABELS[order.paymentMethod ?? ""] ?? "—"} • ডেলিভারি:{" "}
             {order.deliveryMethod === "EXPRESS" ? "এক্সপ্রেস" : "স্ট্যান্ডার্ড"}
             {order.note && ` • নোট: ${order.note}`}
           </p>
         </div>
       </div>
 
-      {/* স্ট্যাটাস আপডেট */}
+      {/* কুরিয়ার ও ট্র্যাকিং */}
+      <div className="mb-6 rounded-xl border bg-card p-4">
+        <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
+          <Truck className="size-4" />
+          কুরিয়ার তথ্য
+        </div>
+        {shipment ? (
+          <>
+            <div className="grid gap-3 text-sm sm:grid-cols-2">
+              <div className="rounded-lg border p-3">
+                <p className="text-xs text-muted-foreground">কুরিয়ার</p>
+                <p className="font-medium">{courierLabel(shipment.partner, couriers)}</p>
+              </div>
+              <div className="rounded-lg border p-3">
+                <p className="text-xs text-muted-foreground">কনসাইনমেন্ট আইডি</p>
+                <p className="font-mono text-sm">{shipment.parcelId ?? "—"}</p>
+              </div>
+              <div className="rounded-lg border p-3">
+                <p className="text-xs text-muted-foreground">ট্র্যাকিং নম্বর</p>
+                <p className="font-mono text-sm">{shipment.trackingCode ?? "—"}</p>
+              </div>
+              <div className="rounded-lg border p-3">
+                <p className="text-xs text-muted-foreground">শিপমেন্ট তারিখ</p>
+                <p className="text-sm">
+                  {shipment.shippedAt ? formatDate(shipment.shippedAt) : "এখনো পিকআপ হয়নি"}
+                </p>
+              </div>
+              <div className="rounded-lg border p-3 sm:col-span-2">
+                <p className="text-xs text-muted-foreground">বর্তমান ডেলিভারি অবস্থা</p>
+                <Badge variant="secondary" className="mt-1">
+                  {SHIPMENT_STATUS_LABELS[shipment.status as ShipmentStatus] ?? shipment.status}
+                </Badge>
+              </div>
+            </div>
+            <Button asChild size="sm" variant="outline" className="mt-3">
+              <Link href={`/seller/shipping/track/${order.id}`}>
+                ট্র্যাকিং টাইমলাইন দেখুন
+              </Link>
+            </Button>
+            {timeline.length > 0 && (
+              <ol className="mt-3 space-y-2 border-t pt-3 text-xs">
+                {timeline.slice(0, 3).map((entry, index) => (
+                  <li key={`${entry.at}-${index}`} className="flex justify-between gap-3">
+                    <span>{entry.note}</span>
+                    <span className="shrink-0 text-muted-foreground">{formatDate(entry.at)}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            এখনো কুরিয়ারে পাঠানো হয়নি। প্যাক করে &quot;পিকআপ রিকোয়েস্ট পাঠান&quot; দিন।
+          </p>
+        )}
+      </div>
+
+      {/* স্ট্যাটাস আপডেট — ডেলিভারি বাটন নেই */}
       {nextStatuses.length > 0 && (
         <div className="mb-6 rounded-xl border bg-card p-4">
-          <p className="mb-3 text-sm font-semibold">স্ট্যাটাস আপডেট করুন</p>
+          <p className="mb-3 text-sm font-semibold">অর্ডার হ্যান্ডেল করুন</p>
           <div className="flex flex-wrap gap-2">
             {nextStatuses.map((status) => (
-              <form key={status} action={updateOrderStatus.bind(null, order.id, status)}>
+              <form
+                key={status}
+                action={
+                  status === "PACKED"
+                    ? packOrderForPickup.bind(null, order.id)
+                    : updateOrderStatusAction.bind(null, order.id, status)
+                }
+              >
                 <Button
                   type="submit"
                   size="sm"

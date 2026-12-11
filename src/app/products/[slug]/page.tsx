@@ -11,6 +11,7 @@ import { StarRating } from "@/components/product/star-rating";
 import { ProductCard } from "@/components/product/product-card";
 import { ProductGallery } from "@/components/product/product-gallery";
 import { ProductActions } from "@/components/product/product-actions";
+import { ProductOptions } from "@/components/product/product-options";
 import { OrderContactButtons } from "@/components/product/order-contact-buttons";
 import { SellerCard } from "@/components/product/seller-card";
 import { ReviewForm } from "@/components/product/review-form";
@@ -63,6 +64,12 @@ export default async function ProductPage({
   const stock = stockOf(product.inventory);
   const outOfStock = stock === 0;
 
+  // কালার/সাইজের সাথে যুক্ত ছবি
+  const optionImages = (product.optionImages ?? {}) as {
+    colors?: Record<string, string>;
+    sizes?: Record<string, string>;
+  };
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-2 md:py-8">
       <nav className="mb-0 text-xs text-muted-foreground md:mb-6 md:text-sm">
@@ -111,6 +118,13 @@ export default async function ProductPage({
               )}
             </p>
           </div>
+
+          <ProductOptions
+            colors={product.colors}
+            sizes={product.sizes}
+            colorImages={optionImages.colors ?? {}}
+            sizeImages={optionImages.sizes ?? {}}
+          />
 
           <ProductActions
             productId={product.id}

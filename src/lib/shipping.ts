@@ -29,10 +29,14 @@ export const SHIPPING_PROVIDERS: { value: ShippingProvider; label: string }[] = 
   { value: "REDX", label: "RedX" },
 ];
 
+// কুরিয়ার স্ট্যাটাস — Shipment.status কলামটি String, তাই নতুন মান যোগে
+// ডেটাবেস বদলাতে হয় না
 export const SHIPMENT_STATUSES = [
   "PENDING",
   "PICKED_UP",
   "IN_TRANSIT",
+  "OUT_FOR_DELIVERY",
+  "DELIVERY_FAILED",
   "DELIVERED",
   "RETURNED",
 ] as const;
@@ -40,12 +44,49 @@ export const SHIPMENT_STATUSES = [
 export type ShipmentStatus = (typeof SHIPMENT_STATUSES)[number];
 
 export const SHIPMENT_STATUS_LABELS: Record<ShipmentStatus, string> = {
-  PENDING: "Pending",
-  PICKED_UP: "Picked Up",
-  IN_TRANSIT: "In Transit",
-  DELIVERED: "Delivered",
-  RETURNED: "Returned",
+  PENDING: "শিপমেন্ট তৈরি — পিকআপের অপেক্ষায়",
+  PICKED_UP: "কুরিয়ার পিকআপ করেছে",
+  IN_TRANSIT: "পথে আছে",
+  OUT_FOR_DELIVERY: "ডেলিভারির জন্য বেরিয়েছে",
+  DELIVERY_FAILED: "ডেলিভারি ব্যর্থ",
+  DELIVERED: "ডেলিভারি সম্পন্ন",
+  RETURNED: "ফেরত এসেছে",
 };
+
+// সামনে এগোনোর ক্রম — পেছনে ফেরা আটকাতে ব্যবহৃত
+export const SHIPMENT_STATUS_RANK: Record<ShipmentStatus, number> = {
+  PENDING: 0,
+  PICKED_UP: 1,
+  IN_TRANSIT: 2,
+  OUT_FOR_DELIVERY: 3,
+  DELIVERY_FAILED: 4,
+  DELIVERED: 5,
+  RETURNED: 5,
+};
+
+// কুরিয়ারের ট্র্যাকিং মেসেজ থেকে আমাদের স্ট্যাটাস বের করা (বাংলা/ইংরেজি দুই-ই)
+export function shipmentStatusFromCourierText(text: string): ShipmentStatus | null {
+  const value = text.toLowerCase();
+  const has = (...words: string[]) => words.some((word) => value.includes(word));
+
+  if (has("cancel", "বাতিল")) return null;
+  if (has("return", "ফেরত", "rts", "returned to merchant")) return "RETURNED";
+  if (has("failed", "ব্যর্থ", "refused", "গ্রহণ করেনি", "ধরা যায়নি")) return "DELIVERY_FAILED";
+  if (has("out for delivery", "out to deliver", "ডেলিভারির জন্য", "বিতরণে")) {
+    return "OUT_FOR_DELIVERY";
+  }
+  if (has("delivered", "ডেলিভার", "পৌঁছে", "গ্রহণ করেছেন")) return "DELIVERED";
+  if (has("picked", "pickup", "পিকআপ", "সংগ্রহ")) return "PICKED_UP";
+  if (has("transit", "hub", "হাব", "received", "রিসিভ", "পথে", "sorting", "মধ্যে")) {
+    return "IN_TRANSIT";
+  }
+  if (has("created", "placed", "তৈরি", "প্লেস", "booking", "বুক")) return "PENDING";
+  return null;
+}
+
+export function isTerminalShipmentStatus(status: string) {
+  return status === "DELIVERED" || status === "RETURNED";
+}
 
 export function shippingProviderLabel(provider: string | null) {
   return SHIPPING_PROVIDERS.find((item) => item.value === provider)?.label ?? "—";

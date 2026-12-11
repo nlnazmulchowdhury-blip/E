@@ -32,7 +32,7 @@ function makeTx() {
     orderItem: { findMany: vi.fn() },
     inventory: { findMany: vi.fn(), updateMany: vi.fn(), update: vi.fn() },
     payment: { updateMany: vi.fn() },
-    transaction: { updateMany: vi.fn(), create: vi.fn() },
+    transaction: { updateMany: vi.fn(), create: vi.fn(), findUnique: vi.fn() },
     commission: {
       aggregate: vi.fn().mockResolvedValue({ _sum: { amount: 50 } }),
       updateMany: vi.fn(),
@@ -186,6 +186,29 @@ describe("updateOrderStatus — সাব-অর্ডার স্ট্যা�
         sellerId: "seller-1",
       }),
     });
+  });
+
+  it("কমিশন লেজার আগে থেকেই থাকলে আবার ব্যালেন্স যোগ বা ডুপ্লিকেট এন্ট্রি হয় না", async () => {
+    const tx = makeTx();
+    mocks.prisma.order.findUnique.mockResolvedValue(
+      subOrder({ status: "SHIPPED", subtotal: 1000 })
+    );
+    mocks.prisma.$transaction.mockImplementation(async (cb: (t: unknown) => Promise<void>) =>
+      cb(tx)
+    );
+    tx.order.findMany.mockResolvedValue([{ status: "DELIVERED" }]);
+    tx.order.update.mockResolvedValue({
+      orderNumber: "SD-X",
+      userId: "user-1",
+      total: 1000,
+      paymentMethod: "COD",
+    });
+    tx.transaction.findUnique.mockResolvedValue({ id: "tx-1" });
+
+    await updateOrderStatus("sub-1", "DELIVERED");
+
+    expect(tx.sellerProfile.update).not.toHaveBeenCalled();
+    expect(tx.transaction.create).not.toHaveBeenCalled();
   });
 
   it("DELIVERED-এর পর RETURNED হলে সেলারের আয় ব্যালেন্স থেকে ফেরত যায়", async () => {

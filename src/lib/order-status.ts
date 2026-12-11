@@ -50,7 +50,7 @@ export const TRANSITION_LABELS: Record<string, string> = {
   REFUNDED: "রিফান্ড",
 };
 
-// সাব-অর্ডারের অনুমোদিত স্ট্যাটাস ট্রানজিশন
+// সাব-অর্ডারের অনুমোদিত স্ট্যাটাস ট্রানজিশন (প্ল্যাটফর্ম/অ্যাডমিন নিয়ম)
 export const ALLOWED_TRANSITIONS: Record<string, OrderStatus[]> = {
   PENDING: ["CONFIRMED", "CANCELLED"],
   CONFIRMED: ["PROCESSING", "CANCELLED"],
@@ -62,6 +62,28 @@ export const ALLOWED_TRANSITIONS: Record<string, OrderStatus[]> = {
   REFUNDED: [],
   CANCELLED: [],
 };
+
+// সেলার শুধু এই ধাপগুলো নিজে বদলাতে পারে। SHIPPED, DELIVERED, RETURNED,
+// REFUNDED কেবল কুরিয়ার API বা অ্যাডমিন বদলায় — সেলার নিজে ডেলিভারি ঘোষণা করতে পারে না।
+export const SELLER_TRANSITIONS: Record<string, OrderStatus[]> = {
+  PENDING: ["CONFIRMED", "CANCELLED"],
+  CONFIRMED: ["PROCESSING", "CANCELLED"],
+  PROCESSING: ["PACKED", "CANCELLED"],
+  PACKED: [],
+  SHIPPED: [],
+  DELIVERED: [],
+  RETURNED: [],
+  REFUNDED: [],
+  CANCELLED: [],
+};
+
+export function sellerNextStatuses(status: string): OrderStatus[] {
+  return SELLER_TRANSITIONS[status] ?? [];
+}
+
+export function isOrderClosedLike(status: string) {
+  return ["CANCELLED", "RETURNED", "REFUNDED"].includes(status);
+}
 
 export function computeParentStatus(statuses: OrderStatus[]): OrderStatus {
   if (statuses.length === 0) return "PENDING";

@@ -20,6 +20,7 @@ export type CourierOption = {
 export function ShipmentForm({
   orders,
   couriers,
+  defaultOrderId,
 }: {
   orders: {
     id: string;
@@ -29,12 +30,17 @@ export function ShipmentForm({
     totalWeight: number;
   }[];
   couriers: CourierOption[];
+  defaultOrderId?: string;
 }) {
   const [state, formAction, pending] = useActionState<ShippingState, FormData>(
     saveSellerShipment,
     {}
   );
-  const [selectedOrderId, setSelectedOrderId] = useState(orders[0]?.id ?? "");
+  const initialOrderId =
+    defaultOrderId && orders.some((order) => order.id === defaultOrderId)
+      ? defaultOrderId
+      : orders[0]?.id ?? "";
+  const [selectedOrderId, setSelectedOrderId] = useState(initialOrderId);
   const [cost, setCost] = useState("0");
   const firstWeight = orders[0]?.totalWeight;
   const [weight, setWeight] = useState(firstWeight && firstWeight > 0 ? String(firstWeight) : "1");
@@ -94,9 +100,6 @@ export function ShipmentForm({
               </option>
             ))}
           </select>
-          <p className="mt-1 text-[11px] text-muted-foreground">
-            অ্যাডমিন যেসব কুরিয়ার চালু করেছে সেগুলোই এখানে দেখা যায়
-          </p>
           {state.errors?.partner && (
             <p className="mt-1 text-xs text-destructive">{state.errors.partner[0]}</p>
           )}
@@ -185,7 +188,7 @@ export function ShipmentForm({
             ) : (
               <PackagePlus className="size-4" />
             )}
-            {pending ? "পাঠানো হচ্ছে..." : "কুরিয়ারে পাঠান"}
+            {pending ? "রিকোয়েস্ট যাচ্ছে..." : "পিকআপ রিকোয়েস্ট পাঠান"}
           </Button>
         </div>
       </div>

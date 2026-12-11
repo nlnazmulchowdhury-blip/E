@@ -34,6 +34,80 @@ export async function redxDeliveryAreas(baseUrl: string, token: string, district
   return data.areas ?? [];
 }
 
+// পার্সেল তৈরি = কুরিয়ারে পিকআপ রিকোয়েস্ট পাঠানো
+export type RedxParcelInput = {
+  customerName: string;
+  customerPhone: string;
+  customerAddress: string;
+  deliveryAreaId: number;
+  deliveryAreaName?: string;
+  merchantInvoiceId: string;
+  cashCollectionAmount: number;
+  parcelWeight: number;
+  value: number;
+  itemName?: string;
+  pickupStoreId?: number;
+};
+
+export async function redxCreateParcel(
+  baseUrl: string,
+  token: string,
+  input: RedxParcelInput
+): Promise<{ trackingId: string; parcelId: string | null }> {
+  const data = await redxRequest<{
+    tracking_id?: string;
+    trackingId?: string;
+    parcel_id?: string | number;
+    id?: string | number;
+  }>(baseUrl, token, "/parcel", {
+    method: "POST",
+    body: JSON.stringify({
+      customer_name: input.customerName,
+      customer_phone: input.customerPhone,
+      customer_address: input.customerAddress,
+      delivery_area: input.deliveryAreaName ?? "",
+      delivery_area_id: input.deliveryAreaId,
+      merchant_invoice_id: input.merchantInvoiceId,
+      cash_collection_amount: input.cashCollectionAmount,
+      parcel_weight: input.parcelWeight,
+      value: input.value,
+      parcel_details_json: [
+        {
+          name: input.itemName || "অর্ডার আইটেম",
+          category: "General",
+          value: input.value,
+        },
+      ],
+      ...(input.pickupStoreId ? { pickup_store_id: input.pickupStoreId } : {}),
+    }),
+  });
+
+  const trackingId = String(data.tracking_id ?? data.trackingId ?? "").trim();
+  if (!trackingId) throw new Error("কুরিয়ার tracking id দেয়নি");
+  const rawParcelId = data.parcel_id ?? data.id ?? null;
+  return { trackingId, parcelId: rawParcelId == null ? null : String(rawParcelId) };
+}
+
+// অর্ডার কোথায় আছে — কুরিয়ার থেকে ট্র্যাকিং টাইমলাইন
+export type RedxTrackingEvent = {
+  message_en?: string;
+  message_bn?: string;
+  time?: string;
+};
+
+export async function redxTrackParcel(
+  baseUrl: string,
+  token: string,
+  trackingId: string
+): Promise<RedxTrackingEvent[]> {
+  const data = await redxRequest<{ tracking?: RedxTrackingEvent[] }>(
+    baseUrl,
+    token,
+    `/parcel/track/${encodeURIComponent(trackingId)}`
+  );
+  return data.tracking ?? [];
+}
+
 export async function redxCharge(
   baseUrl: string,
   token: string,

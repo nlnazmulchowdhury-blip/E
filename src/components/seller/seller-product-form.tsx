@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import Link from "next/link";
 import {
   createSellerProduct,
@@ -31,9 +31,58 @@ type ProductDefaults = {
   imageUrls: string;
   categoryId: string;
   weight?: string;
+  colors?: string[];
+  sizes?: string[];
+  colorImages?: Record<string, string>;
+  sizeImages?: Record<string, string>;
 };
 
 const PREVIEW_HIDDEN_KEY = "seller:productPreviewHidden";
+
+const COLOR_OPTIONS = [
+  "কালো",
+  "সাদা",
+  "লাল",
+  "নীল",
+  "সবুজ",
+  "হলুদ",
+  "গোলাপি",
+  "ধূসর",
+  "বাদামি",
+  "নেভি",
+  "মেরুন",
+  "অফ-হোয়াইট",
+];
+
+const SIZE_OPTIONS = ["XS", "S", "M", "L", "XL", "XXL", "৩৬", "৩৮", "৪০", "৪২", "ফ্রি সাইজ"];
+
+// কালার/সাইজ চিপ — ক্লিক করলে বাছাই হয় বা বাদ যায়
+function OptionChip({
+  label,
+  selected,
+  onToggle,
+}: {
+  label: string;
+  selected: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={selected}
+      className={cn(
+        "inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-sm transition-colors",
+        selected
+          ? "border-primary bg-primary text-primary-foreground font-semibold"
+          : "border-border bg-background text-foreground/80 hover:border-primary/40 hover:bg-muted"
+      )}
+    >
+      {label}
+      {selected && <span aria-hidden>×</span>}
+    </button>
+  );
+}
 
 function toLines(text: string) {
   return text
@@ -69,6 +118,31 @@ export function SellerProductForm({
     imageUrls: defaults?.imageUrls ?? "",
     description: defaults?.description ?? "",
   });
+
+  const [colors, setColors] = useState<string[]>(defaults?.colors ?? []);
+  const [sizes, setSizes] = useState<string[]>(defaults?.sizes ?? []);
+  const [customColor, setCustomColor] = useState("");
+  const [customSize, setCustomSize] = useState("");
+  const [colorImages, setColorImages] = useState<Record<string, string>>(
+    defaults?.colorImages ?? {}
+  );
+  const [sizeImages, setSizeImages] = useState<Record<string, string>>(defaults?.sizeImages ?? {});
+  const imageOptions = toLines(values.imageUrls);
+
+  function toggle(list: string[], value: string) {
+    return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+  }
+
+  function addCustom(
+    value: string,
+    setList: Dispatch<SetStateAction<string[]>>,
+    clear: () => void
+  ) {
+    const item = value.trim();
+    if (!item) return;
+    setList((prev) => (prev.includes(item) ? prev : [...prev, item]));
+    clear();
+  }
 
   const [device, setDevice] = useState<PreviewDevice>("desktop");
   const [catOpen, setCatOpen] = useState(false);
@@ -303,6 +377,158 @@ export function SellerProductForm({
           />
           {state.errors?.weight && (
             <p className="text-xs text-destructive">{state.errors.weight[0]}</p>
+          )}
+        </div>
+      </div>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div className="space-y-2">
+          <p className="text-sm font-medium">কালার</p>
+          <p className="text-xs text-muted-foreground">প্রোডাক্টে যে কালারগুলো আছে সেগুলো বাছাই করুন</p>
+          <input type="hidden" name="colors" value={colors.join(",")} />
+          <div className="flex flex-wrap gap-1.5">
+            {Array.from(new Set([...COLOR_OPTIONS, ...colors])).map((color) => (
+              <OptionChip
+                key={color}
+                label={color}
+                selected={colors.includes(color)}
+                onToggle={() => setColors((prev) => toggle(prev, color))}
+              />
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <Input
+              value={customColor}
+              onChange={(e) => setCustomColor(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addCustom(customColor, setColors, () => setCustomColor(""));
+                }
+              }}
+              placeholder="অন্য কালার লিখুন"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => addCustom(customColor, setColors, () => setCustomColor(""))}
+            >
+              যোগ করুন
+            </Button>
+          </div>
+
+          <input type="hidden" name="colorImages" value={JSON.stringify(colorImages)} />
+          {colors.length > 0 && imageOptions.length > 0 && (
+            <div className="space-y-2 rounded-lg bg-muted/40 p-3">
+              <p className="text-xs text-muted-foreground">
+                চাইলে প্রতিটি কালারের সাথে একটি ছবি যুক্ত করুন — কাস্টমার ওই কালার বাছাই করলে ছবিটি
+                দেখবে
+              </p>
+              {colors.map((color) => (
+                <div key={color} className="flex items-start gap-2">
+                  <span className="w-20 shrink-0 pt-1 text-sm">{color}</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {imageOptions.map((url) => (
+                      <button
+                        key={url}
+                        type="button"
+                        onClick={() =>
+                          setColorImages((prev) => ({
+                            ...prev,
+                            [color]: prev[color] === url ? "" : url,
+                          }))
+                        }
+                        aria-pressed={colorImages[color] === url}
+                        className={cn(
+                          "size-11 overflow-hidden rounded-md border-2 transition-colors",
+                          colorImages[color] === url
+                            ? "border-primary"
+                            : "border-transparent hover:border-primary/40"
+                        )}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={url} alt="" className="size-full object-cover" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-sm font-medium">সাইজ</p>
+          <p className="text-xs text-muted-foreground">প্রোডাক্টে যে সাইজগুলো আছে সেগুলো বাছাই করুন</p>
+          <input type="hidden" name="sizes" value={sizes.join(",")} />
+          <div className="flex flex-wrap gap-1.5">
+            {Array.from(new Set([...SIZE_OPTIONS, ...sizes])).map((size) => (
+              <OptionChip
+                key={size}
+                label={size}
+                selected={sizes.includes(size)}
+                onToggle={() => setSizes((prev) => toggle(prev, size))}
+              />
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <Input
+              value={customSize}
+              onChange={(e) => setCustomSize(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addCustom(customSize, setSizes, () => setCustomSize(""));
+                }
+              }}
+              placeholder="অন্য সাইজ লিখুন"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => addCustom(customSize, setSizes, () => setCustomSize(""))}
+            >
+              যোগ করুন
+            </Button>
+          </div>
+
+          <input type="hidden" name="sizeImages" value={JSON.stringify(sizeImages)} />
+          {sizes.length > 0 && imageOptions.length > 0 && (
+            <div className="space-y-2 rounded-lg bg-muted/40 p-3">
+              <p className="text-xs text-muted-foreground">
+                চাইলে প্রতিটি সাইজের সাথে একটি ছবি যুক্ত করুন — কাস্টমার ওই সাইজ বাছাই করলে ছবিটি
+                দেখবে
+              </p>
+              {sizes.map((size) => (
+                <div key={size} className="flex items-start gap-2">
+                  <span className="w-20 shrink-0 pt-1 text-sm">{size}</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {imageOptions.map((url) => (
+                      <button
+                        key={url}
+                        type="button"
+                        onClick={() =>
+                          setSizeImages((prev) => ({
+                            ...prev,
+                            [size]: prev[size] === url ? "" : url,
+                          }))
+                        }
+                        aria-pressed={sizeImages[size] === url}
+                        className={cn(
+                          "size-11 overflow-hidden rounded-md border-2 transition-colors",
+                          sizeImages[size] === url
+                            ? "border-primary"
+                            : "border-transparent hover:border-primary/40"
+                        )}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={url} alt="" className="size-full object-cover" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       </div>

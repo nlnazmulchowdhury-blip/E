@@ -210,6 +210,11 @@ model Product {
     compareAtPrice  Decimal?  @db.Decimal(12, 2)
   weight          Decimal?  @db.Decimal(8, 3)
   costPrice       Decimal?  @db.Decimal(12, 2)
+  // সেলার প্রোডাক্টে যেসব কালার ও সাইজ পাওয়া যায়
+  colors          String[]  @default([])
+  sizes           String[]  @default([])
+  // কালার/সাইজের সাথে যুক্ত ছবি: { colors: { "কালো": url }, sizes: { "M": url } }
+  optionImages    Json?
   status          ProductStatus    @default(PENDING)
   isFlashSale     Boolean          @default(false)
   flashSalePrice  Decimal?         @db.Decimal(12, 2)

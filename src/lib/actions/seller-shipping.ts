@@ -7,13 +7,26 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import {
   generateTrackingCode,
+  shipmentStatusFromCourierText,
   SHIPMENT_STATUSES,
   type ShipmentStatus,
 } from "@/lib/shipping";
-import { getSellerShippingMeta, sellerShippingKey } from "@/lib/seller-shipping";
+import { getSellerShippingMeta, appendShippingHistory, sellerShippingKey } from "@/lib/seller-shipping";
 import { getDeliveryCouriers } from "@/lib/delivery-couriers";
-import { redxCharge, redxDeliveryAreas, redxPickupStores } from "@/lib/redx";
-import type { SellerShippingMeta } from "@/lib/shipping";
+import { updateOrderStatus } from "@/lib/actions/orders";
+import {
+  applyShipmentStatusToOrder,
+  ensureOrderPacked,
+  syncShipmentTracking,
+} from "@/lib/courier-sync";
+import {
+  redxCharge,
+  redxCreateParcel,
+  redxDeliveryAreas,
+  redxPickupStores,
+  redxTrackParcel,
+} from "@/lib/redx";
+import type { DeliveryCourier, SellerShippingMeta } from "@/lib/shipping";
 
 export type ShippingState = {
   errors?: Record<string, string[]>;
@@ -55,6 +68,84 @@ async function findCourier(partner: string) {
   return couriers.find((courier) => courier.id === partner && courier.active) ?? null;
 }
 
+function normalizeBdPhone(value: string | null | undefined) {
+  const digits = (value ?? "").replace(/[^0-9]/g, "");
+  if (digits.startsWith("880")) return `0${digits.slice(3)}`;
+  if (digits.length === 10 && digits.startsWith("1")) return `0${digits}`;
+  return digits;
+}
+
+// পিকআপ স্টোর ও কাস্টমারের এলাকা — চার্জ হিসাব ও পার্সেল তৈরিতে একই তথ্য লাগে
+async function resolveRedxStoreAndArea(courier: DeliveryCourier, address: string) {
+  const stores = await redxPickupStores(courier.apiBaseUrl, courier.apiKey);
+  const store =
+    (courier.storeId && stores.find((s) => String(s.id) === courier.storeId)) || stores[0];
+  if (!store) return { error: "RedX পিকআপ স্টোর পাওয়া যায়নি" as const };
+
+  const parts = address.split(",").map((p) => p.trim());
+  const district = parts.length >= 3 ? parts[parts.length - 2] : parts[parts.length - 1];
+
+  let areas: Awaited<ReturnType<typeof redxDeliveryAreas>> = [];
+  try {
+    areas = await redxDeliveryAreas(courier.apiBaseUrl, courier.apiKey, district);
+  } catch {
+    areas = [];
+  }
+  if (areas.length === 0) {
+    try {
+      areas = await redxDeliveryAreas(courier.apiBaseUrl, courier.apiKey);
+    } catch {
+      areas = [];
+    }
+  }
+  const area = areas[0];
+  if (!area) return { error: "RedX ডেলিভারি এরিয়া পাওয়া যায়নি" as const };
+  return { store, area };
+}
+
+type PickupOrder = {
+  orderNumber: string;
+  subtotal: Prisma.Decimal;
+  items: { product: { title: string | null } | null }[];
+  parent: {
+    shippingName: string | null;
+    shippingPhone: string | null;
+    shippingAddress: string | null;
+    paymentMethod: string | null;
+    total: Prisma.Decimal | null;
+  } | null;
+};
+
+// কুরিয়ার API-তে পার্সেল তৈরি = ডেলিভারিম্যানকে পিকআপের রিকোয়েস্ট
+async function createRedxPickup(
+  courier: DeliveryCourier,
+  order: PickupOrder,
+  weightKg: number
+): Promise<{ trackingId?: string; parcelId?: string | null; error?: string }> {
+  const target = await resolveRedxStoreAndArea(
+    courier,
+    order.parent?.shippingAddress ?? ""
+  );
+  if ("error" in target) return { error: target.error };
+
+  const isCod = order.parent?.paymentMethod === "COD";
+  const codAmount = isCod ? Number(order.parent?.total ?? order.subtotal ?? 0) : 0;
+
+  return redxCreateParcel(courier.apiBaseUrl, courier.apiKey, {
+    customerName: order.parent?.shippingName ?? "কাস্টমার",
+    customerPhone: normalizeBdPhone(order.parent?.shippingPhone),
+    customerAddress: order.parent?.shippingAddress ?? "ঠিকানা দেওয়া নেই",
+    deliveryAreaId: target.area.id,
+    deliveryAreaName: target.area.name,
+    merchantInvoiceId: order.orderNumber,
+    cashCollectionAmount: codAmount,
+    parcelWeight: weightKg > 0 ? weightKg : 1,
+    value: Number(order.subtotal ?? 0),
+    itemName: order.items[0]?.product?.title ?? undefined,
+    pickupStoreId: target.store.id,
+  });
+}
+
 export async function saveSellerShipment(
   _prevState: ShippingState,
   formData: FormData
@@ -79,7 +170,7 @@ export async function saveSellerShipment(
     return { errors: { trackingCode: ["ট্র্যাকিং নম্বর ৪–৬০ অক্ষরের হতে হবে"] } };
   }
   // কুরিয়ার API থেকে নম্বর এলে সেটাই; না দিলে অটো-জেনারেটেড নম্বর
-  const trackingCode = trackingInput || generateTrackingCode(partner);
+  let trackingCode = trackingInput || generateTrackingCode(partner);
 
   const costRaw = String(formData.get("cost") ?? "").trim();
   let cost = costRaw ? Number(costRaw) : 0;
@@ -99,30 +190,91 @@ export async function saveSellerShipment(
 
   const order = await prisma.order.findFirst({
     where: { id: orderId, sellerId: profile.id, parentId: { not: null } },
-    select: { id: true, orderNumber: true, shipment: true },
+    select: {
+      id: true,
+      orderNumber: true,
+      subtotal: true,
+      shipment: true,
+      items: { select: { product: { select: { title: true } } } },
+      parent: {
+        select: {
+          shippingName: true,
+          shippingPhone: true,
+          shippingAddress: true,
+          paymentMethod: true,
+          total: true,
+        },
+      },
+    },
   });
   if (!order) {
     return { errors: { orderId: ["অর্ডারটি আপনার শপের নয় বা খুঁজে পাওয়া যায়নি"] } };
   }
 
+  // পার্সেল আগেই তৈরি হলে নতুন পিকআপ রিকোয়েস্ট পাঠানো হবে না (ডাবল বুকিং এড়াতে)
+  const alreadyBooked = Boolean(order.shipment?.parcelId);
+  // কুরিয়ার API থাকলে পার্সেল তৈরি = ডেলিভারিম্যান পিকআপের রিকোয়েস্ট
+  const canRequestPickup =
+    !alreadyBooked && Boolean(courier.apiKey) && courier.id === "REDX";
+  let parcelId = order.shipment?.parcelId ?? null;
+  let pickupRequested = false;
+
+  if (canRequestPickup) {
+    let pickup: { trackingId?: string; parcelId?: string | null; error?: string };
+    try {
+      pickup = await createRedxPickup(courier, order, weight);
+    } catch (e) {
+      pickup = { error: e instanceof Error ? e.message : "কুরিয়ার পার্সেল তৈরি করেনি" };
+    }
+    if (pickup.error || !pickup.trackingId) {
+      return {
+        errors: {
+          partner: [
+            `পিকআপ রিকোয়েস্ট পাঠানো যায়নি: ${pickup.error ?? "কুরিয়ার ট্র্যাকিং নম্বর দেয়নি"}`,
+          ],
+        },
+      };
+    }
+    trackingCode = pickup.trackingId;
+    parcelId = pickup.parcelId ?? null;
+    pickupRequested = true;
+  }
+
   const now = new Date();
+  const status: ShipmentStatus = alreadyBooked
+    ? (order.shipment!.status as ShipmentStatus)
+    : pickupRequested
+      ? "PENDING"
+      : "PICKED_UP";
+
   await prisma.shipment.upsert({
     where: { orderId },
     create: {
       orderId,
       partner,
       trackingCode,
-      status: "PICKED_UP",
-      shippedAt: now,
+      parcelId,
+      status,
+      shippedAt: pickupRequested ? null : now,
     },
     update: {
       partner,
       trackingCode,
-      status: "PICKED_UP",
-      shippedAt: now,
+      parcelId,
+      status,
+      shippedAt: pickupRequested ? order.shipment?.shippedAt ?? null : now,
       deliveredAt: null,
     },
   });
+
+  if (!alreadyBooked) {
+    if (pickupRequested) {
+      // প্যাকিং শেষ, কুরিয়ার পিকআপের অপেক্ষায় — SHIPPED হবে কুরিয়ার নিশ্চিত করলে
+      await ensureOrderPacked(orderId);
+    } else {
+      await applyShipmentStatusToOrder(orderId, "PICKED_UP");
+    }
+  }
 
   const meta = await getSellerShippingMeta(profile.id);
   const previous = meta.shipments[orderId];
@@ -133,8 +285,10 @@ export async function saveSellerShipment(
     history: [
       ...(previous?.history ?? []),
       {
-        status: "PICKED_UP",
-        note: `${courier.name} • ${trackingCode}`,
+        status,
+        note: pickupRequested
+          ? `${courier.name} • পিকআপ রিকোয়েস্ট পাঠানো হয়েছে • ${trackingCode}`
+          : `${courier.name} • ${trackingCode}`,
         at: now.toISOString(),
       },
     ],
@@ -143,12 +297,32 @@ export async function saveSellerShipment(
 
   revalidatePath("/seller/shipping");
   revalidatePath(`/seller/shipping/label/${orderId}`);
+  revalidatePath(`/seller/shipping/track/${orderId}`);
   return {
-    message: `${order.orderNumber} — ${courier.name}-এ পাঠানো হয়েছে। ট্র্যাকিং: ${trackingCode}`,
+    message: pickupRequested
+      ? `${order.orderNumber} — ${courier.name}-এ পিকআপ রিকোয়েস্ট পাঠানো হয়েছে। ডেলিভারিম্যান প্যাকেজ নিতে আসবে। ট্র্যাকিং: ${trackingCode}`
+      : `${order.orderNumber} — ${courier.name}-এ পাঠানো হয়েছে। ট্র্যাকিং: ${trackingCode}`,
   };
 }
 
 // আগে তৈরি শিপমেন্টের কুরিয়ার বদল — সেলার অন্য ডেলিভারি প্লাটফর্মে পাঠাতে পারবে
+// সেলার "প্যাক করেছি" চাপলে অর্ডার PACKED হয়ে শিপিং পেজে চলে যায়
+export async function packOrderForPickup(orderId: string) {
+  const profile = await requireSeller();
+
+  const order = await prisma.order.findFirst({
+    where: { id: orderId, sellerId: profile.id, parentId: { not: null } },
+    select: { id: true, status: true },
+  });
+  if (!order) return;
+
+  await updateOrderStatus(orderId, "PACKED");
+
+  revalidatePath("/seller/orders");
+  revalidatePath("/seller/shipping");
+  redirect(`/seller/shipping?orderId=${orderId}`);
+}
+
 export async function assignShipmentCourier(orderId: string, formData: FormData) {
   const profile = await requireSeller();
   const partner = String(formData.get("partner") ?? "").trim();
@@ -160,6 +334,8 @@ export async function assignShipmentCourier(orderId: string, formData: FormData)
     select: { shipment: true },
   });
   if (!order?.shipment) return;
+  // কুরিয়ারে পার্সেল বুক হয়ে গেলে কুরিয়ার বদলানো যায় না (ডাবল বুকিং এড়াতে)
+  if (order.shipment.parcelId) return;
 
   await prisma.shipment.update({
     where: { orderId },
@@ -192,6 +368,8 @@ export async function updateSellerShipmentStatus(orderId: string, formData: Form
   const profile = await requireSeller();
   const status = String(formData.get("status") ?? "").trim();
   if (!isShipmentStatus(status)) return;
+  // সেলার নিজে ডেলিভারি সম্পন্ন/ফেরত ঘোষণা করতে পারবে না — শুধু কুরিয়ার API করে
+  if (["DELIVERED", "RETURNED", "DELIVERY_FAILED"].includes(status)) return;
 
   const order = await prisma.order.findFirst({
     where: { id: orderId, sellerId: profile.id, parentId: { not: null } },
@@ -213,6 +391,8 @@ export async function updateSellerShipmentStatus(orderId: string, formData: Form
       shippedAt: status === "PENDING" ? null : (order.shipment.shippedAt ?? now),
     },
   });
+
+  await applyShipmentStatusToOrder(orderId, status);
 
   const meta = await getSellerShippingMeta(profile.id);
   const previous = meta.shipments[orderId];
@@ -314,35 +494,15 @@ export async function fetchRedXCharge(orderId: string, weightKg?: number): Promi
   }
 
   try {
-    const stores = await redxPickupStores(courier.apiBaseUrl, courier.apiKey);
-    const store =
-      (courier.storeId && stores.find((s) => String(s.id) === courier.storeId)) ||
-      stores[0];
-    if (!store) return { charge: null, error: "RedX পিকআপ স্টোর পাওয়া যায়নি" };
-
-    const address = order.parent?.shippingAddress ?? "";
-    const parts = address.split(",").map((p) => p.trim());
-    const district = parts.length >= 3 ? parts[parts.length - 2] : parts[parts.length - 1];
-
-    let areas: Awaited<ReturnType<typeof redxDeliveryAreas>> = [];
-    try {
-      areas = await redxDeliveryAreas(courier.apiBaseUrl, courier.apiKey, district);
-    } catch {
-      areas = [];
-    }
-    if (areas.length === 0) {
-      try {
-        areas = await redxDeliveryAreas(courier.apiBaseUrl, courier.apiKey);
-      } catch {
-        areas = [];
-      }
-    }
-    const area = areas[0];
-    if (!area) return { charge: null, error: "RedX ডেলিভারি এরিয়া পাওয়া যায়নি" };
+    const target = await resolveRedxStoreAndArea(
+      courier,
+      order.parent?.shippingAddress ?? ""
+    );
+    if ("error" in target) return { charge: null, error: target.error };
 
     const { deliveryCharge, codCharge } = await redxCharge(courier.apiBaseUrl, courier.apiKey, {
-      deliveryAreaId: area.id,
-      pickupAreaId: store.area_id,
+      deliveryAreaId: target.area.id,
+      pickupAreaId: target.store.area_id,
       weight: weightKg && weightKg > 0 ? weightKg : 1,
       codAmount: Number(order.total ?? 0),
     });
@@ -351,4 +511,31 @@ export async function fetchRedXCharge(orderId: string, weightKg?: number): Promi
   } catch (e) {
     return { charge: null, error: e instanceof Error ? e.message : "চার্জ হিসাব করা যায়নি" };
   }
+}
+
+// কুরিয়ার API থেকে সর্বশেষ ট্র্যাকিং নিয়ে অর্ডার কোথায় আছে তা আপডেট করে
+export async function refreshShipmentTracking(orderId: string) {
+  const profile = await requireSeller();
+
+  const order = await prisma.order.findFirst({
+    where: { id: orderId, sellerId: profile.id, parentId: { not: null } },
+    select: { id: true, orderNumber: true, shipment: true },
+  });
+  if (!order?.shipment) return;
+
+  const result = await syncShipmentTracking(orderId);
+
+  if (!result.ok && result.error) {
+    await appendShippingHistory(profile.id, orderId, {
+      status: order.shipment.status,
+      note: `কুরিয়ার আপডেট ব্যর্থ: ${result.error}`,
+      at: new Date().toISOString(),
+    });
+  }
+
+  revalidatePath("/seller/shipping");
+  revalidatePath(`/seller/shipping/track/${orderId}`);
+  revalidatePath(`/seller/orders/${orderId}`);
+  revalidatePath("/seller/orders");
+  revalidatePath("/admin/orders");
 }

@@ -15,6 +15,11 @@ import {
 } from "lucide-react";
 import { auth } from "@/auth";
 import { getOrderById } from "@/lib/data";
+import { prisma } from "@/lib/prisma";
+import {
+  normalizeSellerShippingMeta,
+  sellerShippingKey,
+} from "@/lib/seller-shipping";
 import { formatBDT, formatDate } from "@/lib/format";
 import {
   ORDER_STATUS_LABELS,
@@ -49,11 +54,13 @@ const COURIER_LABELS: Record<string, string> = {
 };
 
 const SHIPMENT_STATUS_LABELS: Record<string, string> = {
-  PENDING: "পেন্ডিং",
-  PICKED_UP: "পিকআপ হয়েছে",
+  PENDING: "কুরিয়ারে বুক হয়েছে",
+  PICKED_UP: "কুরিয়ার পিকআপ করেছে",
   IN_TRANSIT: "পথে আছে",
-  DELIVERED: "ডেলিভারড",
-  RETURNED: "ফেরত",
+  OUT_FOR_DELIVERY: "ডেলিভারির জন্য বেরিয়েছে",
+  DELIVERY_FAILED: "ডেলিভারি ব্যর্থ",
+  DELIVERED: "ডেলিভারি সম্পন্ন",
+  RETURNED: "ফেরত এসেছে",
 };
 
 function isClosed(status: string) {
@@ -213,6 +220,30 @@ export default async function OrderDetailPage({
     ...order.subOrders.flatMap((sub) => sub.statusHistory),
   ].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
+  // কুরিয়ার API থেকে আসা আপডেট — সেলারের শিপিং মেটা থেকে পড়া হয়
+  const sellerIds = Array.from(
+    new Set(
+      order.subOrders
+        .map((sub) => sub.seller?.id)
+        .filter((value): value is string => Boolean(value))
+    )
+  );
+  const metaRows = sellerIds.length
+    ? await prisma.siteSetting.findMany({
+        where: { key: { in: sellerIds.map((sellerId) => sellerShippingKey(sellerId)) } },
+      })
+    : [];
+  const courierEvents = order.subOrders
+    .flatMap((sub) => {
+      const sellerId = sub.seller?.id;
+      if (!sellerId) return [];
+      const row = metaRows.find((item) => item.key === sellerShippingKey(sellerId));
+      const entries = normalizeSellerShippingMeta(row?.value).shipments[sub.id]?.history ?? [];
+      return entries.map((entry) => ({ ...entry, orderNumber: sub.orderNumber }));
+    })
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+    .slice(0, 10);
+
   const closed = isClosed(order.status);
   const stage = STAGE_BY_STATUS[order.status] ?? 0;
   const completedSteps = closed ? 0 : stage + 1;
@@ -338,6 +369,32 @@ export default async function OrderDetailPage({
                 <div className="mt-3 flex justify-end">
                   <CancelOrderButton orderId={order.id} />
                 </div>
+              )}
+
+              {courierEvents.length > 0 && (
+                <details className="mt-4 text-[11px] text-muted-foreground" open>
+                  <summary className="cursor-pointer font-semibold text-navy/70">
+                    কুরিয়ার আপডেট
+                  </summary>
+                  <ol className="mt-2 space-y-1.5">
+                    {courierEvents.map((entry, index) => (
+                      <li
+                        key={`${entry.at}-${index}`}
+                        className="flex items-start justify-between gap-3 border-b border-dashed pb-1.5 last:border-0"
+                      >
+                        <span>
+                          <span className="font-semibold text-foreground">
+                            {SHIPMENT_STATUS_LABELS[entry.status] ?? entry.status}
+                          </span>{" "}
+                          — {entry.note}
+                        </span>
+                        <span className="shrink-0 text-muted-foreground/70">
+                          {formatStepDate(entry.at)}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </details>
               )}
 
               {history.length > 0 && (

@@ -44,6 +44,19 @@ export function ProductGallery({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => clearTimers, []);
 
+  // কালার/সাইজ বাছাই করলে সেই অপশনের ছবিটি দেখাই
+  useEffect(() => {
+    function onSelect(event: Event) {
+      const url = (event as CustomEvent<{ url?: string }>).detail?.url;
+      if (!url) return;
+      const index = images.findIndex((img) => img.url === url);
+      if (index >= 0) goTo(index + 1);
+    }
+    window.addEventListener("product-image-select", onSelect);
+    return () => window.removeEventListener("product-image-select", onSelect);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [images]);
+
   const goTo = (target: number) => {
     if (!loop) return;
     let nextPos = target;

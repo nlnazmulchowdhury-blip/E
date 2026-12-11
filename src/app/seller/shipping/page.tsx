@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   AlertTriangle,
@@ -8,7 +9,7 @@ import {
   MapPin,
   Package,
   Printer,
-  RotateCcw,
+  RefreshCw,
   Truck,
   Wallet,
 } from "lucide-react";
@@ -20,19 +21,18 @@ import {
   SHIPMENT_STATUSES,
   SHIPMENT_STATUS_LABELS,
   courierLabel,
+  isTerminalShipmentStatus,
   type ShipmentStatus,
 } from "@/lib/shipping";
 import { getDeliveryCouriers } from "@/lib/delivery-couriers";
 import {
   assignShipmentCourier,
   generateShippingLabel,
-  retryFailedDelivery,
-  updateSellerShipmentStatus,
+  refreshShipmentTracking,
 } from "@/lib/actions/seller-shipping";
 import { ShipmentForm } from "@/components/seller/shipment-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -47,12 +47,20 @@ export const metadata = { title: "Shipping" };
 
 function statusVariant(status: string): "default" | "secondary" | "destructive" | "outline" {
   if (status === "DELIVERED") return "outline";
-  if (status === "RETURNED") return "destructive";
-  if (status === "PICKED_UP" || status === "IN_TRANSIT") return "default";
+  if (status === "RETURNED" || status === "DELIVERY_FAILED") return "destructive";
+  if (status === "PICKED_UP" || status === "IN_TRANSIT" || status === "OUT_FOR_DELIVERY") {
+    return "default";
+  }
   return "secondary";
 }
 
-export default async function SellerShippingPage() {
+export default async function SellerShippingPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ orderId?: string; status?: string }>;
+}) {
+  const { orderId: preselectedOrderId, status: statusParam } =
+    (await searchParams) ?? {};
   const session = await auth();
   if (!session?.user) redirect("/login");
 
@@ -92,16 +100,38 @@ export default async function SellerShippingPage() {
   const activeCouriers = couriers.filter((courier) => courier.active);
 
   const shipments = orders.filter((order) => order.shipment);
+
+  // স্ট্যাটাস ফিল্টার — শুধু বৈধ শিপমেন্ট স্ট্যাটাস গ্রহণ করে
+  const activeStatus = SHIPMENT_STATUSES.includes(statusParam as ShipmentStatus)
+    ? (statusParam as ShipmentStatus)
+    : null;
+  const filteredShipments = activeStatus
+    ? shipments.filter((order) => order.shipment?.status === activeStatus)
+    : shipments;
+
+  const statusFilters: { key: string; label: string; count: number }[] = [
+    { key: "all", label: "সব", count: shipments.length },
+    ...SHIPMENT_STATUSES.map((status) => ({
+      key: status,
+      label: SHIPMENT_STATUS_LABELS[status],
+      count: shipments.filter((order) => order.shipment?.status === status).length,
+    })),
+  ];
   const activeShipments = shipments.filter(
-    (order) => order.shipment?.status !== "DELIVERED" && order.shipment?.status !== "RETURNED"
+    (order) => !isTerminalShipmentStatus(order.shipment?.status ?? "")
   );
   const inTransit = shipments.filter(
-    (order) => order.shipment?.status === "PICKED_UP" || order.shipment?.status === "IN_TRANSIT"
+    (order) =>
+      order.shipment?.status === "PICKED_UP" ||
+      order.shipment?.status === "IN_TRANSIT" ||
+      order.shipment?.status === "OUT_FOR_DELIVERY"
   );
   const delivered = shipments.filter((order) => order.shipment?.status === "DELIVERED");
   const failed = shipments.filter(
     (order) =>
-      order.shipment?.status === "RETURNED" || Boolean(meta.shipments[order.id]?.failedReason)
+      order.shipment?.status === "RETURNED" ||
+      order.shipment?.status === "DELIVERY_FAILED" ||
+      Boolean(meta.shipments[order.id]?.failedReason)
   );
   const totalCost = Object.values(meta.shipments).reduce(
     (sum, shipment) => sum + (shipment.cost || 0),
@@ -110,7 +140,7 @@ export default async function SellerShippingPage() {
 
   const createOrders = orders.filter(
     (order) =>
-      !["DELIVERED", "RETURNED"].includes(order.shipment?.status ?? "") &&
+      !isTerminalShipmentStatus(order.shipment?.status ?? "") &&
       !["CANCELLED", "REFUNDED", "RETURNED", "DELIVERED"].includes(order.status)
   );
 
@@ -141,8 +171,43 @@ export default async function SellerShippingPage() {
 
   return (
     <div className="space-y-8">
-      <div>
+      <div className="space-y-4">
         <h1 className="text-2xl font-bold">Shipping</h1>
+
+        <div className="flex flex-wrap gap-2">
+            {statusFilters.map((filter) => {
+              const isActive =
+                filter.key === "all" ? !activeStatus : filter.key === activeStatus;
+              const query = new URLSearchParams();
+              if (filter.key !== "all") query.set("status", filter.key);
+              if (preselectedOrderId) query.set("orderId", preselectedOrderId);
+              const href = query.size
+                ? `/seller/shipping?${query.toString()}`
+                : "/seller/shipping";
+              return (
+                <Link
+                  key={filter.key}
+                  href={href}
+                  className={
+                    isActive
+                      ? "inline-flex items-center gap-2 rounded-lg border border-primary bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors"
+                      : "inline-flex items-center gap-2 rounded-lg border border-border bg-background px-3.5 py-2 text-sm font-medium text-foreground/80 transition-colors hover:border-primary/40 hover:bg-muted"
+                  }
+                >
+                  <span>{filter.label}</span>
+                  <span
+                    className={
+                      isActive
+                        ? "min-w-5 rounded-md bg-primary-foreground/20 px-1.5 py-0.5 text-center text-[11px] font-semibold leading-4"
+                        : "min-w-5 rounded-md bg-muted px-1.5 py-0.5 text-center text-[11px] font-semibold leading-4 text-muted-foreground"
+                    }
+                  >
+                    {filter.count}
+                  </span>
+                </Link>
+              );
+            })}
+        </div>
       </div>
 
 
@@ -153,6 +218,7 @@ export default async function SellerShippingPage() {
         </div>
         <div className="rounded-xl border bg-card p-4 sm:p-5">
           <ShipmentForm
+            defaultOrderId={preselectedOrderId}
             orders={createOrders.map((order) => ({
               id: order.id,
               orderNumber: order.orderNumber,
@@ -176,11 +242,14 @@ export default async function SellerShippingPage() {
             <h2 className="font-semibold">Shipments</h2>
           </div>
           <span className="text-xs text-muted-foreground">
-            {shipments.length}টি শিপমেন্ট
+            {filteredShipments.length}টি শিপমেন্ট
+            {activeStatus
+              ? ` — ${SHIPMENT_STATUS_LABELS[activeStatus]}`
+              : ""}
           </span>
         </div>
 
-        <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+        <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
           {stats.map((stat) => (
             <div key={stat.label} className="rounded-xl border bg-card px-4 py-3">
               <div className="flex items-center gap-2 text-muted-foreground">
@@ -192,55 +261,49 @@ export default async function SellerShippingPage() {
           ))}
         </div>
 
-        <div className="overflow-x-auto rounded-xl border bg-card">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Order</TableHead>
-                <TableHead>Courier</TableHead>
-                <TableHead>Tracking Number</TableHead>
-                <TableHead>Delivery Status</TableHead>
-                <TableHead>Shipping Cost</TableHead>
-                <TableHead className="min-w-72">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {shipments.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
-                    <Truck className="mx-auto mb-2 size-8 opacity-40" />
-                    এখনো কোনো শিপমেন্ট নেই — উপরে অর্ডার নির্বাচন করে ডেলিভারিতে পাঠান
-                  </TableCell>
-                </TableRow>
-              )}
-              {shipments.map((order) => {
-                const shipment = order.shipment!;
-                const shipmentMeta = meta.shipments[order.id];
-                return (
-                  <TableRow key={order.id}>
-                    <TableCell>
-                      <p className="font-medium">{order.orderNumber}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {order.parent?.shippingName ?? order.user?.name ?? "কাস্টমার"}
+        <div className="space-y-3">
+          {filteredShipments.length === 0 && (
+            <p className="rounded-xl border bg-card px-4 py-10 text-center text-muted-foreground">
+              <Truck className="mx-auto mb-2 size-8 opacity-40" />
+              {shipments.length === 0
+                ? "এখনো কোনো শিপমেন্ট নেই — উপরে অর্ডার নির্বাচন করে ডেলিভারিতে পাঠান"
+                : "এই অবস্থায় কোনো শিপমেন্ট নেই"}
+            </p>
+          )}
+          {filteredShipments.map((order) => {
+            const shipment = order.shipment!;
+            const shipmentMeta = meta.shipments[order.id];
+            return (
+              <div key={order.id} className="rounded-xl border bg-card p-4 sm:p-5">
+                <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+                  <div className="min-w-0 space-y-1 xl:max-w-56">
+                    <p className="font-medium">{order.orderNumber}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {order.parent?.shippingName ?? order.user?.name ?? "কাস্টমার"}
+                    </p>
+                    {order.parent?.shippingAddress && (
+                      <p className="flex items-start gap-1 text-[11px] text-muted-foreground">
+                        <MapPin className="mt-0.5 size-3 shrink-0" />
+                        <span className="line-clamp-2">{order.parent.shippingAddress}</span>
                       </p>
-                      {order.parent?.shippingAddress && (
-                        <p className="mt-1 flex max-w-56 items-start gap-1 text-[11px] text-muted-foreground">
-                          <MapPin className="mt-0.5 size-3 shrink-0" />
-                          <span className="line-clamp-2">{order.parent.shippingAddress}</span>
-                        </p>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-sm">
-                      {courierLabel(shipment.partner, couriers)}
-                    </TableCell>
-                    <TableCell>
+                    )}
+                  </div>
+
+                  <div className="grid flex-1 grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
+                    <div className="min-w-0">
+                      <p className="text-[11px] text-muted-foreground">কুরিয়ার</p>
+                      <p className="truncate">{courierLabel(shipment.partner, couriers)}</p>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[11px] text-muted-foreground">ট্র্যাকিং নম্বর</p>
                       {shipment.trackingCode ? (
-                        <span className="font-mono text-xs">{shipment.trackingCode}</span>
+                        <p className="break-all font-mono text-xs">{shipment.trackingCode}</p>
                       ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
+                        <p className="text-xs text-muted-foreground">—</p>
                       )}
-                    </TableCell>
-                    <TableCell>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[11px] text-muted-foreground">ডেলিভারি অবস্থা</p>
                       <Badge variant={statusVariant(shipment.status)}>
                         {SHIPMENT_STATUS_LABELS[shipment.status as ShipmentStatus] ??
                           shipment.status}
@@ -251,89 +314,79 @@ export default async function SellerShippingPage() {
                           লেবেল তৈরি হয়েছে
                         </p>
                       )}
-                    </TableCell>
-                    <TableCell className="font-semibold">
-                      {formatBDT(shipmentMeta?.cost ?? 0)}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap items-start gap-2">
-                        <form action={generateShippingLabel.bind(null, order.id)}>
-                          <Button type="submit" size="sm" variant="outline">
-                            <Printer className="size-3.5" />
-                            Generate Shipping Label
-                          </Button>
-                        </form>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[11px] text-muted-foreground">শিপিং খরচ</p>
+                      <p className="font-semibold">{formatBDT(shipmentMeta?.cost ?? 0)}</p>
+                    </div>
+                  </div>
 
-                        <form
-                          action={updateSellerShipmentStatus.bind(null, order.id)}
-                          className="flex flex-wrap items-center gap-1.5"
+                  <div className="flex flex-wrap items-start gap-2 xl:max-w-64 xl:justify-end">
+                    <Button asChild size="sm" variant="ghost">
+                      <Link href={`/seller/shipping/track/${order.id}`}>
+                        <MapPin className="size-3.5" />
+                        ট্র্যাকিং
+                      </Link>
+                    </Button>
+
+                    <form action={generateShippingLabel.bind(null, order.id)}>
+                      <Button type="submit" size="sm" variant="outline">
+                        <Printer className="size-3.5" />
+                        লেবেল
+                      </Button>
+                    </form>
+
+                    {/* ডেলিভারি স্ট্যাটাস সেলার নিজে বদলায় না — কুরিয়ার API থেকে আসে */}
+                    {!isTerminalShipmentStatus(shipment.status) && (
+                      <form action={refreshShipmentTracking.bind(null, order.id)}>
+                        <Button type="submit" size="sm" variant="outline">
+                          <RefreshCw className="size-3.5" />
+                          কুরিয়ার আপডেট
+                        </Button>
+                      </form>
+                    )}
+
+                    {!shipment.parcelId && (
+                      <form
+                        action={assignShipmentCourier.bind(null, order.id)}
+                        className="flex flex-wrap items-center gap-1.5"
+                      >
+                        <select
+                          name="partner"
+                          defaultValue={shipment.partner ?? ""}
+                          className="h-8 rounded-md border border-input bg-transparent px-2 text-xs"
+                          aria-label="ডেলিভারি প্লাটফর্ম"
                         >
-                          <select
-                            name="status"
-                            defaultValue={shipment.status}
-                            className="h-8 rounded-md border border-input bg-transparent px-2 text-xs"
-                            aria-label="Delivery Status"
-                          >
-                            {SHIPMENT_STATUSES.map((status) => (
-                              <option key={status} value={status}>
-                                {SHIPMENT_STATUS_LABELS[status]}
+                          {shipment.partner &&
+                            !activeCouriers.some(
+                              (courier) => courier.id === shipment.partner
+                            ) && (
+                              <option value={shipment.partner}>
+                                {courierLabel(shipment.partner, couriers)}
                               </option>
-                            ))}
-                          </select>
-                          <Input
-                            name="failedReason"
-                            placeholder="ব্যর্থতার কারণ"
-                            className="h-8 w-28 text-xs"
-                          />
-                          <Button type="submit" size="sm" variant="outline">
-                            Update
-                          </Button>
-                        </form>
+                            )}
+                          {activeCouriers.map((courier) => (
+                            <option key={courier.id} value={courier.id}>
+                              {courier.name}
+                            </option>
+                          ))}
+                        </select>
+                        <Button type="submit" size="sm" variant="outline">
+                          কুরিয়ার বদলান
+                        </Button>
+                      </form>
+                    )}
 
-                        <form
-                          action={assignShipmentCourier.bind(null, order.id)}
-                          className="flex flex-wrap items-center gap-1.5"
-                        >
-                          <select
-                            name="partner"
-                            defaultValue={shipment.partner ?? ""}
-                            className="h-8 rounded-md border border-input bg-transparent px-2 text-xs"
-                            aria-label="ডেলিভারি প্লাটফর্ম"
-                          >
-                            {shipment.partner &&
-                              !activeCouriers.some(
-                                (courier) => courier.id === shipment.partner
-                              ) && (
-                                <option value={shipment.partner}>
-                                  {courierLabel(shipment.partner, couriers)}
-                                </option>
-                              )}
-                            {activeCouriers.map((courier) => (
-                              <option key={courier.id} value={courier.id}>
-                                {courier.name}
-                              </option>
-                            ))}
-                          </select>
-                          <Button type="submit" size="sm" variant="outline">
-                            কুরিয়ার বদলান
-                          </Button>
-                        </form>
-
-                        {shipment.status === "RETURNED" && (
-                          <form action={retryFailedDelivery.bind(null, order.id)}>
-                            <Button type="submit" size="sm" variant="secondary">
-                              <RotateCcw className="size-3.5" />
-                              Retry
-                            </Button>
-                          </form>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+                    {shipment.status === "RETURNED" && (
+                      <p className="text-[11px] text-muted-foreground">
+                        প্যাকেজ ফেরত এসেছে। নতুন করে পাঠাতে হবে।
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </section>
 
