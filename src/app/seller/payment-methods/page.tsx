@@ -1,6 +1,6 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
-import { prisma } from "@/lib/prisma";
+import { resolveSellerProfile } from "@/lib/seller-context";
 import { PaymentMethodsForm } from "@/components/seller/payment-methods-form";
 import { readVerifiedHistory, readVerifiedNumbers } from "@/lib/payment-otp";
 import { getSiteSettings, SITE_SETTING_KEYS } from "@/lib/site-settings";
@@ -13,9 +13,7 @@ export default async function SellerPaymentMethodsPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  const profile = await prisma.sellerProfile.findUnique({
-    where: { userId: session.user.id },
-  });
+  const profile = await resolveSellerProfile(session);
   if (!profile || profile.status !== "APPROVED") redirect("/access-denied");
 
   const verified = await readVerifiedNumbers(profile.id);

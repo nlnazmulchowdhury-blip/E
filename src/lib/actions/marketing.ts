@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { resolveSellerProfile } from "@/lib/seller-context";
 import { CAMPAIGN_TYPES, type StoredCampaign } from "@/lib/campaigns";
 import { sellerCampaignSettingKey } from "@/lib/seller-marketing";
 
@@ -17,10 +18,7 @@ async function requireSeller() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
 
-  const profile = await prisma.sellerProfile.findUnique({
-    where: { userId: session.user.id },
-    include: { shop: true },
-  });
+  const profile = await resolveSellerProfile(session);
 
   if (!profile || profile.status !== "APPROVED" || profile.deletedAt || !profile.shop) {
     redirect("/access-denied");

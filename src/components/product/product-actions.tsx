@@ -11,11 +11,15 @@ export function ProductActions({
   outOfStock,
   stock,
   initialWishlisted,
+  color = null,
+  size = null,
 }: {
   productId: string;
   outOfStock: boolean;
   stock: number;
   initialWishlisted: boolean;
+  color?: string | null;
+  size?: string | null;
 }) {
   const t = useTranslations("Common");
   const [qty, setQty] = useState(1);
@@ -39,6 +43,8 @@ export function ProductActions({
           disabled={outOfStock}
           fullWidth
           quantity={qty}
+          color={color}
+          size={size}
           variant="outline"
           label={t("addToCart")}
           toastMessage={t("addedToCart")}
@@ -49,6 +55,8 @@ export function ProductActions({
           disabled={outOfStock}
           fullWidth
           quantity={qty}
+          color={color}
+          size={size}
           buyNow
           buyNowLabel={t("buyNow")}
           className="h-10 flex-1 bg-brand text-base font-semibold text-[#111827] hover:bg-brand/90 md:h-11"

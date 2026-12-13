@@ -54,8 +54,8 @@ export const TRANSITION_LABELS: Record<string, string> = {
 export const ALLOWED_TRANSITIONS: Record<string, OrderStatus[]> = {
   PENDING: ["CONFIRMED", "CANCELLED"],
   CONFIRMED: ["PROCESSING", "CANCELLED"],
-  PROCESSING: ["PACKED", "CANCELLED"],
-  PACKED: ["SHIPPED", "CANCELLED"],
+  PROCESSING: ["PACKED"],
+  PACKED: ["SHIPPED"],
   SHIPPED: ["DELIVERED", "RETURNED"],
   DELIVERED: ["RETURNED"],
   RETURNED: ["REFUNDED"],
@@ -65,10 +65,11 @@ export const ALLOWED_TRANSITIONS: Record<string, OrderStatus[]> = {
 
 // সেলার শুধু এই ধাপগুলো নিজে বদলাতে পারে। SHIPPED, DELIVERED, RETURNED,
 // REFUNDED কেবল কুরিয়ার API বা অ্যাডমিন বদলায় — সেলার নিজে ডেলিভারি ঘোষণা করতে পারে না।
+// বাতিল শুধু Pending/Confirmed-এ (ছবির নিয়ম: Cancelled খালি Pending/Confirmed থাকলে)।
 export const SELLER_TRANSITIONS: Record<string, OrderStatus[]> = {
   PENDING: ["CONFIRMED", "CANCELLED"],
   CONFIRMED: ["PROCESSING", "CANCELLED"],
-  PROCESSING: ["PACKED", "CANCELLED"],
+  PROCESSING: [],
   PACKED: [],
   SHIPPED: [],
   DELIVERED: [],

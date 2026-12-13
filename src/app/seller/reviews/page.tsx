@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { resolveSellerProfile } from "@/lib/seller-context";
 import { getSellerReviewMeta } from "@/lib/seller-reviews";
 import { ReviewCard } from "@/components/seller/review-card";
 import { Badge } from "@/components/ui/badge";
@@ -51,10 +52,7 @@ export default async function SellerReviewsPage({
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  const profile = await prisma.sellerProfile.findUnique({
-    where: { userId: session.user.id },
-    include: { shop: true },
-  });
+  const profile = await resolveSellerProfile(session);
   if (!profile || profile.status !== "APPROVED" || !profile.shop) {
     redirect("/access-denied");
   }

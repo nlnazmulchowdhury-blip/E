@@ -7,6 +7,7 @@ declare module "next-auth" {
       role: "CUSTOMER" | "SELLER" | "ADMIN" | "STAFF";
       permissions?: string[] | null;
       status?: string;
+      staffSellerId?: string | null;
     } & DefaultSession["user"];
   }
 
@@ -14,6 +15,7 @@ declare module "next-auth" {
     role?: "CUSTOMER" | "SELLER" | "ADMIN" | "STAFF";
     permissions?: string[] | null;
     status?: string;
+    staffSellerId?: string | null;
   }
 }
 
@@ -22,5 +24,6 @@ declare module "next-auth/jwt" {
     role?: "CUSTOMER" | "SELLER" | "ADMIN" | "STAFF";
     permissions?: string[] | null;
     status?: string;
+    staffSellerId?: string | null;
   }
 }

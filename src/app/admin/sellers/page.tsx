@@ -6,6 +6,7 @@ import {
   reactivateSeller,
 } from "@/lib/actions/admin";
 import SellerDeleteButton from "@/components/admin/seller-delete-button";
+import { OpenSellerPanelButton } from "@/components/admin/seller-panel-buttons";
 import SellerRejectButton from "@/components/admin/seller-reject-button";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -134,6 +135,9 @@ export default async function AdminSellersPage() {
                     <Button asChild size="sm" variant="outline">
                       <Link href={`/admin/sellers/${s.id}`}>বিস্তারিত</Link>
                     </Button>
+                    {!isDeleted && s.status === "APPROVED" && s.shop && (
+                      <OpenSellerPanelButton sellerId={s.id} />
+                    )}
                     {isDeleted ? (
                       <form action={reactivateSeller.bind(null, s.id)}>
                         <Button type="submit" size="sm" variant="outline">

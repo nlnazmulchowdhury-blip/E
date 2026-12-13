@@ -258,7 +258,9 @@ export async function placeOrder(
   try {
     orderId = await prisma.$transaction(async (tx) => {
       const orderNumber = generateOrderNumber();
-      const shippingAddress = `${address.addressLine}, ${address.thana}, ${address.district}, ${address.division}`;
+      const shippingAddress = `${address.addressLine}, ${address.thana}, ${address.district}${
+        address.postalCode ? ` - ${address.postalCode}` : ""
+      }, ${address.division}`;
 
       // Parent Order — কাস্টমার যা দেখে: নাম্বার, টোটাল, পেমেন্ট, ঠিকানা
       const parent = await tx.order.create({
@@ -329,6 +331,8 @@ export async function placeOrder(
                 variantId: item.variantId,
                 variantName: item.variant?.name ?? null,
                 variantSku: item.variant?.sku ?? null,
+                color: item.color ?? null,
+                size: item.size ?? null,
                 sellerId: item.product.sellerId,
               })),
             },

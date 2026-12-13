@@ -7,7 +7,6 @@ import {
   History,
   KeyRound,
   MapPin,
-  Package,
   Printer,
   RefreshCw,
   Truck,
@@ -15,6 +14,7 @@ import {
 } from "lucide-react";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { resolveSellerProfile } from "@/lib/seller-context";
 import { formatBDT, formatDate } from "@/lib/format";
 import { getSellerShippingMeta } from "@/lib/seller-shipping";
 import {
@@ -25,12 +25,16 @@ import {
   type ShipmentStatus,
 } from "@/lib/shipping";
 import { getDeliveryCouriers } from "@/lib/delivery-couriers";
+import { sellerNextStatuses, TRANSITION_LABELS } from "@/lib/order-status";
+import { updateOrderStatusAction } from "@/lib/actions/orders";
+import { CancelOrderButton } from "@/components/seller/cancel-order-button";
 import {
   assignShipmentCourier,
   generateShippingLabel,
   refreshShipmentTracking,
 } from "@/lib/actions/seller-shipping";
-import { ShipmentForm } from "@/components/seller/shipment-form";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { ShippingStatusFilter } from "@/components/seller/shipping-status-filter";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -57,17 +61,19 @@ function statusVariant(status: string): "default" | "secondary" | "destructive" 
 export default async function SellerShippingPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ orderId?: string; status?: string }>;
+  searchParams?: Promise<{ orderId?: string; status?: string; from?: string; to?: string; q?: string; page?: string }>;
 }) {
-  const { orderId: preselectedOrderId, status: statusParam } =
-    (await searchParams) ?? {};
+  const sp = (await searchParams) ?? {};
+  const preselectedOrderId = sp.orderId;
+  const statusParam = sp.status;
+  const from = sp.from;
+  const to = sp.to;
+  const q = (sp.q ?? "").trim();
+  const page = Math.max(1, Number(sp.page) || 1);
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  const profile = await prisma.sellerProfile.findUnique({
-    where: { userId: session.user.id },
-    include: { shop: true },
-  });
+  const profile = await resolveSellerProfile(session);
   if (!profile || profile.status !== "APPROVED" || !profile.shop) {
     redirect("/access-denied");
   }
@@ -101,33 +107,63 @@ export default async function SellerShippingPage({
 
   const shipments = orders.filter((order) => order.shipment);
 
+  // তারিখ পরিসর ফিল্টার — from/to (yyyy-MM-dd) থাকলে সেই পরিসরের অর্ডার রাখে
+  // সেলার একাউন্ট খোলার দিন থেকে আজ পর্যন্তই ফিল্টার করা যাবে
+  const accountOpenDate = new Date(profile.createdAt);
+  accountOpenDate.setHours(0, 0, 0, 0);
+  const todayEnd = new Date();
+  todayEnd.setHours(23, 59, 59, 999);
+  let dateFrom = from ? new Date(from + "T00:00:00") : null;
+  let dateTo = to ? new Date(to + "T23:59:59.999") : null;
+  if (dateFrom && dateFrom < accountOpenDate) dateFrom = accountOpenDate;
+  if (dateTo && dateTo > todayEnd) dateTo = todayEnd;
+  const dateFilteredShipments = shipments.filter((order) => {
+    const d = new Date(order.createdAt);
+    if (dateFrom && d < dateFrom) return false;
+    if (dateTo && d > dateTo) return false;
+    return true;
+  });
+
   // স্ট্যাটাস ফিল্টার — শুধু বৈধ শিপমেন্ট স্ট্যাটাস গ্রহণ করে
   const activeStatus = SHIPMENT_STATUSES.includes(statusParam as ShipmentStatus)
     ? (statusParam as ShipmentStatus)
     : null;
-  const filteredShipments = activeStatus
-    ? shipments.filter((order) => order.shipment?.status === activeStatus)
-    : shipments;
+  const statusFilteredShipments = activeStatus
+    ? dateFilteredShipments.filter((order) => order.shipment?.status === activeStatus)
+    : dateFilteredShipments;
+  const filteredShipments = q
+    ? statusFilteredShipments.filter((order) =>
+        order.orderNumber.toLowerCase().includes(q.toLowerCase())
+      )
+    : statusFilteredShipments;
+
+  const pageSize = 20;
+  const totalPages = Math.max(1, Math.ceil(filteredShipments.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const pagedShipments = filteredShipments.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  );
 
   const statusFilters: { key: string; label: string; count: number }[] = [
-    { key: "all", label: "সব", count: shipments.length },
+    { key: "all", label: "সব", count: dateFilteredShipments.length },
     ...SHIPMENT_STATUSES.map((status) => ({
       key: status,
       label: SHIPMENT_STATUS_LABELS[status],
-      count: shipments.filter((order) => order.shipment?.status === status).length,
+      count: dateFilteredShipments.filter((order) => order.shipment?.status === status).length,
     })),
   ];
-  const activeShipments = shipments.filter(
+  const activeShipments = dateFilteredShipments.filter(
     (order) => !isTerminalShipmentStatus(order.shipment?.status ?? "")
   );
-  const inTransit = shipments.filter(
+  const inTransit = dateFilteredShipments.filter(
     (order) =>
       order.shipment?.status === "PICKED_UP" ||
       order.shipment?.status === "IN_TRANSIT" ||
       order.shipment?.status === "OUT_FOR_DELIVERY"
   );
-  const delivered = shipments.filter((order) => order.shipment?.status === "DELIVERED");
-  const failed = shipments.filter(
+  const delivered = dateFilteredShipments.filter((order) => order.shipment?.status === "DELIVERED");
+  const failed = dateFilteredShipments.filter(
     (order) =>
       order.shipment?.status === "RETURNED" ||
       order.shipment?.status === "DELIVERY_FAILED" ||
@@ -138,17 +174,6 @@ export default async function SellerShippingPage({
     0
   );
 
-  const createOrders = orders.filter(
-    (order) =>
-      !isTerminalShipmentStatus(order.shipment?.status ?? "") &&
-      !["CANCELLED", "REFUNDED", "RETURNED", "DELIVERED"].includes(order.status)
-  );
-
-  const courierOptions = activeCouriers.map((courier) => ({
-    id: courier.id,
-    name: courier.name,
-    hasApiKey: Boolean(courier.apiKey),
-  }));
 
   const history = orders
     .flatMap((order) =>
@@ -170,70 +195,36 @@ export default async function SellerShippingPage({
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div className="space-y-4">
-        <h1 className="text-2xl font-bold">Shipping</h1>
-
-        <div className="flex flex-wrap gap-2">
-            {statusFilters.map((filter) => {
-              const isActive =
-                filter.key === "all" ? !activeStatus : filter.key === activeStatus;
-              const query = new URLSearchParams();
-              if (filter.key !== "all") query.set("status", filter.key);
-              if (preselectedOrderId) query.set("orderId", preselectedOrderId);
-              const href = query.size
-                ? `/seller/shipping?${query.toString()}`
-                : "/seller/shipping";
-              return (
-                <Link
-                  key={filter.key}
-                  href={href}
-                  className={
-                    isActive
-                      ? "inline-flex items-center gap-2 rounded-lg border border-primary bg-primary px-3.5 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors"
-                      : "inline-flex items-center gap-2 rounded-lg border border-border bg-background px-3.5 py-2 text-sm font-medium text-foreground/80 transition-colors hover:border-primary/40 hover:bg-muted"
-                  }
-                >
-                  <span>{filter.label}</span>
-                  <span
-                    className={
-                      isActive
-                        ? "min-w-5 rounded-md bg-primary-foreground/20 px-1.5 py-0.5 text-center text-[11px] font-semibold leading-4"
-                        : "min-w-5 rounded-md bg-muted px-1.5 py-0.5 text-center text-[11px] font-semibold leading-4 text-muted-foreground"
-                    }
-                  >
-                    {filter.count}
-                  </span>
-                </Link>
-              );
-            })}
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <h1 className="text-2xl font-bold">Shipping</h1>
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            <ShippingStatusFilter
+              options={statusFilters.map((filter) => ({
+                key: filter.key,
+                label: filter.label,
+                count: filter.count,
+              }))}
+              activeKey={activeStatus ?? "all"}
+              from={from}
+              to={to}
+              orderId={preselectedOrderId}
+              q={q}
+            />
+            <DateRangePicker
+              from={from}
+              to={to}
+              status={statusParam}
+              orderId={preselectedOrderId}
+              q={q}
+              minDate={profile.createdAt.toISOString().slice(0, 10)}
+              maxDate={new Date().toISOString().slice(0, 10)}
+            />
+          </div>
         </div>
       </div>
 
-
-      <section>
-        <div className="mb-3 flex items-center gap-2">
-          <Package className="size-5 text-primary" />
-          <h2 className="font-semibold">ডেলিভারি পাঠান</h2>
-        </div>
-        <div className="rounded-xl border bg-card p-4 sm:p-5">
-          <ShipmentForm
-            defaultOrderId={preselectedOrderId}
-            orders={createOrders.map((order) => ({
-              id: order.id,
-              orderNumber: order.orderNumber,
-              customerName:
-                order.parent?.shippingName ?? order.user?.name ?? "কাস্টমার",
-              itemCount: order.items.reduce((sum, item) => sum + item.quantity, 0),
-              totalWeight: order.items.reduce(
-                (sum, item) => sum + Number(item.product?.weight ?? 0) * item.quantity,
-                0
-              ),
-            }))}
-            couriers={courierOptions}
-          />
-        </div>
-      </section>
 
       <section>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -262,23 +253,25 @@ export default async function SellerShippingPage({
         </div>
 
         <div className="space-y-3">
-          {filteredShipments.length === 0 && (
+          {pagedShipments.length === 0 && (
             <p className="rounded-xl border bg-card px-4 py-10 text-center text-muted-foreground">
               <Truck className="mx-auto mb-2 size-8 opacity-40" />
               {shipments.length === 0
-                ? "এখনো কোনো শিপমেন্ট নেই — উপরে অর্ডার নির্বাচন করে ডেলিভারিতে পাঠান"
-                : "এই অবস্থায় কোনো শিপমেন্ট নেই"}
+                ? "এখনো কোনো শিপমেন্ট নেই"
+                : dateFilteredShipments.length === 0
+                  ? "এই তারিখ পরিসরে কোনো শিপমেন্ট নেই"
+                  : "এই অবস্থায় কোনো শিপমেন্ট নেই"}
             </p>
           )}
-          {filteredShipments.map((order) => {
+          {pagedShipments.map((order) => {
             const shipment = order.shipment!;
             const shipmentMeta = meta.shipments[order.id];
             return (
-              <div key={order.id} className="rounded-xl border bg-card p-4 sm:p-5">
-                <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
-                  <div className="min-w-0 space-y-1 xl:max-w-56">
-                    <p className="font-medium">{order.orderNumber}</p>
-                    <p className="text-xs text-muted-foreground">
+              <div key={order.id} className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                  <div className="min-w-0 w-full space-y-1 lg:w-auto lg:max-w-60">
+                    <p className="break-all font-medium">{order.orderNumber}</p>
+                    <p className="break-words text-xs text-muted-foreground">
                       {order.parent?.shippingName ?? order.user?.name ?? "কাস্টমার"}
                     </p>
                     {order.parent?.shippingAddress && (
@@ -289,7 +282,7 @@ export default async function SellerShippingPage({
                     )}
                   </div>
 
-                  <div className="grid flex-1 grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
+                  <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
                     <div className="min-w-0">
                       <p className="text-[11px] text-muted-foreground">কুরিয়ার</p>
                       <p className="truncate">{courierLabel(shipment.partner, couriers)}</p>
@@ -321,7 +314,7 @@ export default async function SellerShippingPage({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-start gap-2 xl:max-w-64 xl:justify-end">
+                  <div className="flex w-full flex-wrap items-start gap-2 rounded-xl border border-dashed border-border/70 bg-muted/30 p-3 lg:w-auto lg:max-w-72 lg:justify-end">
                     <Button asChild size="sm" variant="ghost">
                       <Link href={`/seller/shipping/track/${order.id}`}>
                         <MapPin className="size-3.5" />
@@ -344,6 +337,18 @@ export default async function SellerShippingPage({
                           কুরিয়ার আপডেট
                         </Button>
                       </form>
+                    )}
+
+                    {/* অর্ডার কনফার্ম / বাতিল — সেলার নিজে করতে পারে */}
+                    {sellerNextStatuses(order.status).includes("CONFIRMED") && (
+                      <form action={updateOrderStatusAction.bind(null, order.id, "CONFIRMED")}>
+                        <Button type="submit" size="sm" variant="default">
+                          {TRANSITION_LABELS.CONFIRMED}
+                        </Button>
+                      </form>
+                    )}
+                    {sellerNextStatuses(order.status).includes("CANCELLED") && (
+                      <CancelOrderButton orderId={order.id} />
                     )}
 
                     {!shipment.parcelId && (
@@ -382,12 +387,54 @@ export default async function SellerShippingPage({
                         প্যাকেজ ফেরত এসেছে। নতুন করে পাঠাতে হবে।
                       </p>
                     )}
+
+                    <Button asChild variant="ghost" size="sm">
+                      <Link href={`/seller/shipping/${order.id}`}>ডিটেইল</Link>
+                    </Button>
                   </div>
                 </div>
               </div>
             );
           })}
         </div>
+
+        {totalPages > 1 && (
+          <div className="mt-4 flex items-center justify-center gap-2">
+            {currentPage > 1 && (
+              <Link
+                href={`/seller/shipping?${new URLSearchParams({
+                  ...(activeStatus ? { status: activeStatus } : {}),
+                  ...(from ? { from } : {}),
+                  ...(to ? { to } : {}),
+                  ...(preselectedOrderId ? { orderId: preselectedOrderId } : {}),
+                  ...(q ? { q } : {}),
+                  page: String(currentPage - 1),
+                }).toString()}`}
+                className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted"
+              >
+                আগে
+              </Link>
+            )}
+            <span className="text-sm text-muted-foreground">
+              {currentPage} / {totalPages}
+            </span>
+            {currentPage < totalPages && (
+              <Link
+                href={`/seller/shipping?${new URLSearchParams({
+                  ...(activeStatus ? { status: activeStatus } : {}),
+                  ...(from ? { from } : {}),
+                  ...(to ? { to } : {}),
+                  ...(preselectedOrderId ? { orderId: preselectedOrderId } : {}),
+                  ...(q ? { q } : {}),
+                  page: String(currentPage + 1),
+                }).toString()}`}
+                className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted"
+              >
+                পরে
+              </Link>
+            )}
+          </div>
+        )}
       </section>
 
       <section>

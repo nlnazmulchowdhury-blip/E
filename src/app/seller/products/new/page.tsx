@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { resolveSellerProfile } from "@/lib/seller-context";
 import { SellerProductForm } from "@/components/seller/seller-product-form";
 import { Button } from "@/components/ui/button";
 
@@ -14,7 +15,7 @@ export default async function SellerNewProductPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  const profile = await prisma.sellerProfile.findUnique({ where: { userId: session.user.id } });
+  const profile = await resolveSellerProfile(session);
   if (!profile || profile.status !== "APPROVED") redirect("/access-denied");
 
   const categories = await prisma.category.findMany({ orderBy: { name: "asc" } });

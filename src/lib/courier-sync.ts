@@ -1,11 +1,12 @@
 import { prisma } from "@/lib/prisma";
 import { getDeliveryCouriers } from "@/lib/delivery-couriers";
-import { redxTrackParcel } from "@/lib/redx";
+import { redxTrackParcel, redxParcelInfo } from "@/lib/redx";
 import { appendShippingHistory } from "@/lib/seller-shipping";
 import {
   SHIPMENT_STATUS_RANK,
   isTerminalShipmentStatus,
   shipmentStatusFromCourierText,
+  redxStatusToShipmentStatus,
   type ShipmentStatus,
 } from "@/lib/shipping";
 import { ORDER_FLOW, type OrderStatus } from "@/lib/order-status";
@@ -114,10 +115,24 @@ export async function syncShipmentTracking(
     : null;
 
   let events;
+  let infoStatus: string | null = null;
   try {
     events = await redxTrackParcel(courier.apiBaseUrl, courier.apiKey, trackingId);
+    // /parcel/info থেকে status field নিই (production-এ এটি বিশ্বাসযোগ্য);
+    // sandbox-এ unreachable হলে null থাকে, তখন track messages-এ ভরসা করি
+    try {
+      const info = await redxParcelInfo(courier.apiBaseUrl, courier.apiKey, trackingId);
+      infoStatus = info.status;
+    } catch {
+      infoStatus = null;
+    }
   } catch (error) {
-    const message = error instanceof Error ? error.message : "ট্র্যাকিং আনা যায়নি";
+    const raw = error instanceof Error ? error.message : "ট্র্যাকিং আনা যায়নি";
+    // RedX স্যান্ডবক্সে ফেক/পুরোনো ট্র্যাকিং নম্বরে 404 "No parcel data found!" আসে —
+    // ব্যবহারকারীকে স্পষ্টভাবে বলি যে এই নম্বর RedX-এ নেই।
+    const message = /404|No parcel data/i.test(raw)
+      ? "এই ট্র্যাকিং নম্বর RedX-এ পাওয়া যায়নি (হয়তো পুরোনো বা ফেক নম্বর)। নতুন RedX শিপমেন্ট তৈরি করে আবার চেষ্টা করুন।"
+      : raw;
     if (historyTarget) {
       await appendShippingHistory(historyTarget.sellerId, orderId, {
         status: currentStatus,
@@ -131,6 +146,12 @@ export async function syncShipmentTracking(
   const now = new Date().toISOString();
   let nextStatus: ShipmentStatus | null = null;
   const seen = new Set<string>();
+
+  // /parcel/info থেকে পাওয়া status (production) — সর্বোচ্চ rank হিসেবে ধরি
+  const infoMapped = redxStatusToShipmentStatus(infoStatus);
+  if (infoMapped) {
+    nextStatus = infoMapped;
+  }
 
   for (const event of events) {
     const message = (event.message_bn || event.message_en || "").trim();

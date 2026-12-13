@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { toggleShopFollow } from "@/lib/actions/follow";
 import { ProductCard } from "@/components/product/product-card";
 import { ShopSortSelect } from "@/components/shop/shop-sort-select";
+import { ShopSearchInput } from "@/components/shop/shop-search-input";
 
 const PRODUCT_SORTS = ["popular", "newest", "price-low", "price-high"] as const;
 type ProductSort = (typeof PRODUCT_SORTS)[number];
@@ -65,11 +66,12 @@ export default async function ShopPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ sort?: string }>;
+  searchParams: Promise<{ sort?: string; q?: string }>;
 }) {
   const { slug } = await params;
-  const { sort: rawSort } = await searchParams;
+  const { sort: rawSort, q: rawQuery } = await searchParams;
   const sort: ProductSort = isProductSort(rawSort) ? rawSort : "popular";
+  const query = rawQuery?.trim() ?? "";
   const shop = await getShopBySlug(slug);
   const profile = shop?.sellerProfile;
 
@@ -77,7 +79,11 @@ export default async function ShopPage({
     notFound();
   }
 
-  const products = sortProducts(await getShopProducts(profile.id), sort);
+  const allProducts = await getShopProducts(profile.id);
+  const filteredProducts = query
+    ? allProducts.filter((p) => p.title.toLowerCase().includes(query.toLowerCase()))
+    : allProducts;
+  const products = sortProducts(filteredProducts, sort);
 
   const session = await auth();
   const followerCount = shop?._count?.followers ?? 0;
@@ -87,9 +93,9 @@ export default async function ShopPage({
       }))
     : false;
 
-  const totalReviews = products.reduce((s, p) => s + (p.ratingCount ?? 0), 0);
+  const totalReviews = allProducts.reduce((s, p) => s + (p.ratingCount ?? 0), 0);
   const weightedRating = totalReviews
-    ? products.reduce((s, p) => s + (p.ratingAvg ?? 0) * (p.ratingCount ?? 0), 0) / totalReviews
+    ? allProducts.reduce((s, p) => s + (p.ratingAvg ?? 0) * (p.ratingCount ?? 0), 0) / totalReviews
     : 0;
 
   const verified = Boolean(profile.verifiedAt);
@@ -228,7 +234,8 @@ export default async function ShopPage({
           <h2 className="text-xl font-bold">
             Products
           </h2>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <ShopSearchInput initial={query} />
             <span className="text-sm text-muted-foreground">Sort by:</span>
             <ShopSortSelect value={sort} />
           </div>

@@ -74,6 +74,7 @@ const _nextAuth = NextAuth({
           role: user.role,
           permissions: user.permissions as string[] | null,
           status: user.status,
+          staffSellerId: user.staffSellerId,
         };
       },
     }),

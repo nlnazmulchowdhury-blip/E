@@ -47,9 +47,17 @@ export default async function BecomeSellerPage() {
           আপনার শপ <span className="font-medium text-foreground">{profile.shop?.name}</span>{" "}
           অনুমোদনের অপেক্ষায় আছে। অ্যাডমিন অনুমোদন দিলেই আপনি সেলার প্যানেল পাবেন।
         </p>
-        <Button asChild variant="outline" className="mt-6">
-          <Link href="/">হোম পেজে ফিরুন</Link>
-        </Button>
+        <p className="mt-2 text-sm text-muted-foreground">
+          এই সময়েও আপনি লগইন করে নিজের তথ্য দেখতে ও ঠিক করতে পারবেন।
+        </p>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <Button asChild>
+            <Link href="/seller">আমার তথ্য দেখুন</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/">হোম পেজে ফিরুন</Link>
+          </Button>
+        </div>
       </div>
     );
   }

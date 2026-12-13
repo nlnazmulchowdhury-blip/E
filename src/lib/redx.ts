@@ -88,6 +88,36 @@ export async function redxCreateParcel(
   return { trackingId, parcelId: rawParcelId == null ? null : String(rawParcelId) };
 }
 
+// পার্সেলের বর্তমান অবস্থা — RedX docs: track endpoint শুধু মেসেজ দেয়,
+// status field পাওয়া যায় /parcel/info endpoint-এ। production-এ এটিই বিশ্বাসযোগ্য।
+export type RedxParcelInfo = {
+  status?: string | null;
+  tracking_id?: string;
+  [key: string]: unknown;
+};
+
+export async function redxParcelInfo(
+  baseUrl: string,
+  token: string,
+  trackingId: string
+): Promise<{ status: string | null; raw: RedxParcelInfo | null }> {
+  try {
+    const data = await redxRequest<RedxParcelInfo>(
+      baseUrl,
+      token,
+      `/parcel/info/${encodeURIComponent(trackingId)}`
+    );
+    const status =
+      (typeof data?.status === "string" && data.status.trim()) ||
+      (typeof data?.parcel_status === "string" && (data as { parcel_status?: string }).parcel_status?.trim()) ||
+      null;
+    return { status, raw: data };
+  } catch {
+    // sandbox-এ /parcel/info অনেক সময় unreachable — তাই নীরবে null ফেরত
+    return { status: null, raw: null };
+  }
+}
+
 // অর্ডার কোথায় আছে — কুরিয়ার থেকে ট্র্যাকিং টাইমলাইন
 export type RedxTrackingEvent = {
   message_en?: string;

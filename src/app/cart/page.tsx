@@ -78,6 +78,13 @@ export default async function CartPage() {
                     >
                       {item.product.title}
                     </Link>
+                    {(item.color || item.size) && (
+                      <p className="text-xs text-muted-foreground">
+                        {item.color ? `কালার: ${item.color}` : ""}
+                        {item.color && item.size ? " • " : ""}
+                        {item.size ? `সাইজ: ${item.size}` : ""}
+                      </p>
+                    )}
                     <p className="mt-1 text-sm font-semibold text-price">
                       {formatBDT(unitPrice)}
                       {unitPrice !== price && (

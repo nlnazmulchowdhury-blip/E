@@ -27,6 +27,7 @@ export const authConfig = {
         token.id = user.id;
         token.permissions = (user as { permissions?: string[] | null }).permissions ?? [];
         token.status = (user as { status?: string }).status ?? "ACTIVE";
+        token.staffSellerId = (user as { staffSellerId?: string | null }).staffSellerId ?? null;
       }
       return token;
     },
@@ -36,6 +37,7 @@ export const authConfig = {
         session.user.role = token.role as "CUSTOMER" | "SELLER" | "ADMIN" | "STAFF";
         session.user.permissions = (token.permissions as string[] | null) ?? [];
         session.user.status = token.status as string | undefined;
+        session.user.staffSellerId = (token.staffSellerId as string | null) ?? null;
       }
       return session;
     },

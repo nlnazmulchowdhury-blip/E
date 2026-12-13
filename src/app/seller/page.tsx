@@ -3,6 +3,7 @@ import { Package, PackageCheck, Clock, ShoppingBag, Wallet } from "lucide-react"
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { resolveSellerProfile } from "@/lib/seller-context";
 import { formatBDT } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,10 +28,7 @@ export default async function SellerDashboardPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  const profile = await prisma.sellerProfile.findUnique({
-    where: { userId: session.user.id },
-    include: { shop: true },
-  });
+  const profile = await resolveSellerProfile(session);
   if (!profile || profile.status !== "APPROVED" || !profile.shop) {
     redirect("/access-denied");
   }
@@ -94,7 +92,7 @@ export default async function SellerDashboardPage() {
       <div className="mb-6 flex items-center justify-between">
         <h2 className="font-semibold">সাম্প্রতিক অর্ডার</h2>
         <Button asChild variant="ghost" size="sm">
-          <Link href="/seller/orders">সব দেখুন</Link>
+          <Link href="/seller/shipping">সব দেখুন</Link>
         </Button>
       </div>
 
@@ -107,7 +105,7 @@ export default async function SellerDashboardPage() {
           {recentOrders.map((o) => (
             <Link
               key={o.id}
-              href={`/seller/orders/${o.id}`}
+              href={`/seller/shipping?orderId=${o.id}`}
               className="flex flex-wrap items-center gap-4 rounded-xl border bg-card p-4 transition-colors hover:bg-primary/5"
             >
               <div className="min-w-0 flex-1">

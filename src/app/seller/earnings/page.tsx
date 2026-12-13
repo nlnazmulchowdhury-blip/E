@@ -1,18 +1,18 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faArrowsRotate,
   faBagShopping,
-  faCalendarDays,
   faChartColumn,
   faWallet,
 } from "@fortawesome/free-solid-svg-icons";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { resolveSellerProfile } from "@/lib/seller-context";
 import { formatBDT, formatDate } from "@/lib/format";
 import { WithdrawalForm } from "@/components/seller/withdrawal-form";
+import { EarningsDateFilter } from "@/components/seller/earnings-date-filter";
 import { readVerifiedHistory } from "@/lib/payment-otp";
 import { cn } from "cn";
 
@@ -24,15 +24,6 @@ export const metadata = { title: "আয় ও ওয়ালেট" };
 const money = (value: number) => formatBDT(value).replace("৳", "৳\u2009");
 
 const DAY_MS = 86_400_000;
-
-type Period = "7d" | "30d" | "90d" | "1y";
-
-const PERIODS: { key: Period; label: string; short: string }[] = [
-  { key: "7d", label: "শেষ ৭ দিন", short: "7D" },
-  { key: "30d", label: "শেষ ৩০ দিন", short: "30D" },
-  { key: "90d", label: "শেষ ৩ মাস", short: "3M" },
-  { key: "1y", label: "শেষ ১ বছর", short: "1Y" },
-];
 
 const WD_STATUS_LABELS: Record<string, string> = {
   PENDING: "অনুমোদন অপেক্ষায়",
@@ -50,6 +41,7 @@ const METHOD_LABELS: Record<string, string> = {
 };
 
 const dayFmt = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short" });
+const dateFmt = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 const monthFmt = new Intl.DateTimeFormat("en-GB", { month: "short" });
 
 type Row = { amount: number; createdAt: Date };
@@ -69,28 +61,50 @@ function compactMoney(value: number) {
   return `৳${Math.round(value)}`;
 }
 
-/** নির্বাচিত সময়কে সমান ভাগে ভাগ করে প্রতিটি ভাগের কমিশন যোগ করা হয় */
-function buildPoints(rows: Row[], period: Period, now: Date) {
-  const count = period === "7d" ? 7 : period === "30d" ? 30 : period === "90d" ? 13 : 12;
-  const monthly = period === "1y";
-  const stepDays = period === "90d" ? 7 : 1;
+/** সময়সীমাকে কয়েকটি ভাগে ভাগ করে প্রতিটি ভাগের কমিশন যোগ করা হয় */
+function buildRangePoints(rows: Row[], start: Date, end: Date): Point[] {
+  const dayCount = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / DAY_MS));
+  const buckets: { start: number; end: number; label: string }[] = [];
 
-  const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
-
-  const buckets = Array.from({ length: count }, (_, index) => {
-    if (monthly) {
-      const start = new Date(now.getFullYear(), now.getMonth() - (count - 1 - index), 1);
-      const end = new Date(now.getFullYear(), now.getMonth() - (count - 2 - index), 1);
-      return { start: start.getTime(), end: end.getTime(), label: monthFmt.format(start) };
+  if (dayCount <= 31) {
+    const first = new Date(start);
+    first.setHours(0, 0, 0, 0);
+    const total = Math.max(1, Math.ceil((end.getTime() - first.getTime()) / DAY_MS));
+    for (let index = 0; index < total; index += 1) {
+      const from = new Date(first.getTime() + index * DAY_MS);
+      buckets.push({
+        start: from.getTime(),
+        end: from.getTime() + DAY_MS,
+        label: dayFmt.format(from),
+      });
     }
-    const start = new Date(today.getTime() - (count - 1 - index) * stepDays * DAY_MS);
-    return {
-      start: start.getTime(),
-      end: start.getTime() + stepDays * DAY_MS,
-      label: dayFmt.format(start),
-    };
-  });
+  } else if (dayCount <= 120) {
+    const first = new Date(start);
+    first.setHours(0, 0, 0, 0);
+    const total = Math.ceil(dayCount / 7);
+    for (let index = 0; index < total; index += 1) {
+      const from = new Date(first.getTime() + index * 7 * DAY_MS);
+      buckets.push({
+        start: from.getTime(),
+        end: from.getTime() + 7 * DAY_MS,
+        label: dayFmt.format(from),
+      });
+    }
+  } else {
+    let cursor = new Date(start.getFullYear(), start.getMonth(), 1);
+    while (cursor.getTime() <= end.getTime()) {
+      const next = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
+      buckets.push({ start: cursor.getTime(), end: next.getTime(), label: monthFmt.format(cursor) });
+      cursor = next;
+    }
+    if (buckets.length === 0) {
+      buckets.push({
+        start: start.getTime(),
+        end: end.getTime() + DAY_MS,
+        label: monthFmt.format(start),
+      });
+    }
+  }
 
   const values = buckets.map(() => 0);
   for (const row of rows) {
@@ -99,32 +113,7 @@ function buildPoints(rows: Row[], period: Period, now: Date) {
     if (index >= 0) values[index] += row.amount;
   }
 
-  const points: Point[] = buckets.map((bucket, index) => ({
-    label: bucket.label,
-    value: values[index],
-  }));
-  return { points, start: new Date(buckets[0].start) };
-}
-
-function changePercent(current: number, previous: number) {
-  if (previous <= 0) return current > 0 ? 100 : 0;
-  return ((current - previous) / previous) * 100;
-}
-
-function TrendPill({ value }: { value: number }) {
-  const up = value >= 0;
-  const Icon = up ? ArrowUpRight : ArrowDownRight;
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-semibold",
-        up ? "bg-emerald-100/80 text-emerald-700" : "bg-rose-100/80 text-rose-600"
-      )}
-    >
-      <Icon className="size-3" />
-      {Math.abs(value).toFixed(0)}%
-    </span>
-  );
+  return buckets.map((bucket, index) => ({ label: bucket.label, value: values[index] }));
 }
 
 function IncomeChart({ points }: { points: Point[] }) {
@@ -249,27 +238,82 @@ type Transaction = {
   status: string;
 };
 
+const isoDay = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+/** "YYYY-MM-DD" লেখা তারিখকে দিনের শুরু বা শেষ সময়ে বদলায় */
+function parseDay(value: string | undefined, edge: "start" | "end") {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return null;
+  if (edge === "end") date.setHours(23, 59, 59, 999);
+  return date;
+}
+
 export default async function SellerEarningsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ period?: string; all?: string }>;
+  searchParams: Promise<{ all?: string; from?: string; to?: string }>;
 }) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  const profile = await prisma.sellerProfile.findUnique({ where: { userId: session.user.id } });
+  const profile = await resolveSellerProfile(session);
   if (!profile || profile.status !== "APPROVED") redirect("/access-denied");
 
   const sp = await searchParams;
-  const period: Period = PERIODS.some((item) => item.key === sp.period) ? (sp.period as Period) : "30d";
   const showAll = sp.all === "1";
-  const now = new Date();
-  // ১ বছরের হিসাব আর তার আগের বছরের তুলনা — তাই ২ বছরের পুরোনো কমিশন লাগে না
-  const twoYearsAgo = new Date(now.getFullYear() - 2, now.getMonth(), now.getDate());
+
+  // অ্যাকাউন্ট খোলার দিন থেকে আজ পর্যন্ত — এর বাইরের তারিখ বাছা যায় না
+  const accountStart = new Date(profile.createdAt);
+  accountStart.setHours(0, 0, 0, 0);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  // বাছা হয়েছে এমন তারিখ — একটি দিলে ওই দিন, দুটো দিলে ওই সময়সীমা
+  const parsedFrom = parseDay(sp.from, "start");
+  const parsedTo = parseDay(sp.to, "end");
+  const validFrom =
+    parsedFrom && parsedFrom >= accountStart && parsedFrom <= today ? parsedFrom : null;
+  const validTo = parsedTo && parsedTo >= accountStart && parsedTo <= today ? parsedTo : null;
+
+  let rangeStart: Date;
+  let rangeEnd: Date;
+  if (validFrom && validTo) {
+    if (validTo < validFrom) {
+      rangeStart = new Date(validTo);
+      rangeStart.setHours(0, 0, 0, 0);
+      rangeEnd = new Date(validFrom);
+      rangeEnd.setHours(23, 59, 59, 999);
+    } else {
+      rangeStart = new Date(validFrom);
+      rangeStart.setHours(0, 0, 0, 0);
+      rangeEnd = new Date(validTo);
+      rangeEnd.setHours(23, 59, 59, 999);
+    }
+  } else if (validFrom) {
+    rangeStart = new Date(validFrom);
+    rangeStart.setHours(0, 0, 0, 0);
+    rangeEnd = new Date(validFrom);
+    rangeEnd.setHours(23, 59, 59, 999);
+  } else if (validTo) {
+    rangeStart = new Date(validTo);
+    rangeStart.setHours(0, 0, 0, 0);
+    rangeEnd = new Date(validTo);
+    rangeEnd.setHours(23, 59, 59, 999);
+  } else {
+    rangeStart = accountStart;
+    rangeEnd = new Date();
+  }
+
+  const minDay = isoDay(accountStart);
+  const maxDay = isoDay(today);
+  const fromValue = validFrom ? isoDay(validFrom) : validTo ? isoDay(validTo) : "";
+  const toValue = validTo ? isoDay(validTo) : validFrom ? isoDay(validFrom) : "";
 
   const [commissions, withdrawalList, recentCommissions, savedNumbers] = await Promise.all([
     prisma.commission.findMany({
-      where: { sellerId: profile.id, createdAt: { gte: twoYearsAgo } },
+      where: { sellerId: profile.id, createdAt: { gte: rangeStart, lte: rangeEnd } },
       select: { amount: true, createdAt: true },
     }),
     prisma.withdrawal.findMany({
@@ -277,10 +321,13 @@ export default async function SellerEarningsPage({
       orderBy: { requestedAt: "desc" },
     }),
     prisma.commission.findMany({
-      where: { sellerId: profile.id },
+      where: {
+        sellerId: profile.id,
+        createdAt: { gte: rangeStart, lte: rangeEnd },
+      },
       include: { orderItem: true },
       orderBy: { createdAt: "desc" },
-      take: 50,
+      take: 200,
     }),
     readVerifiedHistory(profile.id),
   ]);
@@ -300,28 +347,13 @@ export default async function SellerEarningsPage({
     createdAt: item.createdAt,
   }));
 
-  const { points, start } = buildPoints(rows, period, now);
-  const rangeLength = now.getTime() - start.getTime();
-  const previousStart = new Date(start.getTime() - rangeLength);
+  const points = buildRangePoints(rows, rangeStart, rangeEnd);
+  const inRange = (date: Date) => date >= rangeStart && date <= rangeEnd;
 
-  const currentRows = rows.filter((row) => row.createdAt >= start);
-  const previousRows = rows.filter(
-    (row) => row.createdAt >= previousStart && row.createdAt < start
-  );
-
-  const periodIncome = currentRows.reduce((sum, row) => sum + row.amount, 0);
-  const previousIncome = previousRows.reduce((sum, row) => sum + row.amount, 0);
+  const periodIncome = rows.reduce((sum, row) => sum + row.amount, 0);
   // টেবিলে কমিশন ও উত্তোলন দুটোই দেখানো হয় — গুনতেও দুটোই ধরা হয়
-  const rangeWithdrawals = withdrawalList.filter((item) => item.requestedAt >= start);
-  const previousWithdrawals = withdrawalList.filter(
-    (item) => item.requestedAt >= previousStart && item.requestedAt < start
-  );
-  const incomeTrend = changePercent(periodIncome, previousIncome);
-  const transactionCount = currentRows.length + rangeWithdrawals.length;
-  const countTrend = changePercent(
-    transactionCount,
-    previousRows.length + previousWithdrawals.length
-  );
+  const rangeWithdrawals = withdrawalList.filter((item) => inRange(item.requestedAt));
+  const transactionCount = rows.length + rangeWithdrawals.length;
 
   const balance = Number(profile.balance);
   const pendingWithdrawals = withdrawalList.filter(
@@ -336,11 +368,10 @@ export default async function SellerEarningsPage({
     {
       label: "মোট আয়",
       value: money(periodIncome),
-      note: "নির্বাচিত সময়ের কমিশন",
+      note: "অ্যাকাউন্ট খোলার পরের কমিশন",
       icon: faBagShopping,
       tone: "border bg-card",
       iconTone: "bg-primary/10 text-primary",
-      trend: periodIncome > 0 ? incomeTrend : null,
     },
     {
       label: "ওয়ালেট ব্যালেন্স",
@@ -349,7 +380,6 @@ export default async function SellerEarningsPage({
       icon: faWallet,
       tone: "border bg-card",
       iconTone: "bg-primary/10 text-primary",
-      trend: null,
     },
     {
       label: "উত্তোলন অনুরোধ",
@@ -358,16 +388,14 @@ export default async function SellerEarningsPage({
       icon: faArrowsRotate,
       tone: "border bg-card",
       iconTone: "bg-primary/10 text-primary",
-      trend: null,
     },
     {
       label: "মোট লেনদেন",
       value: `${transactionCount}টি`,
-      note: "নির্বাচিত সময়ে",
+      note: "অ্যাকাউন্ট খোলার পর",
       icon: faChartColumn,
       tone: "border bg-card",
       iconTone: "bg-primary/10 text-primary",
-      trend: transactionCount > 0 ? countTrend : null,
     },
   ];
 
@@ -375,26 +403,39 @@ export default async function SellerEarningsPage({
     ...recentCommissions.map((item) => ({
       id: `c-${item.id}`,
       date: item.createdAt,
-      title: item.orderItem.title,
-      meta: `অর্ডার #${item.orderId.slice(-6).toUpperCase()}`,
-      amount: Number(item.amount),
-      credit: true,
-      status: item.status === "PAID" ? "পরিশোধিত" : "পেন্ডিং",
-    })),
-    ...withdrawalList.map((item) => ({
+        title: item.orderItem.title,
+        meta: `অর্ডার #${item.orderId.slice(-6).toUpperCase()}`,
+        amount: Number(item.amount),
+        credit: true,
+        status: item.status === "PAID" ? "পরিশোধিত" : "পেন্ডিং",
+      })),
+    ...withdrawalList
+      .filter((item) => inRange(item.requestedAt))
+      .map((item) => ({
       id: `w-${item.id}`,
       date: item.requestedAt,
       title: `উত্তোলন (${METHOD_LABELS[item.method] ?? item.method})`,
       meta: `রিকোয়েস্ট #${item.id.slice(-6).toUpperCase()}`,
-      amount: Number(item.amount),
-      credit: false,
-      status: WD_STATUS_LABELS[item.status] ?? item.status,
-    })),
+        amount: Number(item.amount),
+        credit: false,
+        status: WD_STATUS_LABELS[item.status] ?? item.status,
+      })),
   ].sort((a, b) => b.date.getTime() - a.date.getTime());
 
   const visibleTransactions = showAll ? transactions : transactions.slice(0, 8);
-  const periodLabel = PERIODS.find((item) => item.key === period)?.label ?? "";
-  const listHref = period === "30d" ? "/seller/earnings" : `/seller/earnings?period=${period}`;
+  const isFullRange = !fromValue && !toValue;
+  const rangeLabel =
+    fromValue && toValue && fromValue !== toValue
+      ? `${dateFmt.format(rangeStart)} – ${dateFmt.format(rangeEnd)}`
+      : fromValue
+      ? dateFmt.format(rangeStart)
+      : `${dateFmt.format(rangeStart)} – ${dateFmt.format(rangeEnd)}`;
+  const keepQuery = new URLSearchParams();
+  if (fromValue) keepQuery.set("from", fromValue);
+  if (toValue && toValue !== fromValue) keepQuery.set("to", toValue);
+  const querySuffix = keepQuery.size ? `?${keepQuery.toString()}` : "";
+  const listHref = `/seller/earnings${querySuffix}`;
+  const showMoreHref = `${listHref}${querySuffix ? "&" : "?"}all=1`;
 
   return (
     <div className="space-y-6">
@@ -406,12 +447,10 @@ export default async function SellerEarningsPage({
           </span>
           <div>
             <h1 className="text-2xl font-bold leading-tight">Income &amp; Wallet</h1>
+            <p className="text-xs text-muted-foreground">{rangeLabel}</p>
           </div>
         </div>
-        <div className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl border bg-card px-3 py-2 text-sm font-medium">
-          <FontAwesomeIcon icon={faCalendarDays} className="size-4 text-muted-foreground" />
-          {periodLabel}
-        </div>
+        <EarningsDateFilter from={fromValue} to={toValue} minDate={minDay} maxDate={maxDay} />
       </div>
 
       {/* স্ট্যাট টাইল */}
@@ -432,10 +471,7 @@ export default async function SellerEarningsPage({
                 <p className="mt-1 whitespace-nowrap text-2xl font-bold leading-none tracking-tight tabular-nums">
                   {stat.value}
                 </p>
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  {stat.trend !== null && <TrendPill value={stat.trend} />}
-                  <span className="text-[11px] text-slate-500">{stat.note}</span>
-                </div>
+                <p className="mt-2 text-[11px] text-slate-500">{stat.note}</p>
               </div>
             </div>
           </div>
@@ -451,22 +487,7 @@ export default async function SellerEarningsPage({
                 <FontAwesomeIcon icon={faChartColumn} className="size-4 text-[#f5a623]" />
                 <h2 className="whitespace-nowrap font-semibold">আয়ের গ্রাফ</h2>
               </div>
-              <div className="flex items-center gap-1 rounded-full bg-muted p-1">
-                {PERIODS.map((item) => (
-                  <Link
-                    key={item.key}
-                    href={item.key === "30d" ? "/seller/earnings" : `/seller/earnings?period=${item.key}`}
-                    className={cn(
-                      "rounded-full px-3 py-1 text-xs font-medium transition",
-                      item.key === period
-                        ? "bg-[#f5a623] text-[#1a2b4a] shadow-sm"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {item.short}
-                  </Link>
-                ))}
-              </div>
+              <span className="text-xs text-muted-foreground">{rangeLabel}</span>
             </div>
             {periodIncome > 0 ? (
               <IncomeChart points={points} />
@@ -487,15 +508,18 @@ export default async function SellerEarningsPage({
               </div>
               {transactions.length > 8 && (
                 <Link
-                  href={showAll ? listHref : `${listHref}${listHref.includes("?") ? "&" : "?"}all=1`}
+                  href={showAll ? listHref : showMoreHref}
                   className="text-xs font-medium text-[#2563eb] hover:underline"
                 >
                   {showAll ? "কম দেখুন" : "সবকিছু দেখুন"} →
                 </Link>
               )}
             </div>
+
             {visibleTransactions.length === 0 ? (
-              <p className="px-5 pb-6 text-sm text-muted-foreground">এখনো কোনো লেনদেন হয়নি</p>
+              <p className="px-5 pb-6 text-sm text-muted-foreground">
+                {fromValue ? "এই সময়ে কোনো লেনদেন নেই" : "এখনো কোনো লেনদেন হয়নি"}
+              </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[560px] text-sm">

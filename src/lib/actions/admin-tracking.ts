@@ -18,8 +18,7 @@ export async function syncOrderTrackingAdmin(orderId: string) {
   await syncShipmentTracking(orderId);
 
   revalidatePath("/admin/orders");
-  revalidatePath("/seller/orders");
-  revalidatePath(`/seller/orders/${orderId}`);
+  revalidatePath(`/seller/shipping/${orderId}`);
   revalidatePath("/seller/shipping");
   revalidatePath("/account/orders");
 }

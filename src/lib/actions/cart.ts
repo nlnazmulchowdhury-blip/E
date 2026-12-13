@@ -31,7 +31,9 @@ export type AddToCartResult = { added: boolean; alreadyInCart: boolean };
 export async function addToCart(
   productId: string,
   quantity = 1,
-  variantId: string | null = null
+  variantId: string | null = null,
+  color: string | null = null,
+  size: string | null = null
 ): Promise<AddToCartResult> {
   const userId = await requireUser();
 
@@ -48,7 +50,7 @@ export async function addToCart(
   }
 
   const existing = await prisma.cartItem.findFirst({
-    where: { userId, productId, variantId },
+    where: { userId, productId, variantId, color, size },
   });
 
   if (existing) {
@@ -56,7 +58,14 @@ export async function addToCart(
   }
 
   await prisma.cartItem.create({
-    data: { userId, productId, variantId, quantity: Math.min(quantity, stock) },
+    data: {
+      userId,
+      productId,
+      variantId,
+      color: color || null,
+      size: size || null,
+      quantity: Math.min(quantity, stock),
+    },
   });
 
   void recordFeedback(userId, productId, "cart");

@@ -43,6 +43,8 @@ export default async function AdminLayout({
   const session = await auth();
   if (!session?.user) redirect("/login");
   if (session.user.role !== "ADMIN" && session.user.role !== "STAFF") redirect("/access-denied");
+  // সেলারের স্টাফ (staffSellerId সেট) অ্যাডমিন প্যানেলে ঢুকতে পারবে না
+  if (session.user.role === "STAFF" && session.user.staffSellerId) redirect("/access-denied");
 
   const isStaff = session.user.role === "STAFF";
   const navItems = isStaff

@@ -44,7 +44,6 @@ export default async function AdminProductsPage() {
         where: { deletedAt: null },
         include: PRODUCT_INCLUDE,
         orderBy: { createdAt: "desc" },
-        take: 20,
       }),
       prisma.product.count({ where: { deletedAt: null } }),
       prisma.category.count(),

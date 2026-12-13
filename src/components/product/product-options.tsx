@@ -1,33 +1,39 @@
 "use client";
 
-import { useState } from "react";
 import { cn } from "@/lib/utils";
 
-// গ্যালারি এই ইভেন্ট শুনে বাছাই করা কালার/সাইজের ছবি দেখায়
 const IMAGE_EVENT = "product-image-select";
 
-// প্রোডাক্ট ডিটেইল পেজে কালার ও সাইজ বাছাই — বাঁ দিকে লেবেল, ডানে অপশন।
-// অপশনের সাথে ছবি যুক্ত থাকলে ছবিটাই দেখানো হয়।
 export function ProductOptions({
   colors,
   sizes,
   colorImages = {},
   sizeImages = {},
+  selectedColor = null,
+  selectedSize = null,
+  onSelectColor,
+  onSelectSize,
 }: {
   colors: string[];
   sizes: string[];
-  /** কালার → ছবির লিংক */
   colorImages?: Record<string, string>;
-  /** সাইজ → ছবির লিংক */
   sizeImages?: Record<string, string>;
+  selectedColor?: string | null;
+  selectedSize?: string | null;
+  onSelectColor?: (value: string) => void;
+  onSelectSize?: (value: string) => void;
 }) {
-  const [color, setColor] = useState<string | null>(colors[0] ?? null);
-  const [size, setSize] = useState<string | null>(sizes[0] ?? null);
-
   if (colors.length === 0 && sizes.length === 0) return null;
 
-  function pick(value: string, image: string | undefined, setSelected: (v: string) => void) {
-    setSelected(value);
+  function pickColor(option: string) {
+    const image = colorImages[option];
+    onSelectColor?.(option);
+    if (image) window.dispatchEvent(new CustomEvent(IMAGE_EVENT, { detail: { url: image } }));
+  }
+
+  function pickSize(option: string) {
+    const image = sizeImages[option];
+    onSelectSize?.(option);
     if (image) window.dispatchEvent(new CustomEvent(IMAGE_EVENT, { detail: { url: image } }));
   }
 
@@ -39,12 +45,12 @@ export function ProductOptions({
           <div className="flex flex-wrap gap-2">
             {colors.map((option) => {
               const image = colorImages[option];
-              const selected = color === option;
+              const selected = selectedColor === option;
               return (
                 <button
                   key={option}
                   type="button"
-                  onClick={() => pick(option, image, setColor)}
+                  onClick={() => pickColor(option)}
                   aria-pressed={selected}
                   className={cn(
                     "overflow-hidden rounded-md border-2 text-xs transition-colors",
@@ -87,12 +93,12 @@ export function ProductOptions({
           <div className="flex flex-wrap gap-2">
             {sizes.map((option) => {
               const image = sizeImages[option];
-              const selected = size === option;
+              const selected = selectedSize === option;
               return (
                 <button
                   key={option}
                   type="button"
-                  onClick={() => pick(option, image, setSize)}
+                  onClick={() => pickSize(option)}
                   aria-pressed={selected}
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 transition-colors",

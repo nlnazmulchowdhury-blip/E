@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { resolveSellerProfile } from "@/lib/seller-context";
 import { stockOf } from "@/lib/inventory";
 import { SellerProductForm } from "@/components/seller/seller-product-form";
 import DeleteProductButton from "@/components/shared/delete-product-button";
@@ -31,7 +32,7 @@ export default async function SellerEditProductPage({
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  const profile = await prisma.sellerProfile.findUnique({ where: { userId: session.user.id } });
+  const profile = await resolveSellerProfile(session);
   if (!profile || profile.status !== "APPROVED") redirect("/access-denied");
 
   // Ownership চেক: অন্যের প্রোডাক্ট এডিট পেজও খোলা যাবে না

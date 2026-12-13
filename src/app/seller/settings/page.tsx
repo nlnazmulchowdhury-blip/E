@@ -1,6 +1,6 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
-import { prisma } from "@/lib/prisma";
+import { resolveSellerProfile } from "@/lib/seller-context";
 import { ShopSettingsForm } from "@/components/seller/shop-settings-form";
 
 export const dynamic = "force-dynamic";
@@ -11,10 +11,7 @@ export default async function SellerSettingsPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  const profile = await prisma.sellerProfile.findUnique({
-    where: { userId: session.user.id },
-    include: { shop: true },
-  });
+  const profile = await resolveSellerProfile(session);
   if (!profile || profile.status !== "APPROVED" || !profile.shop) {
     redirect("/access-denied");
   }

@@ -23,6 +23,7 @@ const addr = {
   division: "Dhaka",
   district: "Dhaka",
   thana: "Dhanmondi",
+  postalCode: "1209",
   addressLine: "House 12, Road 5",
   isDefault: true,
 };

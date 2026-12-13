@@ -83,6 +83,9 @@ model User {
   auditLogs     AuditLog[]
   statusChanges OrderStatusHistory[] @relation("StatusChanges")
   sellerProfile SellerProfile?
+  // সেলারের স্টাফ হলে যে সেলার প্রোফাইলের অধীনে কাজ করে
+  staffSellerId String?
+  staffSeller   SellerProfile? @relation("SellerStaff", fields: [staffSellerId], references: [id], onDelete: SetNull)
   shopFollows   ShopFollow[]
   adminRequests AdminRequest[] @relation("AdminRequestRequester")
   reviewedAdminRequests AdminRequest[] @relation("AdminRequestReviewer")
@@ -115,6 +118,7 @@ model Address {
   division    String
   district    String
   thana       String
+  postalCode  String?
   addressLine String
   isDefault   Boolean  @default(false)
   createdAt   DateTime @default(now())
@@ -129,6 +133,7 @@ model SellerProfile {
   userId          String         @unique
   user            User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   shop            Shop?
+  staffUsers      User[]         @relation("SellerStaff")
   status          SellerStatus   @default(PENDING)
   verifiedAt      DateTime?
   // অ্যাডমিন আবেদন বাতিল করলে কারণ — ইউজার /become-seller-এ দেখে
@@ -319,6 +324,8 @@ model CartItem {
   product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
   variantId String?
   variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  color     String?
+  size      String?
   quantity  Int             @default(1)
   createdAt DateTime        @default(now())
   updatedAt DateTime        @updatedAt
@@ -399,6 +406,8 @@ model OrderItem {
   variantId   String?
   variantName String?
   variantSku  String?
+  color       String?
+  size        String?
   sellerId    String?
   seller      SellerProfile? @relation(fields: [sellerId], references: [id])
   commission  Commission?

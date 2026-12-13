@@ -97,14 +97,14 @@ describe("AddToCartButton", () => {
   it("সাধারণ মোডে addToCart কল করে, redirect করে না", async () => {
     render(<AddToCartButton productId="p1" quantity={2} />);
     fireEvent.click(screen.getByRole("button", { name: /কার্টে যোগ করুন/ }));
-    await waitFor(() => expect(mockAddToCart).toHaveBeenCalledWith("p1", 2));
+    await waitFor(() => expect(mockAddToCart).toHaveBeenCalledWith("p1", 2, null, null, null));
     expect(mockPush).not.toHaveBeenCalled();
   });
 
   it("buyNow মোডে addToCart-এর পর /checkout-এ যায়", async () => {
     render(<AddToCartButton productId="p1" quantity={3} buyNow />);
     fireEvent.click(screen.getByRole("button", { name: /এখনই কিনুন/ }));
-    await waitFor(() => expect(mockAddToCart).toHaveBeenCalledWith("p1", 3));
+    await waitFor(() => expect(mockAddToCart).toHaveBeenCalledWith("p1", 3, null, null, null));
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/checkout"));
   });
 });

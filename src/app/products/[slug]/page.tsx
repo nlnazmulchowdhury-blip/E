@@ -11,7 +11,7 @@ import { StarRating } from "@/components/product/star-rating";
 import { ProductCard } from "@/components/product/product-card";
 import { ProductGallery } from "@/components/product/product-gallery";
 import { ProductActions } from "@/components/product/product-actions";
-import { ProductOptions } from "@/components/product/product-options";
+import { ProductPurchasePanel } from "@/components/product/product-purchase-panel";
 import { OrderContactButtons } from "@/components/product/order-contact-buttons";
 import { SellerCard } from "@/components/product/seller-card";
 import { ReviewForm } from "@/components/product/review-form";
@@ -88,7 +88,7 @@ export default async function ProductPage({
         />
 
         {/* Info */}
-        <div className="space-y-1.5 md:space-y-4">
+        <div className="space-y-3 rounded-2xl border bg-card p-4 shadow-sm md:space-y-5 md:p-6">
           <div>
             <h1 className="text-xl font-bold leading-7 md:mt-1 md:text-3xl md:leading-9">
               {product.title}
@@ -119,18 +119,15 @@ export default async function ProductPage({
             </p>
           </div>
 
-          <ProductOptions
-            colors={product.colors}
-            sizes={product.sizes}
-            colorImages={optionImages.colors ?? {}}
-            sizeImages={optionImages.sizes ?? {}}
-          />
-
-          <ProductActions
+          <ProductPurchasePanel
             productId={product.id}
             outOfStock={outOfStock}
             stock={stock}
             initialWishlisted={!!wishlisted}
+            colors={product.colors}
+            sizes={product.sizes}
+            colorImages={optionImages.colors ?? {}}
+            sizeImages={optionImages.sizes ?? {}}
           />
 
           <OrderContactButtons title={product.title} slug={product.slug} />
@@ -138,7 +135,7 @@ export default async function ProductPage({
 
           <Separator />
 
-          <div>
+          <div className="rounded-xl bg-muted/30 p-4">
             <h2 className="mb-2 font-semibold">প্রোডাক্ট বিবরণ</h2>
             <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
               {product.description}

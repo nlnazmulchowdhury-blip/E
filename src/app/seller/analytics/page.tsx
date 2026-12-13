@@ -9,7 +9,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
+import { resolveSellerProfile } from "@/lib/seller-context";
 import { formatBDT } from "@/lib/format";
 import {
   ANALYTICS_RANGES,
@@ -44,10 +44,7 @@ export default async function SellerAnalyticsPage({
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  const profile = await prisma.sellerProfile.findUnique({
-    where: { userId: session.user.id },
-    include: { shop: true },
-  });
+  const profile = await resolveSellerProfile(session);
   if (!profile || profile.status !== "APPROVED" || !profile.shop) {
     redirect("/access-denied");
   }
@@ -340,12 +337,6 @@ export default async function SellerAnalyticsPage({
                 <p className="mt-1 font-semibold">{analytics.ordersPerCustomer.toFixed(2)}টি</p>
               </div>
             </div>
-
-            <p className="mt-4 text-xs text-muted-foreground">
-              কনভার্সন রেট = সফলভাবে ডেলিভার হওয়া অর্ডার ÷ নির্বাচিত সময়ের মোট অর্ডার। Visitor হলো
-              নির্বাচিত সময়ে অর্ডার করা ইউনিক কাস্টমার সংখ্যা — লাইভ সাইট-ভিজিট (পেজ ভিউ) ট্র্যাকিং
-              এখনো সংযুক্ত নয়, তাই ব্রাউজার ভিজিটর এখানে দেখানো হয় না।
-            </p>
           </section>
         </div>
       </div>

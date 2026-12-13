@@ -12,6 +12,11 @@ const addressSchema = z.object({
   division: z.string().min(2, "বিভাগ দিন").trim(),
   district: z.string().min(2, "জেলা দিন").trim(),
   thana: z.string().min(2, "থানা/উপজেলা দিন").trim(),
+  postalCode: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || /^[0-9]{4}$/.test(v), "৪ সংখ্যার পোস্টাল কোড দিন")
+    .transform((v) => (v === "" ? null : v)),
   addressLine: z.string().min(5, "সম্পূর্ণ ঠিকানা লিখুন").trim(),
 });
 
@@ -25,6 +30,7 @@ export type AddressState = {
     division: string;
     district: string;
     thana: string;
+    postalCode: string | null;
     addressLine: string;
     isDefault: boolean;
   };
@@ -45,6 +51,7 @@ export async function addAddressAction(
     division: formData.get("division"),
     district: formData.get("district"),
     thana: formData.get("thana"),
+    postalCode: formData.get("postalCode"),
     addressLine: formData.get("addressLine"),
   });
 
@@ -85,6 +92,7 @@ export async function updateAddressAction(
     division: formData.get("division"),
     district: formData.get("district"),
     thana: formData.get("thana"),
+    postalCode: formData.get("postalCode"),
     addressLine: formData.get("addressLine"),
   });
 

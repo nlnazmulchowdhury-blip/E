@@ -44,7 +44,7 @@ export const SHIPMENT_STATUSES = [
 export type ShipmentStatus = (typeof SHIPMENT_STATUSES)[number];
 
 export const SHIPMENT_STATUS_LABELS: Record<ShipmentStatus, string> = {
-  PENDING: "শিপমেন্ট তৈরি — পিকআপের অপেক্ষায়",
+  PENDING: "পিকআপের অপেক্ষায়",
   PICKED_UP: "কুরিয়ার পিকআপ করেছে",
   IN_TRANSIT: "পথে আছে",
   OUT_FOR_DELIVERY: "ডেলিভারির জন্য বেরিয়েছে",
@@ -81,6 +81,35 @@ export function shipmentStatusFromCourierText(text: string): ShipmentStatus | nu
     return "IN_TRANSIT";
   }
   if (has("created", "placed", "তৈরি", "প্লেস", "booking", "বুক")) return "PENDING";
+  return null;
+}
+
+// RedX-এর /parcel/info endpoint থেকে পাওয়া status কোড → আমাদের ShipmentStatus
+// RedX status: pickup_pending, pickup_requested, pickup_assigned, pending,
+// picked_up, pickup_done, received_at_hub, in_transit, delivery-in-progress,
+// delivered, returned, failed, refused ইত্যাদি
+export function redxStatusToShipmentStatus(status: string | null | undefined): ShipmentStatus | null {
+  if (!status) return null;
+  const value = status.toLowerCase().replace(/[-_\s]+/g, "");
+  if (value.includes("deliver")) return "DELIVERED";
+  if (value.includes("return")) return "RETURNED";
+  if (value.includes("fail") || value.includes("refuse")) return "DELIVERY_FAILED";
+  if (value.includes("outfordelivery") || value.includes("deliveryinprogress")) {
+    return "OUT_FOR_DELIVERY";
+  }
+  if (value.includes("intransit") || value.includes("receivedathub") || value.includes("hub")) {
+    return "IN_TRANSIT";
+  }
+  if (value.includes("pickedup") || value.includes("pickupdone")) return "PICKED_UP";
+  if (
+    value.includes("pickup") ||
+    value.includes("pending") ||
+    value.includes("created") ||
+    value.includes("placed") ||
+    value.includes("booking")
+  ) {
+    return "PENDING";
+  }
   return null;
 }
 

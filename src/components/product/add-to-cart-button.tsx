@@ -20,6 +20,8 @@ export function AddToCartButton({
   fullWidth = false,
   className,
   quantity = 1,
+  color = null,
+  size = null,
   buyNow = false,
   label = "কার্টে যোগ করুন",
   toastMessage = "কার্টে যোগ হয়েছে",
@@ -33,6 +35,8 @@ export function AddToCartButton({
   fullWidth?: boolean;
   className?: string;
   quantity?: number;
+  color?: string | null;
+  size?: string | null;
   buyNow?: boolean;
   label?: string;
   toastMessage?: string;
@@ -48,7 +52,7 @@ export function AddToCartButton({
   function handleAdd() {
     startTransition(async () => {
       try {
-        const result = await addToCart(productId, quantity);
+        const result = await addToCart(productId, quantity, null, color, size);
         if (buyNow) {
           router.push("/checkout");
           return;

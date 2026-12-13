@@ -248,6 +248,15 @@ export default async function OrderDetailPage({
   const stage = STAGE_BY_STATUS[order.status] ?? 0;
   const completedSteps = closed ? 0 : stage + 1;
   const banner = trackingBanner(order.status);
+  // বাতিলের কারণ — সেলার/কাস্টমার যে নোট দিয়েছে, সেটি সাব-অর্ডারের হিস্ট্রিতে থাকে
+  const cancelReason =
+    order.status === "CANCELLED"
+      ? order.subOrders
+          .flatMap((sub) => sub.statusHistory)
+          .filter((h) => h.toStatus === "CANCELLED" && h.note?.trim())
+          .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0]
+          ?.note?.trim() ?? null
+      : null;
   const statusLabel = ORDER_STATUS_LABELS[order.status as OrderStatus] ?? order.status;
   const canCancel = ["PENDING", "CONFIRMED"].includes(order.status);
 
@@ -360,7 +369,9 @@ export default async function OrderDetailPage({
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className={`text-xs font-bold ${banner.tone.title}`}>{banner.title}</p>
-                  <p className={`text-[11px] leading-snug ${banner.tone.text}`}>{banner.text}</p>
+                  <p className={`text-[11px] leading-snug ${banner.tone.text}`}>
+                    {cancelReason ? `কারণ: ${cancelReason}` : banner.text}
+                  </p>
                 </div>
                 {banner.emoji && <span className="text-2xl">{banner.emoji}</span>}
               </div>

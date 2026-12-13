@@ -46,7 +46,7 @@ describe("addToCart", () => {
 
     expect(result).toEqual({ added: true, alreadyInCart: false });
     expect(mocks.prisma.cartItem.create).toHaveBeenCalledWith({
-      data: { userId: "u-1", productId: "p-1", variantId: null, quantity: 2 },
+      data: { userId: "u-1", productId: "p-1", variantId: null, quantity: 2, color: null, size: null },
     });
   });
 

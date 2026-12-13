@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { resolveSellerProfile } from "@/lib/seller-context";
 import { sellerApplicationSchema, productSchema, withdrawalSchema } from "@/lib/validation";
 import { slugify, formatBDT } from "@/lib/format";
 import { clearPaymentOtp, consumePaymentOtp, createPaymentOtp, PAYMENT_METHODS, readVerifiedHistory, removeSavedNumber, replaceSavedNumber, type PaymentMethod } from "@/lib/payment-otp";
@@ -20,10 +21,7 @@ async function requireSeller() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
 
-  const profile = await prisma.sellerProfile.findUnique({
-    where: { userId: session.user.id },
-    include: { shop: true },
-  });
+  const profile = await resolveSellerProfile(session);
 
   if (
     !profile ||
@@ -127,6 +125,88 @@ export async function applyForSeller(
 
   revalidatePath("/become-seller");
   return { message: "আবেদন জমা হয়েছে — অ্যাডমিন অনুমোদন দিলেই সেলার প্যানেল পাবেন" };
+}
+
+// অনুমোদনের অপেক্ষায় থাকা সেলারও নিজের তথ্য দেখতে ও ঠিক করতে পারে।
+// প্যানেলের বাকি কাজ (প্রোডাক্ট, অর্ডার, টাকা) তখনো APPROVED-এর জন্য অপেক্ষা করে।
+async function requirePendingSeller() {
+  const session = await auth();
+  if (!session?.user?.id) redirect("/login?callbackUrl=/seller");
+
+  const profile = await resolveSellerProfile(session);
+  if (!profile || profile.deletedAt || profile.status !== "PENDING" || !profile.shop) {
+    redirect("/access-denied");
+  }
+
+  return { userId: session.user.id, profile, shop: profile.shop };
+}
+
+/** যাচাইয়ের আগে সেলার নিজের দেওয়া তথ্য আপডেট করে */
+export async function updateSellerVerificationInfo(
+  _prevState: SellerState,
+  formData: FormData
+): Promise<SellerState> {
+  const { userId, profile, shop } = await requirePendingSeller();
+
+  const parsed = sellerApplicationSchema
+    .pick({
+      shopName: true,
+      description: true,
+      phone: true,
+      address: true,
+      bankName: true,
+      bankAccountName: true,
+      bankAccountNo: true,
+      bkashNumber: true,
+    })
+    .safeParse({
+      shopName: formData.get("shopName"),
+      description: formData.get("description"),
+      phone: formData.get("phone") || "",
+      address: formData.get("address") || "",
+      bankName: formData.get("bankName") || "",
+      bankAccountName: formData.get("bankAccountName") || "",
+      bankAccountNo: formData.get("bankAccountNo") || "",
+      bkashNumber: formData.get("bkashNumber") || "",
+    });
+
+  if (!parsed.success) {
+    return { errors: parsed.error.flatten().fieldErrors, message: "ফর্মে ভুল আছে" };
+  }
+
+  const d = parsed.data;
+  const slug = slugify(d.shopName);
+  const slugTaken = await prisma.shop.findUnique({ where: { slug } });
+  if (slugTaken && slugTaken.id !== shop.id) {
+    return { errors: { shopName: ["এই নামে শপ আগে থেকেই আছে — অন্য নাম দিন"] } };
+  }
+
+  await prisma.shop.update({
+    where: { id: shop.id },
+    data: {
+      name: d.shopName,
+      slug,
+      description: d.description,
+      address: d.address || null,
+    },
+  });
+
+  await prisma.sellerProfile.update({
+    where: { id: profile.id },
+    data: {
+      bankName: d.bankName || null,
+      bankAccountName: d.bankAccountName || null,
+      bankAccountNo: d.bankAccountNo || null,
+      bkashNumber: d.bkashNumber || null,
+    },
+  });
+
+  if (d.phone) {
+    await prisma.user.update({ where: { id: userId }, data: { phone: d.phone } });
+  }
+
+  revalidatePath("/seller");
+  return { message: "তথ্য সেভ হয়েছে — অ্যাডমিন যাচাই করে অনুমোদন দেবেন" };
 }
 
 export async function updateShopSettings(

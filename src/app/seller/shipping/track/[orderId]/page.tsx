@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { resolveSellerProfile } from "@/lib/seller-context";
 import { formatBDT, formatDate } from "@/lib/format";
 import { getSellerShippingMeta } from "@/lib/seller-shipping";
 import { courierLabel, SHIPMENT_STATUS_LABELS, type ShipmentStatus } from "@/lib/shipping";
@@ -39,10 +40,7 @@ export default async function SellerShipmentTrackingPage({
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  const profile = await prisma.sellerProfile.findUnique({
-    where: { userId: session.user.id },
-    include: { shop: true },
-  });
+  const profile = await resolveSellerProfile(session);
   if (!profile || profile.status !== "APPROVED" || !profile.shop) {
     redirect("/access-denied");
   }

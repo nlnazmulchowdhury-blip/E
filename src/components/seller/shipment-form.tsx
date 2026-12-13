@@ -89,7 +89,11 @@ export function ShipmentForm({
             id="shipment-partner"
             name="partner"
             required
-            defaultValue={couriers[0]?.id ?? ""}
+            defaultValue={
+              couriers.find((courier) => courier.id === "REDX" && courier.hasApiKey)?.id ??
+              couriers[0]?.id ??
+              ""
+            }
             className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
           >
             {couriers.length === 0 && <option value="">— কোনো কুরিয়ার নেই —</option>}

@@ -13,6 +13,7 @@ import {
 import { approveProduct, rejectProduct, setProductStatus, deleteProduct } from "@/lib/actions/admin";
 import SellerRejectButton from "@/components/admin/seller-reject-button";
 import SellerDeleteButton from "@/components/admin/seller-delete-button";
+import { OpenSellerPanelButton } from "@/components/admin/seller-panel-buttons";
 import DeleteProductInline from "@/components/admin/delete-product-inline";
 import { SellerRateForm } from "@/components/admin/commission-forms";
 import { Button } from "@/components/ui/button";
@@ -149,6 +150,10 @@ export default async function AdminSellerDetailPage({ params }: { params: Promis
 
         {/* কন্ট্রোল */}
         <div className="flex flex-wrap justify-end gap-2">
+          {/* অ্যাডমিন এই বাটন দিয়ে সেলারের পুরো প্যানেল খুলে সব কিছু ম্যানেজ করতে পারে */}
+          {!isDeleted && seller.status === "APPROVED" && (
+            <OpenSellerPanelButton sellerId={seller.id} />
+          )}
           {isDeleted ? (
             <form action={reactivateSeller.bind(null, seller.id)}>
               <Button type="submit" size="sm" variant="outline">

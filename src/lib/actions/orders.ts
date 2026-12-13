@@ -50,8 +50,7 @@ async function restoreStock(
 
 function revalidateOrder(orderId: string, parentId?: string, sellerId?: string | null) {
   revalidatePath("/admin/orders");
-  revalidatePath("/seller/orders");
-  revalidatePath(`/seller/orders/${orderId}`);
+  revalidatePath(`/seller/shipping/${orderId}`);
   revalidatePath("/seller/shipping");
   revalidatePath(`/seller/shipping/track/${orderId}`);
   revalidatePath("/account/orders");
@@ -63,12 +62,13 @@ function revalidateOrder(orderId: string, parentId?: string, sellerId?: string |
 
 /**
  * স্ট্যাটাস বদলানোর একমাত্র সার্ভার অ্যাকশন।
- * সেলার কেবল CONFIRMED, PROCESSING, PACKED, CANCELLED করতে পারে।
+ * সেলার কেবল CONFIRMED, PROCESSING, CANCELLED করতে পারে; বাতিল শুধু Pending/Confirmed-এ (ছবির নিয়ম)।
  * SHIPPED/DELIVERED/RETURNED/REFUNDED সেলারের জন্য বন্ধ — এগুলো কুরিয়ার সিঙ্ক বা অ্যাডমিন করে।
  */
 export async function updateOrderStatus(orderId: string, status: string, reason?: string) {
   const user = await sessionUser();
-  const isAdmin = user.role === "ADMIN" || user.role === "STAFF";
+  const isSellerStaff = user.role === "STAFF" && Boolean(user.staffSellerId);
+  const isAdmin = user.role === "ADMIN" || (user.role === "STAFF" && !isSellerStaff);
 
   const order = await prisma.order.findUnique({
     where: { id: orderId },
@@ -77,7 +77,10 @@ export async function updateOrderStatus(orderId: string, status: string, reason?
   if (!order || !order.parentId) return; // শুধু সাব-অর্ডারের স্ট্যাটাস বদলায়
 
   if (!isAdmin) {
-    const seller = await prisma.sellerProfile.findUnique({ where: { userId: user.id } });
+    let seller = await prisma.sellerProfile.findUnique({ where: { userId: user.id } });
+    if (!seller && user.staffSellerId) {
+      seller = await prisma.sellerProfile.findUnique({ where: { id: user.staffSellerId } });
+    }
     if (!seller || order.sellerId !== seller.id) redirect("/login");
 
     // সেলারের অনুমতি ছাড়া কোনো স্ট্যাটাস বসবে না
@@ -107,6 +110,14 @@ export async function updateOrderStatus(orderId: string, status: string, reason?
 // ফর্মের action-এ ব্যবহারের জন্য (bind করা স্ট্যাটাস, কোনো অতিরিক্ত ইনপুট নেই)
 export async function updateOrderStatusAction(orderId: string, status: string) {
   await updateOrderStatus(orderId, status);
+}
+
+// সেলার বাতিলের কারণ লিখে অর্ডার বাতিল করে — কারণ হিস্ট্রিতে জমা থাকে
+export async function cancelOrderWithReason(orderId: string, reason: string) {
+  const note = (reason ?? "").trim();
+  // কমপক্ষে ১০ অক্ষরের কারণ থাকলে তবেই বাতিল হয়
+  if (note.replace(/\s/g, "").length < 10) return;
+  await updateOrderStatus(orderId, "CANCELLED", note);
 }
 
 export async function cancelOrder(parentOrderId: string) {

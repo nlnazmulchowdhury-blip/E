@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Prisma } from "@prisma/client";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { resolveSellerProfile } from "@/lib/seller-context";
 import {
   generateTrackingCode,
   shipmentStatusFromCourierText,
@@ -37,10 +38,7 @@ async function requireSeller() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
 
-  const profile = await prisma.sellerProfile.findUnique({
-    where: { userId: session.user.id },
-    include: { shop: true },
-  });
+  const profile = await resolveSellerProfile(session);
 
   if (!profile || profile.status !== "APPROVED" || profile.deletedAt || !profile.shop) {
     redirect("/access-denied");
@@ -222,9 +220,12 @@ export async function saveSellerShipment(
   if (canRequestPickup) {
     let pickup: { trackingId?: string; parcelId?: string | null; error?: string };
     try {
+      console.log("[redx] createRedxPickup start", { orderId, partner: courier.id, weight });
       pickup = await createRedxPickup(courier, order, weight);
+      console.log("[redx] createRedxPickup result", pickup);
     } catch (e) {
       pickup = { error: e instanceof Error ? e.message : "কুরিয়ার পার্সেল তৈরি করেনি" };
+      console.error("[redx] createRedxPickup threw", e);
     }
     if (pickup.error || !pickup.trackingId) {
       return {
@@ -318,7 +319,6 @@ export async function packOrderForPickup(orderId: string) {
 
   await updateOrderStatus(orderId, "PACKED");
 
-  revalidatePath("/seller/orders");
   revalidatePath("/seller/shipping");
   redirect(`/seller/shipping?orderId=${orderId}`);
 }
@@ -535,7 +535,6 @@ export async function refreshShipmentTracking(orderId: string) {
 
   revalidatePath("/seller/shipping");
   revalidatePath(`/seller/shipping/track/${orderId}`);
-  revalidatePath(`/seller/orders/${orderId}`);
-  revalidatePath("/seller/orders");
+  revalidatePath(`/seller/shipping/${orderId}`);
   revalidatePath("/admin/orders");
 }

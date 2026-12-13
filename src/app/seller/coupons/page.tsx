@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { BarChart3, Clock3, Ticket, TicketCheck, TicketX } from "lucide-react";
 import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
+import { resolveSellerProfile } from "@/lib/seller-context";
 import { formatBDT, formatDate } from "@/lib/format";
 import {
   COUPON_STATUS_LABELS,
@@ -98,10 +98,7 @@ export default async function SellerCouponsPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  const profile = await prisma.sellerProfile.findUnique({
-    where: { userId: session.user.id },
-    include: { shop: true },
-  });
+  const profile = await resolveSellerProfile(session);
   if (!profile || profile.status !== "APPROVED" || !profile.shop) {
     redirect("/access-denied");
   }

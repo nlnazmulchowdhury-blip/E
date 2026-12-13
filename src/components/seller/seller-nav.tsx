@@ -5,7 +5,6 @@ import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
   Package,
-  ShoppingBag,
   BarChart3,
   Wallet,
   Users,
@@ -27,7 +26,6 @@ const NAV_ITEMS = [
   { href: "/seller/shop", label: "My Shop", icon: Store },
   { href: "/seller", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { href: "/seller/products", label: "Products", icon: Package },
-  { href: "/seller/orders", label: "Orders", icon: ShoppingBag },
   { href: "/seller/shipping", label: "Shipping", icon: Truck },
   { href: "/seller/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/seller/earnings", label: "Income & Wallet", icon: Wallet },
