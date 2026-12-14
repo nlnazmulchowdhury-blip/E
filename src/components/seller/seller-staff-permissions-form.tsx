@@ -1,12 +1,13 @@
 "use client";
 
 import { useActionState } from "react";
+import { useTranslations } from "next-intl";
 import {
   deleteSellerStaff,
   updateSellerStaffPermissions,
   type SellerStaffState,
 } from "@/lib/actions/seller-staff";
-import { STAFF_PERMISSION_KEYS, STAFF_PERMISSION_LABELS } from "@/lib/staff-permissions";
+import { STAFF_PERMISSION_KEYS } from "@/lib/staff-permissions";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 
@@ -18,6 +19,9 @@ export type SellerStaffCard = {
 };
 
 export function SellerStaffPermissionsForm({ staff }: { staff: SellerStaffCard }) {
+  const t = useTranslations("SellerCommon");
+  const tPerm = useTranslations("StaffPermission");
+  const tForm = useTranslations("SellerStaffForm");
   const [state, formAction, pending] = useActionState<SellerStaffState, FormData>(
     updateSellerStaffPermissions.bind(null, staff.id),
     {}
@@ -37,7 +41,7 @@ export function SellerStaffPermissionsForm({ staff }: { staff: SellerStaffCard }
         </div>
         <form action={delAction}>
           <Button type="submit" variant="destructive" size="sm" disabled={delPending}>
-            {delPending ? "ডিলিট হচ্ছে..." : "ডিলিট"}
+            {delPending ? t("deleting") : t("delete")}
           </Button>
         </form>
       </div>
@@ -51,7 +55,7 @@ export function SellerStaffPermissionsForm({ staff }: { staff: SellerStaffCard }
                 className="size-4"
                 defaultChecked={current.includes(key)}
               />
-              {STAFF_PERMISSION_LABELS[key]}
+              {tPerm(key)}
             </label>
           ))}
         </div>
@@ -60,7 +64,7 @@ export function SellerStaffPermissionsForm({ staff }: { staff: SellerStaffCard }
           <p className="text-xs text-destructive">{state.errors.permissions[0]}</p>
         )}
         <Button type="submit" size="sm" disabled={pending}>
-          {pending ? "সেভ হচ্ছে..." : "পারমিশন সেভ করুন"}
+          {pending ? t("saving") : tForm("savePermissions")}
         </Button>
       </form>
       {delState.message && <p className="text-sm text-green-600">{delState.message}</p>}

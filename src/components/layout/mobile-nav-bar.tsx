@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Home, LayoutGrid, Search, ShoppingCart, User, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +19,7 @@ export function MobileNavBar({
   accountHref: string;
 }) {
   const pathname = usePathname();
+  const t = useTranslations("Common");
   const [menuOpen, setMenuOpen] = useState(false);
 
   const linkClass = (active: boolean) =>
@@ -60,12 +62,12 @@ export function MobileNavBar({
 
       <nav
         className="fixed inset-x-0 bottom-0 z-50 bg-primary pb-[env(safe-area-inset-bottom)] md:hidden"
-        aria-label="মোবাইল নেভিগেশন"
+        aria-label={t("mobileNav")}
       >
         <div className="mx-auto grid max-w-md grid-cols-5 px-1 py-1">
           <Link href="/" className={linkClass(pathname === "/")}>
             <Home className="size-5" />
-            হোম
+            {t("home")}
           </Link>
           <button
             type="button"
@@ -73,7 +75,7 @@ export function MobileNavBar({
             className={cn(linkClass(menuOpen), "cursor-pointer")}
           >
             <LayoutGrid className="size-5" />
-            মেনু
+            {t("menu")}
           </button>
           <button
             type="button"
@@ -90,21 +92,21 @@ export function MobileNavBar({
                 </span>
               )}
             </span>
-            কার্ট
+            {t("cart")}
           </button>
           <Link
             href="/search"
             className={linkClass(pathname.startsWith("/search"))}
           >
             <Search className="size-5" />
-            সার্চ
+            {t("search")}
           </Link>
           <Link
             href={accountHref}
             className={linkClass(pathname.startsWith("/account"))}
           >
             <User className="size-5" />
-            অ্যাকাউন্ট
+            {t("account")}
           </Link>
         </div>
       </nav>

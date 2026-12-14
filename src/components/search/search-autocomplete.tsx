@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FolderTree, Loader2, Search, TrendingUp } from "lucide-react";
@@ -23,8 +25,8 @@ type Suggestions = {
 const EMPTY: Suggestions = { products: [], categories: [], queries: [] };
 
 export function SearchAutocomplete({
-  placeholder = "প্রোডাক্ট খুঁজুন...",
-  ariaLabel = "সার্চ",
+  placeholder,
+  ariaLabel,
   defaultValue,
   className,
 }: {
@@ -33,6 +35,7 @@ export function SearchAutocomplete({
   defaultValue?: string;
   className?: string;
 }) {
+  const t = useTranslations("Common");
   const router = useRouter();
   const rootRef = useRef<HTMLFormElement>(null);
   const listId = useId();
@@ -152,8 +155,8 @@ export function SearchAutocomplete({
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder={placeholder}
-          aria-label={ariaLabel}
+          placeholder={placeholder ?? t("searchPlaceholder")}
+          aria-label={ariaLabel ?? t("search")}
           autoComplete="off"
           role="combobox"
           aria-expanded={showDropdown}

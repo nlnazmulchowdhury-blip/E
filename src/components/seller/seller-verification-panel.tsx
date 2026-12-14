@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useActionState } from "react";
 import { Clock, Store, ShieldCheck } from "lucide-react";
 import { updateSellerVerificationInfo, type SellerState } from "@/lib/actions/seller";
@@ -25,6 +26,7 @@ export function SellerVerificationPanel({
   };
   email: string | null;
 }) {
+  const t = useTranslations("SellerShopForm");
   const [state, formAction, pending] = useActionState<SellerState, FormData>(
     updateSellerVerificationInfo,
     {}
@@ -40,7 +42,7 @@ export function SellerVerificationPanel({
           <div className="min-w-0">
             <h1 className="text-xl font-bold">{shop.name}</h1>
             <p className="text-sm text-muted-foreground">
-              {email ? `${email} দিয়ে লগইন আছেন` : "লগইন সফল হয়েছে"}
+              {email ? t("loggedInWith", { email }) : t("loggedIn")}
             </p>
           </div>
         </div>
@@ -48,34 +50,33 @@ export function SellerVerificationPanel({
         <div className="mt-5 flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
           <Clock className="size-4 shrink-0" />
           <p>
-            <span className="font-semibold">তথ্য যাচাই চলছে।</span> অ্যাডমিন আপনার তথ্য দেখে
-            অনুমোদন দিলে প্রোডাক্ট, অর্ডার ও আয়ের সব অংশ খুলে যাবে।
+            <span className="font-semibold">{t("verifyingTitle")}</span> {t("verifyingBody")}
           </p>
         </div>
 
         <div className="mt-4 grid gap-2 text-sm text-muted-foreground">
           <p className="flex items-center gap-2">
-            <ShieldCheck className="size-4 text-emerald-600" /> লগইন সম্পন্ন
+            <ShieldCheck className="size-4 text-emerald-600" /> {t("loginDone")}
           </p>
           <p className="flex items-center gap-2">
-            <Clock className="size-4 text-amber-600" /> তথ্য যাচাই — অ্যাডমিনের কাজ
+            <Clock className="size-4 text-amber-600" /> {t("verifyingStep")}
           </p>
           <p className="flex items-center gap-2">
-            <Store className="size-4" /> অনুমোদনের পরে সেলার প্যানেল
+            <Store className="size-4" /> {t("panelAfter")}
           </p>
         </div>
       </div>
 
       <form action={formAction} className="space-y-5 rounded-xl border bg-card p-6">
         <div>
-          <h2 className="font-semibold">আপনার তথ্য</h2>
+          <h2 className="font-semibold">{t("yourInfo")}</h2>
           <p className="text-sm text-muted-foreground">
-            ভুল থাকলে ঠিক করে সেভ করুন। যাচাইয়ের সময় এই তথ্যই দেখা হবে।
+            {t("yourInfoHint")}
           </p>
         </div>
 
         <div>
-          <Label htmlFor="shopName">শপের নাম *</Label>
+          <Label htmlFor="shopName">{t("shopName")}</Label>
           <Input id="shopName" name="shopName" defaultValue={shop.name} />
           {state.errors?.shopName && (
             <p className="mt-1 text-xs text-destructive">{state.errors.shopName[0]}</p>
@@ -83,7 +84,7 @@ export function SellerVerificationPanel({
         </div>
 
         <div>
-          <Label htmlFor="description">শপের বিবরণ *</Label>
+          <Label htmlFor="description">{t("shopDescription")}</Label>
           <Textarea
             id="description"
             name="description"
@@ -96,7 +97,7 @@ export function SellerVerificationPanel({
         </div>
 
         <div>
-          <Label htmlFor="phone">মোবাইল নম্বর (ঐচ্ছিক)</Label>
+          <Label htmlFor="phone">{t("phone")}</Label>
           <Input id="phone" name="phone" defaultValue={shop.phone ?? ""} placeholder="01XXXXXXXXX" />
           {state.errors?.phone && (
             <p className="mt-1 text-xs text-destructive">{state.errors.phone[0]}</p>
@@ -104,7 +105,7 @@ export function SellerVerificationPanel({
         </div>
 
         <div>
-          <Label htmlFor="address">শপের ঠিকানা (ঐচ্ছিক)</Label>
+          <Label htmlFor="address">{t("shopAddress")}</Label>
           <Textarea id="address" name="address" rows={2} defaultValue={shop.address ?? ""} />
           {state.errors?.address && (
             <p className="mt-1 text-xs text-destructive">{state.errors.address[0]}</p>
@@ -112,13 +113,13 @@ export function SellerVerificationPanel({
         </div>
 
         <div className="rounded-lg border bg-muted/40 p-4">
-          <p className="mb-1 text-sm font-semibold">পেমেন্ট তথ্য (ঐচ্ছিক)</p>
+          <p className="mb-1 text-sm font-semibold">{t("paymentInfo")}</p>
           <p className="mb-4 text-xs text-muted-foreground">
-            বিক্রির টাকা তুলতে এই তথ্য লাগে — পরে সেটিংস থেকেও বদলাতে পারবেন
+            {t("paymentHint")}
           </p>
           <div className="space-y-4">
             <div>
-              <Label htmlFor="bkashNumber">বিকাশ নম্বর</Label>
+              <Label htmlFor="bkashNumber">{t("bkashNumber")}</Label>
               <Input
                 id="bkashNumber"
                 name="bkashNumber"
@@ -130,11 +131,11 @@ export function SellerVerificationPanel({
               )}
             </div>
             <div>
-              <Label htmlFor="bankName">ব্যাংকের নাম</Label>
+              <Label htmlFor="bankName">{t("bankName")}</Label>
               <Input id="bankName" name="bankName" defaultValue={shop.bankName ?? ""} />
             </div>
             <div>
-              <Label htmlFor="bankAccountName">অ্যাকাউন্টধারীর নাম</Label>
+              <Label htmlFor="bankAccountName">{t("accountHolder")}</Label>
               <Input
                 id="bankAccountName"
                 name="bankAccountName"
@@ -142,7 +143,7 @@ export function SellerVerificationPanel({
               />
             </div>
             <div>
-              <Label htmlFor="bankAccountNo">অ্যাকাউন্ট নম্বর</Label>
+              <Label htmlFor="bankAccountNo">{t("accountNo")}</Label>
               <Input
                 id="bankAccountNo"
                 name="bankAccountNo"
@@ -153,7 +154,7 @@ export function SellerVerificationPanel({
         </div>
 
         <Button type="submit" disabled={pending}>
-          {pending ? "সেভ হচ্ছে..." : "তথ্য সেভ করুন"}
+          {pending ? t("saving") : t("saveInfo")}
         </Button>
 
         {state.message && !state.errors && (

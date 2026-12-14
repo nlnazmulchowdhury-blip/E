@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Truck, Zap } from "lucide-react";
 import { formatBDT } from "@/lib/format";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,6 +33,7 @@ export function OrderSummaryCard({
   totalWeight?: number;
   initialDistrict?: string;
 }) {
+  const t = useTranslations("Checkout");
   const [isDhaka, setIsDhaka] = useState(initialIsDhaka);
   const [district, setDistrict] = useState(initialDistrict);
   const [method, setMethod] = useState<"STANDARD" | "EXPRESS">("STANDARD");
@@ -105,7 +107,7 @@ export function OrderSummaryCard({
   return (
     <Card className="sticky top-32">
       <CardHeader>
-        <CardTitle>অর্ডার সামারি</CardTitle>
+        <CardTitle>{t("summary")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="max-h-52 space-y-3 overflow-y-auto pr-1">
@@ -117,7 +119,7 @@ export function OrderSummaryCard({
                 alt=""
                 className="size-12 shrink-0 rounded-md border object-cover"
               />
-              <span className="line-clamp-1 flex-1 text-muted-foreground">
+              <span className="line-clamp-1 min-w-0 flex-1 break-words text-muted-foreground [overflow-wrap:anywhere]">
                 {item.title} × {item.quantity}
               </span>
               <span className="font-medium">{formatBDT(item.lineTotal)}</span>
@@ -127,7 +129,7 @@ export function OrderSummaryCard({
 
         <div className="space-y-2 border-t pt-3">
           <p className="text-xs font-semibold uppercase text-muted-foreground">
-            ডেলিভারি মেথড
+            {t("deliveryMethod")}
           </p>
           <label className="flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-sm hover:bg-muted/50">
             <input
@@ -139,7 +141,7 @@ export function OrderSummaryCard({
               onChange={() => setMethod("STANDARD")}
             />
             <Truck className="size-4 text-primary" />
-            <span className="flex-1">স্ট্যান্ডার্ড (২-৪ দিন)</span>
+            <span className="flex-1">{t("standard")}</span>
             <span className="font-medium">
               {loading
                 ? "..."
@@ -158,7 +160,7 @@ export function OrderSummaryCard({
               onChange={() => setMethod("EXPRESS")}
             />
             <Zap className="size-4 text-amber-500" />
-            <span className="flex-1">এক্সপ্রেস (১-২ দিন)</span>
+            <span className="flex-1">{t("express")}</span>
             <span className="font-medium">
               {loading
                 ? "..."
@@ -172,32 +174,34 @@ export function OrderSummaryCard({
         </div>
 
         <div className="flex justify-between border-t pt-3 text-sm">
-          <span className="text-muted-foreground">সাবটোটাল</span>
+          <span className="text-muted-foreground">{t("subtotal")}</span>
           <span className="font-medium">{formatBDT(subtotal)}</span>
         </div>
         <div className="flex justify-between text-sm">
-          <span className="text-muted-foreground">ডেলিভারি চার্জ</span>
-          <span className="font-medium">{loading ? "হিসাব হচ্ছে..." : formatBDT(shipping)}</span>
+          <span className="text-muted-foreground">{t("deliveryCharge")}</span>
+          <span className="font-medium">
+            {loading ? t("calculating") : formatBDT(shipping)}
+          </span>
         </div>
         {!weightAware && totalWeight > 0 && (
           <div className="flex justify-between text-xs text-muted-foreground">
-            <span>ওজন হিসাব ({totalWeight} কেজি)</span>
+            <span>{t("weightCharge", { weight: totalWeight })}</span>
             <span>+{formatBDT(weightCharge)}</span>
           </div>
         )}
 
         <div className="flex justify-between border-t pt-3 text-base">
-          <span className="font-semibold">সর্বমোট</span>
+          <span className="font-semibold">{t("grandTotal")}</span>
           <span className="font-bold text-price">{formatBDT(subtotal + shipping + (weightAware ? 0 : weightCharge))}</span>
         </div>
         {weightAware && (
           <p className="text-[11px] text-muted-foreground">
-            ওজন ও ঠিকানা অনুযায়ী RedX চার্জ হিসাব করা হয়েছে
+            {t("redxNote")}
           </p>
         )}
         {!weightAware && totalWeight > 0 && (
           <p className="text-[11px] text-muted-foreground">
-            ওজন অনুযায়ী চার্জ হিসাব করা হয়েছে ({totalWeight} কেজি)
+            {t("weightNote", { weight: totalWeight })}
           </p>
         )}
       </CardContent>

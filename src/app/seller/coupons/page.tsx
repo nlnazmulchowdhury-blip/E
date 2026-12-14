@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import { BarChart3, Clock3, Ticket, TicketCheck, TicketX } from "lucide-react";
 import { auth } from "@/auth";
 import { resolveSellerProfile } from "@/lib/seller-context";
-import { formatBDT, formatDate } from "@/lib/format";
+import { formatBDT, formatDate, dateLocaleFor } from "@/lib/format";
 import {
   COUPON_STATUS_LABELS,
   couponDiscountLabel,
@@ -22,7 +23,10 @@ import {
 } from "@/components/ui/table";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Coupons & Discounts" };
+export async function generateMetadata() {
+  const t = await getTranslations("SellerCoupons");
+  return { title: t("title") };
+}
 
 function toBdInput(date: Date) {
   return new Date(date.getTime() + 6 * 60 * 60 * 1000).toISOString().slice(0, 16);
@@ -35,25 +39,30 @@ function statusVariant(status: SellerCouponStatus) {
   return "outline" as const;
 }
 
-function CouponTable({
+async function CouponTable({
   coupons,
   emptyText,
+  noLimit,
+  dateLocale,
 }: {
   coupons: SellerCoupon[];
   emptyText: string;
+  noLimit: string;
+  dateLocale: string;
 }) {
+  const t = await getTranslations("SellerCoupons");
   return (
     <div className="overflow-x-auto rounded-xl border bg-card">
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Coupon Code</TableHead>
-            <TableHead>Discount</TableHead>
-            <TableHead>Min Order</TableHead>
-            <TableHead>Max Discount</TableHead>
-            <TableHead>Usage</TableHead>
-            <TableHead>Expiry</TableHead>
-            <TableHead>Status</TableHead>
+            <TableHead>{t("couponCode")}</TableHead>
+            <TableHead>{t("discount")}</TableHead>
+            <TableHead>{t("minOrder")}</TableHead>
+            <TableHead>{t("maxDiscount")}</TableHead>
+            <TableHead>{t("usage")}</TableHead>
+            <TableHead>{t("expiry")}</TableHead>
+            <TableHead>{t("status")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -79,7 +88,7 @@ function CouponTable({
                 {coupon.usageLimit != null ? ` / ${coupon.usageLimit}` : " / ∞"}
               </TableCell>
               <TableCell className="text-xs text-muted-foreground">
-                {coupon.endsAt ? formatDate(coupon.endsAt) : "সীমাহীন"}
+                {coupon.endsAt ? formatDate(coupon.endsAt, dateLocale) : noLimit}
               </TableCell>
               <TableCell>
                 <Badge variant={statusVariant(coupon.status)}>
@@ -97,6 +106,9 @@ function CouponTable({
 export default async function SellerCouponsPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
+
+  const t = await getTranslations("SellerCoupons");
+  const dateLocale = dateLocaleFor(await getLocale());
 
   const profile = await resolveSellerProfile(session);
   if (!profile || profile.status !== "APPROVED" || !profile.shop) {
@@ -117,23 +129,23 @@ export default async function SellerCouponsPage() {
   const defaultEnd = toBdInput(new Date(now + 30 * 24 * 60 * 60 * 1000));
 
   const statCards = [
-    { label: "Total Coupons", value: summary.totalCoupons, icon: Ticket },
-    { label: "Active Coupons", value: summary.activeCoupons, icon: TicketCheck },
-    { label: "Expired / Inactive", value: summary.expiredCoupons, icon: TicketX },
-    { label: "Total Uses", value: summary.totalUses, icon: BarChart3 },
-    { label: "Remaining Uses", value: summary.remainingUses, icon: Clock3 },
+    { label: t("totalCoupons"), value: summary.totalCoupons, icon: Ticket },
+    { label: t("activeCoupons"), value: summary.activeCoupons, icon: TicketCheck },
+    { label: t("expiredInactive"), value: summary.expiredCoupons, icon: TicketX },
+    { label: t("totalUses"), value: summary.totalUses, icon: BarChart3 },
+    { label: t("remainingUses"), value: summary.remainingUses, icon: Clock3 },
   ];
 
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-bold">Coupons &amp; Discounts</h1>
+        <h1 className="text-2xl font-bold">{t("heading")}</h1>
       </div>
 
       <section>
         <div className="mb-3 flex items-center gap-2">
           <Ticket className="size-5 text-primary" />
-          <h2 className="font-semibold">Create Coupon</h2>
+          <h2 className="font-semibold">{t("createCoupon")}</h2>
         </div>
         <div className="rounded-xl border bg-card p-4 sm:p-5">
           <CouponForm defaultStart={defaultStart} defaultEnd={defaultEnd} />
@@ -143,18 +155,28 @@ export default async function SellerCouponsPage() {
       <section>
         <div className="mb-3 flex items-center gap-2">
           <TicketCheck className="size-5 text-primary" />
-          <h2 className="font-semibold">Active / Expired Coupons</h2>
+          <h2 className="font-semibold">{t("listTitle")}</h2>
         </div>
 
         <div className="space-y-5">
           <div>
-            <h3 className="mb-2 text-sm font-medium">Active Coupons</h3>
-            <CouponTable coupons={activeCoupons} emptyText="কোনো সক্রিয় কুপন নেই" />
+            <h3 className="mb-2 text-sm font-medium">{t("activeCoupons")}</h3>
+            <CouponTable
+              coupons={activeCoupons}
+              emptyText={t("emptyActive")}
+              noLimit={t("noLimit")}
+              dateLocale={dateLocale}
+            />
           </div>
 
           <div>
-            <h3 className="mb-2 text-sm font-medium">Expired Coupons</h3>
-            <CouponTable coupons={expiredCoupons} emptyText="কোনো মেয়াদোত্তীর্ণ কুপন নেই" />
+            <h3 className="mb-2 text-sm font-medium">{t("expiredCoupons")}</h3>
+            <CouponTable
+              coupons={expiredCoupons}
+              emptyText={t("emptyExpired")}
+              noLimit={t("noLimit")}
+              dateLocale={dateLocale}
+            />
           </div>
         </div>
       </section>
@@ -162,7 +184,7 @@ export default async function SellerCouponsPage() {
       <section>
         <div className="mb-3 flex items-center gap-2">
           <BarChart3 className="size-5 text-primary" />
-          <h2 className="font-semibold">Coupon Usage Statistics</h2>
+          <h2 className="font-semibold">{t("usageStats")}</h2>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -181,18 +203,18 @@ export default async function SellerCouponsPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Coupon</TableHead>
-                <TableHead>Used</TableHead>
-                <TableHead>Limit</TableHead>
-                <TableHead>Remaining</TableHead>
-                <TableHead>Usage</TableHead>
+                <TableHead>{t("couponCol")}</TableHead>
+                <TableHead>{t("used")}</TableHead>
+                <TableHead>{t("limit")}</TableHead>
+                <TableHead>{t("remaining")}</TableHead>
+                <TableHead>{t("usage")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {coupons.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
-                    ব্যবহারের পরিসংখ্যানের জন্য আগে একটি কুপন তৈরি করুন
+                    {t("emptyStats")}
                   </TableCell>
                 </TableRow>
               )}

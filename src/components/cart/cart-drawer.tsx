@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { ArrowRight, ShoppingCart, X } from "lucide-react";
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ export function CartTrigger({ count, label }: { count: number; label: string }) 
 }
 
 export function CartDrawer({ items }: { items: CartDrawerItem[] }) {
+  const t = useTranslations("Cart");
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   // নেভিগেশনে ড্রয়ার বন্ধ — effect ছাড়া render-time sync (React-এর প্রস্তাবিত প্যাটার্ন)
@@ -61,14 +63,14 @@ export function CartDrawer({ items }: { items: CartDrawerItem[] }) {
         <div className="flex items-center justify-between border-b px-4 py-3.5">
           <SheetTitle className="flex items-center gap-2 text-base font-bold tracking-wide">
             <ShoppingCart className="size-5" />
-            SHOPPING CART
+            {t("drawerTitle")}
           </SheetTitle>
           <SheetClose asChild>
             <button
               type="button"
               className="flex cursor-pointer items-center gap-1 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
             >
-              Close
+              {t("close")}
               <ArrowRight className="size-4" />
             </button>
           </SheetClose>
@@ -82,7 +84,7 @@ export function CartDrawer({ items }: { items: CartDrawerItem[] }) {
                 <X className="size-5" strokeWidth={2.5} />
               </span>
             </div>
-            <p className="text-base font-medium">No items in your cart!</p>
+            <p className="text-base font-medium">{t("drawerEmpty")}</p>
           </div>
         ) : (
           <>
@@ -103,7 +105,7 @@ export function CartDrawer({ items }: { items: CartDrawerItem[] }) {
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <Link
                       href={`/products/${item.slug}`}
-                      className="line-clamp-2 text-sm font-medium leading-5 hover:text-primary"
+                      className="line-clamp-2 break-words text-sm font-medium leading-5 hover:text-primary [overflow-wrap:anywhere]"
                     >
                       {item.title}
                     </Link>
@@ -131,16 +133,16 @@ export function CartDrawer({ items }: { items: CartDrawerItem[] }) {
             </div>
             <div className="space-y-2 border-t px-4 py-3">
               <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">সাবটোটাল</span>
+                <span className="text-muted-foreground">{t("subtotal")}</span>
                 <span className="text-base font-bold text-price">
                   {formatBDT(subtotal)}
                 </span>
               </div>
               <Button asChild className="w-full">
-                <Link href="/checkout">চেকআউট করুন</Link>
+                <Link href="/checkout">{t("checkout")}</Link>
               </Button>
               <Button asChild variant="ghost" className="w-full">
-                <Link href="/cart">কার্ট পেজে দেখুন</Link>
+                <Link href="/cart">{t("viewCart")}</Link>
               </Button>
             </div>
           </>

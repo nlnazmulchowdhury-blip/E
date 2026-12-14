@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+
 import { useState, useRef, useEffect } from "react";
 import { MessageCircle, X, Send, Loader2, Mic, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -56,6 +58,7 @@ const SUGGESTIONS = [
 ];
 
 export function ChatWidget() {
+  const t = useTranslations("Common");
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Msg[]>([
     {
@@ -214,7 +217,7 @@ export function ChatWidget() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          aria-label="চ্যাট খুলুন"
+          aria-label={t("chatOpen")}
           className="fixed bottom-20 right-4 z-50 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 md:bottom-6"
         >
           <MessageCircle className="size-6" />

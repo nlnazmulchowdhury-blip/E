@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AddToCartButton } from "@/components/product/add-to-cart-button";
+import { OrderButton } from "@/components/product/order-button";
 import { WishlistButton } from "@/components/product/wishlist-button";
 import { formatBDT } from "@/lib/format";
 import { stockOf } from "@/lib/inventory";
@@ -61,38 +62,44 @@ function ForYouCard({
         <Link
           href={`/products/${product.slug}`}
           prefetch={false}
-          className="line-clamp-2 text-sm font-medium leading-6 hover:text-primary"
+          className="line-clamp-2 break-words text-sm font-medium leading-6 hover:text-primary [overflow-wrap:anywhere]"
         >
           {product.title}
         </Link>
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <span className="text-xl font-extrabold leading-none tracking-tight text-price">
-            {formatBDT(displayPrice)}
-          </span>
-          {compareAt && compareAt > displayPrice && (
-            <>
-              <span className="text-sm text-muted-foreground line-through">
-                {formatBDT(compareAt)}
-              </span>
-              {displayPrice > 0 && (
-                <span className="text-xs font-semibold text-price">
-                  {t("savePercent", {
-                    percent: Math.round((1 - displayPrice / compareAt) * 100),
-                  })}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+            <span className="text-xl font-extrabold leading-none tracking-tight text-price">
+              {formatBDT(displayPrice)}
+            </span>
+            {compareAt && compareAt > displayPrice && (
+              <>
+                <span className="text-sm text-muted-foreground line-through">
+                  {formatBDT(compareAt)}
                 </span>
-              )}
-            </>
-          )}
-        </div>
-        <div className="mt-auto pt-1">
+                {displayPrice > 0 && (
+                  <span className="text-xs font-semibold text-price">
+                    {t("savePercent", {
+                      percent: Math.round((1 - displayPrice / compareAt) * 100),
+                    })}
+                  </span>
+                )}
+              </>
+            )}
+          </div>
           <AddToCartButton
             productId={product.id}
             disabled={stock === 0}
-            fullWidth
             variant="outline"
-            label={t("addToCart")}
+            label=""
             toastMessage={t("addedToCart")}
-            className="h-10 font-semibold border-primary bg-white text-primary hover:bg-primary/5"
+            className="h-9 w-9 shrink-0 p-0 border-primary text-primary hover:bg-primary/5"
+          />
+        </div>
+        <div className="mt-auto pt-1">
+          <OrderButton
+            productId={product.id}
+            disabled={stock === 0}
+            className="flex h-10 w-full items-center justify-center rounded-md border border-primary font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
           />
         </div>
       </div>

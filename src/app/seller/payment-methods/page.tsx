@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { resolveSellerProfile } from "@/lib/seller-context";
 import { PaymentMethodsForm } from "@/components/seller/payment-methods-form";
 import { readVerifiedHistory, readVerifiedNumbers } from "@/lib/payment-otp";
@@ -7,11 +8,16 @@ import { getSiteSettings, SITE_SETTING_KEYS } from "@/lib/site-settings";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "পেমেন্ট মেথড" };
+export async function generateMetadata() {
+  const t = await getTranslations("SellerPaymentMethods");
+  return { title: t("title") };
+}
 
 export default async function SellerPaymentMethodsPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
+
+  const t = await getTranslations("SellerPaymentMethods");
 
   const profile = await resolveSellerProfile(session);
   if (!profile || profile.status !== "APPROVED") redirect("/access-denied");
@@ -37,7 +43,7 @@ export default async function SellerPaymentMethodsPage() {
 
   return (
     <div>
-      <h1 className="mb-6 text-2xl font-bold">পেমেন্ট মেথড</h1>
+      <h1 className="mb-6 text-2xl font-bold">{t("title")}</h1>
       <PaymentMethodsForm
         methods={{
           bkashNumber: profile.bkashNumber,

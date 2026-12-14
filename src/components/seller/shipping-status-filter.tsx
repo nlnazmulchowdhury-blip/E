@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 
 type Option = { key: string; label: string; count: number };
 
@@ -15,6 +16,7 @@ type Props = {
 };
 
 export function ShippingStatusFilter({ options, activeKey, from, to, orderId, q }: Props) {
+  const t = useTranslations("SellerFilter");
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -50,7 +52,7 @@ export function ShippingStatusFilter({ options, activeKey, from, to, orderId, q 
 
   return (
     <div ref={ref} className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-      <span className="text-sm text-muted-foreground">স্ট্যাটাস:</span>
+      <span className="text-sm text-muted-foreground">{t("status")}</span>
       <div className="relative w-full sm:w-auto">
         <button
           type="button"

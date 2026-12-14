@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import type { AnalyticsPoint } from "@/lib/seller-analytics";
 
 const WIDTH = 640;
@@ -25,7 +26,8 @@ function labelEvery(points: AnalyticsPoint[]) {
 }
 
 /** প্রতি পয়েন্টে বিক্রির পরিমাণ সরাসরি লেখা হয়, তাই প্রতিদিনের সংখ্যা স্পষ্ট বোঝা যায় */
-export function SalesLineChart({ points }: { points: AnalyticsPoint[] }) {
+export async function SalesLineChart({ points }: { points: AnalyticsPoint[] }) {
+  const t = await getTranslations("SellerAnalytics");
   const plotWidth = WIDTH - PAD.left - PAD.right;
   const plotHeight = HEIGHT - PAD.top - PAD.bottom;
   const max = niceMax(Math.max(...points.map((p) => p.sales), 0));
@@ -52,9 +54,9 @@ export function SalesLineChart({ points }: { points: AnalyticsPoint[] }) {
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       className="h-56 w-full"
       role="img"
-      aria-label="Total Sales Chart"
+      aria-label={t("salesChartLabel")}
     >
-      <title>Total Sales Chart</title>
+      <title>{t("salesChartLabel")}</title>
       <defs>
         <linearGradient id="analytics-sales-fill" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="var(--color-primary, #6366f1)" stopOpacity="0.28" />
@@ -103,7 +105,7 @@ export function SalesLineChart({ points }: { points: AnalyticsPoint[] }) {
       {coords.map((coord, index) => (
         <g key={points[index].label + index}>
           <circle cx={coord.x} cy={coord.y} r="3" className="fill-primary">
-            <title>{`${points[index].label}: ${compactMoney(points[index].sales)} • ${points[index].orders}টি অর্ডার`}</title>
+            <title>{`${points[index].label}: ${compactMoney(points[index].sales)} • ${t("orderCountShort", { count: points[index].orders })}`}</title>
           </circle>
           {showValues && points[index].sales > 0 && (
             <text
@@ -131,7 +133,8 @@ export function SalesLineChart({ points }: { points: AnalyticsPoint[] }) {
   );
 }
 
-export function OrdersBarChart({ points }: { points: AnalyticsPoint[] }) {
+export async function OrdersBarChart({ points }: { points: AnalyticsPoint[] }) {
+  const t = await getTranslations("SellerAnalytics");
   const plotWidth = WIDTH - PAD.left - PAD.right;
   const plotHeight = HEIGHT - PAD.top - PAD.bottom;
   const max = niceMax(Math.max(...points.map((p) => p.orders), 0));
@@ -145,9 +148,9 @@ export function OrdersBarChart({ points }: { points: AnalyticsPoint[] }) {
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       className="h-56 w-full"
       role="img"
-      aria-label="Orders Growth Chart"
+      aria-label={t("ordersGrowthChart")}
     >
-      <title>Orders Growth Chart</title>
+      <title>{t("ordersGrowthChart")}</title>
       {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
         const y = PAD.top + plotHeight * ratio;
         const value = Math.round(max * (1 - ratio));
@@ -215,13 +218,14 @@ export function OrdersBarChart({ points }: { points: AnalyticsPoint[] }) {
 }
 
 const STATUS_SERIES = [
-  { key: "pending", label: "Pending", color: "#f59e0b" },
-  { key: "processing", label: "Processing", color: "#6366f1" },
-  { key: "delivered", label: "Delivered", color: "#10b981" },
+  { key: "pending", labelKey: "legendPending", color: "#f59e0b" },
+  { key: "processing", labelKey: "legendProcessing", color: "#6366f1" },
+  { key: "delivered", labelKey: "legendDelivered", color: "#10b981" },
 ] as const;
 
 /** Pending / Processing / Delivered আলাদা করে পাশাপাশি বার */
-export function OrdersStatusChart({ points }: { points: AnalyticsPoint[] }) {
+export async function OrdersStatusChart({ points }: { points: AnalyticsPoint[] }) {
+  const t = await getTranslations("SellerAnalytics");
   const plotWidth = WIDTH - PAD.left - PAD.right;
   const plotHeight = HEIGHT - PAD.top - PAD.bottom;
   const max = niceMax(
@@ -241,9 +245,9 @@ export function OrdersStatusChart({ points }: { points: AnalyticsPoint[] }) {
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       className="h-56 w-full"
       role="img"
-      aria-label="Orders Growth Chart"
+      aria-label={t("ordersGrowthChart")}
     >
-      <title>Orders Growth Chart</title>
+      <title>{t("ordersGrowthChart")}</title>
       {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
         const y = PAD.top + plotHeight * ratio;
         const value = Math.round(max * (1 - ratio));
@@ -288,7 +292,7 @@ export function OrdersStatusChart({ points }: { points: AnalyticsPoint[] }) {
                   fill={serie.color}
                   fillOpacity="0.85"
                 >
-                  <title>{`${point.label} • ${serie.label}: ${value}টি`}</title>
+                  <title>{`${point.label} • ${t(serie.labelKey)}: ${value}`}</title>
                 </rect>
               );
             })}
@@ -309,7 +313,95 @@ export function OrdersStatusChart({ points }: { points: AnalyticsPoint[] }) {
   );
 }
 
-export function OrderStatusLegend() {
+export async function CancelledOrdersChart({ points }: { points: AnalyticsPoint[] }) {
+  const t = await getTranslations("SellerAnalytics");
+  const plotWidth = WIDTH - PAD.left - PAD.right;
+  const plotHeight = HEIGHT - PAD.top - PAD.bottom;
+  const max = niceMax(Math.max(...points.map((p) => p.cancelled), 0));
+  const slot = plotWidth / Math.max(points.length, 1);
+  const barWidth = Math.max(3, Math.min(22, slot * 0.55));
+  const step = labelEvery(points);
+  const baseline = PAD.top + plotHeight;
+
+  return (
+    <svg
+      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      className="h-56 w-full"
+      role="img"
+      aria-label={t("cancellationChart")}
+    >
+      <title>{t("cancellationChart")}</title>
+      {[0, 0.25, 0.5, 0.75, 1].map((ratio) => {
+        const y = PAD.top + plotHeight * ratio;
+        const value = Math.round(max * (1 - ratio));
+        return (
+          <g key={ratio}>
+            <line
+              x1={PAD.left}
+              x2={WIDTH - PAD.right}
+              y1={y}
+              y2={y}
+              className="stroke-border"
+              strokeDasharray="4 5"
+              strokeWidth="1"
+            />
+            <text
+              x={PAD.left - 8}
+              y={y + 3}
+              textAnchor="end"
+              className="fill-muted-foreground text-[10px]"
+            >
+              {value}
+            </text>
+          </g>
+        );
+      })}
+
+      {points.map((point, index) => {
+        const x = PAD.left + slot * index + (slot - barWidth) / 2;
+        const height = (point.cancelled / max) * plotHeight;
+        return (
+          <g key={point.label + index}>
+            <rect
+              x={x}
+              y={baseline - height}
+              width={barWidth}
+              height={Math.max(height, point.cancelled > 0 ? 2 : 0)}
+              rx="3"
+              fill="#ef4444"
+              fillOpacity="0.85"
+            >
+              <title>{`${point.label}: ${point.cancelled}`}</title>
+            </rect>
+            {point.cancelled > 0 && (
+              <text
+                x={x + barWidth / 2}
+                y={baseline - height - 4}
+                textAnchor="middle"
+                className="fill-muted-foreground text-[10px]"
+              >
+                {point.cancelled}
+              </text>
+            )}
+            {index % step === 0 && (
+              <text
+                x={PAD.left + slot * index + slot / 2}
+                y={HEIGHT - 9}
+                textAnchor="middle"
+                className="fill-muted-foreground text-[10px]"
+              >
+                {point.label}
+              </text>
+            )}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+export async function OrderStatusLegend() {
+  const t = await getTranslations("SellerAnalytics");
   return (
     <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
       {STATUS_SERIES.map((serie) => (
@@ -318,7 +410,7 @@ export function OrderStatusLegend() {
             className="size-2.5 rounded-sm"
             style={{ backgroundColor: serie.color, opacity: 0.85 }}
           />
-          {serie.label}
+          {t(serie.labelKey)}
         </span>
       ))}
     </div>

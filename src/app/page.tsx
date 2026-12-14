@@ -226,15 +226,16 @@ async function HomeCatalog() {
 // Gorse-ভিত্তিক পার্সোনালাইজড রিকমেন্ডেশন — লগইন ইউজারের জন্য getRecommend,
 // না হলে getLatest; Gorse না থাকলে ফলব্যাক best-rated।
 async function HomeRecommendations() {
+  const t = await getTranslations("Home");
   const page = await getForYouPage(0);
   if (page.products.length === 0) return null;
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-10">
       <div className="mb-6 flex items-center justify-between">
-        <h2 className="text-xl font-bold md:text-2xl">আপনার জন্য সুপারিশ</h2>
+        <h2 className="text-xl font-bold md:text-2xl">{t("recommendations")}</h2>
         <Button asChild variant="link">
-          <Link href="/search">সব দেখুন</Link>
+          <Link href="/search">{t("seeAll")}</Link>
         </Button>
       </div>
       <ForYouGrid

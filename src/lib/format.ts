@@ -15,11 +15,15 @@ export function formatBDTWithDecimals(amount: number | string | DecimalLike) {
   }).format(value)}`;
 }
 
-export function formatDate(date: Date | string) {
-  return new Intl.DateTimeFormat("bn-BD", {
+export function formatDate(date: Date | string, locale: string = "bn-BD") {
+  return new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(date));
+}
+
+export function dateLocaleFor(locale: string) {
+  return locale === "en" ? "en-GB" : "bn-BD";
 }
 
 export function slugify(text: string) {

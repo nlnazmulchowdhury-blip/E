@@ -45,7 +45,11 @@ const optionalPrice = z.union([
 
 export const productSchema = z
   .object({
-    title: z.string().min(3, "প্রোডাক্টের নাম দিন (কমপক্ষে ৩ অক্ষর)").trim(),
+    title: z
+      .string()
+      .trim()
+      .min(3, "প্রোডাক্টের নাম দিন (কমপক্ষে ৩ অক্ষর)")
+      .max(100, "প্রোডাক্টের নাম সর্বোচ্চ ১০০ অক্ষর হতে পারবে"),
     description: z.string().min(10, "বিবরণ দিন (কমপক্ষে ১০ অক্ষর)").trim(),
     price: z.coerce.number().positive("সঠিক দাম দিন"),
     // খালি রাখা বৈধ — আগে "" কে undefined বানিয়ে coerce.number(NaN) হত,

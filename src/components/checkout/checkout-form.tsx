@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { MapPin, Plus } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { MapPin, Plus, Banknote, CreditCard, Building2 } from "lucide-react";
 import { placeOrder, type CheckoutState } from "@/lib/actions/checkout";
 import { addAddressAction, updateAddressAction, deleteAddress, type AddressState } from "@/lib/actions/address";
 import { Button } from "@/components/ui/button";
@@ -26,14 +27,23 @@ type Address = {
   isDefault: boolean;
 };
 
-const PAYMENT_METHODS = [
-  { value: "COD", label: "ক্যাশ অন ডেলিভারি", available: true, desc: "প্রোডাক্ট হাতে পেয়ে টাকা দিন" },
-  { value: "BKASH", label: "bKash", available: false, desc: "শীঘ্রই আসছে" },
-  { value: "NAGAD", label: "Nagad", available: false, desc: "শীঘ্রই আসছে" },
-  { value: "SSLCOMMERZ", label: "SSLCommerz (কার্ড)", available: false, desc: "শীঘ্রই আসছে" },
-];
-
 export function CheckoutForm({ addresses }: { addresses: Address[] }) {
+  const t = useTranslations("Checkout");
+  const PAYMENT_METHODS = [
+    { value: "COD", label: t("cod"), available: true, logo: null, icon: Banknote },
+    { value: "BKASH", label: "bKash", available: false, logo: "/logos/bkash.webp" },
+    { value: "NAGAD", label: "Nagad", available: false, logo: "/logos/nagad.svg" },
+    { value: "ROCKET", label: "Rocket", available: false, logo: "/logos/rocket.webp" },
+    { value: "UPAY", label: "UPay", available: false, logo: "/logos/upay.webp" },
+    {
+      value: "SSLCOMMERZ",
+      label: `SSLCommerz (${t("card")})`,
+      available: false,
+      logo: null,
+      icon: CreditCard,
+    },
+    { value: "BANK", label: "Bank", available: false, logo: null, icon: Building2 },
+  ];
   const [orderState, orderAction, orderPending] = useActionState<CheckoutState, FormData>(
     placeOrder,
     {}
@@ -120,7 +130,7 @@ export function CheckoutForm({ addresses }: { addresses: Address[] }) {
       <section className="rounded-xl border bg-card p-5">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="flex items-center gap-2 font-semibold">
-            <MapPin className="size-4 text-primary" /> ডেলিভারি ঠিকানা
+            <MapPin className="size-4 text-primary" /> {t("address")}
           </h2>
           <Button
             type="button"
@@ -131,7 +141,7 @@ export function CheckoutForm({ addresses }: { addresses: Address[] }) {
               setShowAddressForm((v) => !v);
             }}
           >
-            <Plus className="size-4" /> নতুন ঠিকানা
+            <Plus className="size-4" /> {t("newAddress")}
           </Button>
         </div>
 
@@ -157,7 +167,7 @@ export function CheckoutForm({ addresses }: { addresses: Address[] }) {
                     <span className="font-medium">
                       {a.fullName} — {a.phone}
                       {a.isDefault && (
-                        <Badge variant="secondary" className="ml-2">ডিফল্ট</Badge>
+                        <Badge variant="secondary" className="ml-2">{t("default")}</Badge>
                       )}
                     </span>
                     <span className="block text-muted-foreground">
@@ -176,7 +186,7 @@ export function CheckoutForm({ addresses }: { addresses: Address[] }) {
                       setShowAddressForm(true);
                     }}
                   >
-                    এডিট
+                    {t("edit")}
                   </Button>
                   <Button
                     type="button"
@@ -189,7 +199,7 @@ export function CheckoutForm({ addresses }: { addresses: Address[] }) {
                       if (selectedAddress === a.id) setSelectedAddress("");
                     }}
                   >
-                    ডিলিট
+                    {t("delete")}
                   </Button>
                 </div>
               </div>
@@ -201,21 +211,21 @@ export function CheckoutForm({ addresses }: { addresses: Address[] }) {
           <form action={editingId ? editAction : addrAction} className="mt-4 grid gap-3 sm:grid-cols-2">
             {editingId && <input type="hidden" name="id" value={editingId} />}
             <div>
-              <Label htmlFor="fullName">পুরো নাম</Label>
-              <Input id="fullName" name="fullName" placeholder="আপনার নাম" defaultValue={editingAddress?.fullName ?? ""} required />
+              <Label htmlFor="fullName">{t("fullName")}</Label>
+              <Input id="fullName" name="fullName" placeholder={t("namePlaceholder")} defaultValue={editingAddress?.fullName ?? ""} required />
               {(editingId ? editState : addrState).errors?.fullName && (
                 <p className="mt-1 text-xs text-destructive">{(editingId ? editState : addrState).errors!.fullName![0]}</p>
               )}
             </div>
             <div>
-              <Label htmlFor="phone">মোবাইল নম্বর</Label>
+              <Label htmlFor="phone">{t("phone")}</Label>
               <Input id="phone" name="phone" placeholder="01700000000" defaultValue={editingAddress?.phone ?? ""} required />
               {(editingId ? editState : addrState).errors?.phone && (
                 <p className="mt-1 text-xs text-destructive">{(editingId ? editState : addrState).errors!.phone![0]}</p>
               )}
             </div>
             <div>
-              <Label>বিভাগ</Label>
+              <Label>{t("division")}</Label>
               <input type="hidden" name="division" value={divisionValue} />
               <SearchableSelect
                 options={[...BD_DIVISIONS]}
@@ -225,15 +235,15 @@ export function CheckoutForm({ addresses }: { addresses: Address[] }) {
                   setDistrictValue("");
                   setPostalValue("");
                 }}
-                placeholder="বিভাগ বাছাই করুন"
-                searchPlaceholder="বিভাগ খুঁজুন..."
+                placeholder={t("divisionPlaceholder")}
+                searchPlaceholder={t("divisionSearch")}
               />
               {(editingId ? editState : addrState).errors?.division && (
                 <p className="mt-1 text-xs text-destructive">{(editingId ? editState : addrState).errors!.division![0]}</p>
               )}
             </div>
             <div>
-              <Label>জেলা</Label>
+              <Label>{t("district")}</Label>
               <input type="hidden" name="district" value={districtValue} />
               <SearchableSelect
                 options={districtsFor(divisionValue)}
@@ -242,8 +252,8 @@ export function CheckoutForm({ addresses }: { addresses: Address[] }) {
                   setDistrictValue(v);
                   setPostalValue("");
                 }}
-                placeholder={divisionValue ? "জেলা বাছাই করুন" : "প্রথমে বিভাগ বাছাই করুন"}
-                searchPlaceholder="জেলা খুঁজুন..."
+                placeholder={divisionValue ? t("districtPlaceholder") : t("divisionFirst")}
+                searchPlaceholder={t("districtSearch")}
                 disabled={!divisionValue}
               />
               {(editingId ? editState : addrState).errors?.district && (
@@ -251,21 +261,21 @@ export function CheckoutForm({ addresses }: { addresses: Address[] }) {
               )}
             </div>
             <div>
-              <Label htmlFor="thana">থানা/উপজেলা</Label>
-              <Input id="thana" name="thana" placeholder="ধানমন্ডি" defaultValue={editingAddress?.thana ?? ""} required />
+              <Label htmlFor="thana">{t("thana")}</Label>
+              <Input id="thana" name="thana" placeholder={t("thanaPlaceholder")} defaultValue={editingAddress?.thana ?? ""} required />
               {(editingId ? editState : addrState).errors?.thana && (
                 <p className="mt-1 text-xs text-destructive">{(editingId ? editState : addrState).errors!.thana![0]}</p>
               )}
             </div>
             <div>
-              <Label>পোস্টাল কোড</Label>
+              <Label>{t("postalCode")}</Label>
               <input type="hidden" name="postalCode" value={postalValue} />
               <SearchableSelect
                 options={postalCodesFor(districtValue)}
                 value={postalValue}
                 onChange={setPostalValue}
-                placeholder={districtValue ? "পোস্টাল কোড বাছাই করুন" : "প্রথমে জেলা বাছাই করুন"}
-                searchPlaceholder="পোস্টাল কোড খুঁজুন..."
+                placeholder={districtValue ? t("postalPlaceholder") : t("districtFirst")}
+                searchPlaceholder={t("postalSearch")}
                 disabled={!districtValue}
               />
               {(editingId ? editState : addrState).errors?.postalCode && (
@@ -273,8 +283,8 @@ export function CheckoutForm({ addresses }: { addresses: Address[] }) {
               )}
             </div>
             <div className="sm:col-span-2">
-              <Label htmlFor="addressLine">সম্পূর্ণ ঠিকানা</Label>
-              <Input id="addressLine" name="addressLine" placeholder="বাসা, রোড, এলাকা" defaultValue={editingAddress?.addressLine ?? ""} required />
+              <Label htmlFor="addressLine">{t("addressLine")}</Label>
+              <Input id="addressLine" name="addressLine" placeholder={t("addressPlaceholder")} defaultValue={editingAddress?.addressLine ?? ""} required />
               {(editingId ? editState : addrState).errors?.addressLine && (
                 <p className="mt-1 text-xs text-destructive">{(editingId ? editState : addrState).errors!.addressLine![0]}</p>
               )}
@@ -282,10 +292,10 @@ export function CheckoutForm({ addresses }: { addresses: Address[] }) {
             <div className="sm:col-span-2 flex items-center gap-3">
               <Button type="submit" disabled={editingId ? editPending : addrPending}>
                 {(editingId ? editPending : addrPending)
-                  ? "সংরক্ষণ হচ্ছে..."
+                  ? t("saving")
                   : editingId
-                    ? "ঠিকানা আপডেট করুন"
-                    : "ঠিকানা সংরক্ষণ করুন"}
+                    ? t("updateAddress")
+                    : t("saveAddress")}
               </Button>
               <Button
                 type="button"
@@ -296,7 +306,7 @@ export function CheckoutForm({ addresses }: { addresses: Address[] }) {
                   setEditingId(null);
                 }}
               >
-                বাতিল
+                {t("cancel")}
               </Button>
               {(editingId ? editState : addrState).message && (
                 <span className="text-sm text-emerald-600">
@@ -311,7 +321,7 @@ export function CheckoutForm({ addresses }: { addresses: Address[] }) {
       {/* Payment + coupon + order action in one form */}
       <form action={orderAction} id="checkout-form" className="space-y-6">
         <section className="rounded-xl border bg-card p-5">
-          <h2 className="mb-4 font-semibold">পেমেন্ট পদ্ধতি</h2>
+          <h2 className="mb-4 font-semibold">{t("payment")}</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {PAYMENT_METHODS.map((m) => (
               <label
@@ -328,25 +338,34 @@ export function CheckoutForm({ addresses }: { addresses: Address[] }) {
                   disabled={!m.available}
                   className="mt-1"
                 />
-                <span className="text-sm">
-                  <span className="font-medium">{m.label}</span>
-                  <span className="block text-xs text-muted-foreground">{m.desc}</span>
-                </span>
+                {m.logo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={m.logo}
+                    alt={m.label}
+                    className="size-8 shrink-0 rounded object-contain"
+                  />
+                ) : m.icon ? (
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded bg-muted text-muted-foreground">
+                    <m.icon className="size-4" />
+                  </span>
+                ) : null}
+                <span className="text-sm font-medium">{m.label}</span>
               </label>
             ))}
           </div>
         </section>
 
         <section className="rounded-xl border bg-card p-5">
-          <h2 className="mb-4 font-semibold">কুপন ও নোট</h2>
+          <h2 className="mb-4 font-semibold">{t("couponNote")}</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <Label htmlFor="couponCode">কুপন কোড (ঐচ্ছিক)</Label>
-              <Input id="couponCode" name="couponCode" placeholder="যেমন: WELCOME10" className="uppercase" />
+              <Label htmlFor="couponCode">{t("couponCode")}</Label>
+              <Input id="couponCode" name="couponCode" placeholder={t("couponPlaceholder")} className="uppercase" />
             </div>
             <div>
-              <Label htmlFor="note">ডেলিভারি নোট (ঐচ্ছিক)</Label>
-              <Textarea id="note" name="note" rows={1} placeholder="বিশেষ কোনো নির্দেশনা" />
+              <Label htmlFor="note">{t("note")}</Label>
+              <Textarea id="note" name="note" rows={1} placeholder={t("notePlaceholder")} />
             </div>
           </div>
         </section>
@@ -354,10 +373,10 @@ export function CheckoutForm({ addresses }: { addresses: Address[] }) {
         <div className="space-y-3">
           {effectiveAddressId && <input type="hidden" name="addressId" value={effectiveAddressId} />}
           <Button type="submit" size="lg" className="w-full" disabled={orderPending || !effectiveAddressId}>
-            {orderPending ? "অর্ডার হচ্ছে..." : "অর্ডার কনফার্ম করুন"}
+            {orderPending ? t("ordering") : t("confirm")}
           </Button>
           {!effectiveAddressId && (
-            <p className="text-center text-xs text-destructive">অর্ডারের জন্য ঠিকানা প্রয়োজন</p>
+            <p className="text-center text-xs text-destructive">{t("addressRequired")}</p>
           )}
           {orderState.message && (
             <p className="text-center text-sm text-destructive">{orderState.message}</p>

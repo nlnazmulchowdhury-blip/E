@@ -6,6 +6,7 @@ import { Prisma } from "@prisma/client";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { resolveSellerProfile } from "@/lib/seller-context";
+import { getTranslations } from "next-intl/server";
 import { CAMPAIGN_TYPES, type StoredCampaign } from "@/lib/campaigns";
 import { sellerCampaignSettingKey } from "@/lib/seller-marketing";
 
@@ -42,17 +43,18 @@ export async function createCampaign(
 
   const typeRaw = String(formData.get("type") ?? "");
   const type = CAMPAIGN_TYPES.find((option) => option.value === typeRaw);
-  if (!type) return { errors: { type: ["ক্যাম্পেইন টাইপ নির্বাচন করুন"] } };
+  const t = await getTranslations("SellerCampaignForm");
+  if (!type) return { errors: { type: [t("errType")] } };
 
   const title = String(formData.get("title") ?? "").trim();
   if (title.length < 3) {
-    return { errors: { title: ["ক্যাম্পেইনের নাম কমপক্ষে ৩ অক্ষরের হতে হবে"] } };
+    return { errors: { title: [t("errTitle")] } };
   }
 
   const productIdRaw = String(formData.get("productId") ?? "").trim();
   const productId = productIdRaw || null;
   if (type.requiresProduct && !productId) {
-    return { errors: { productId: ["এই ক্যাম্পেইনের জন্য একটি প্রোডাক্ট নির্বাচন করুন"] } };
+    return { errors: { productId: [t("errProduct")] } };
   }
 
   let productTitle: string | null = null;
@@ -62,30 +64,30 @@ export async function createCampaign(
       select: { id: true, title: true },
     });
     if (!product) {
-      return { errors: { productId: ["প্রোডাক্টটি আপনার শপের নয় বা খুঁজে পাওয়া যায়নি"] } };
+      return { errors: { productId: [t("errProductOwn")] } };
     }
     productTitle = product.title;
   }
 
   let discountValue: number | null = null;
   const discountRaw = String(formData.get("discountValue") ?? "").trim();
-  if (type.discountLabel) {
+  if (type.discountKey) {
     const parsed = Number(discountRaw);
     if (!discountRaw || !Number.isFinite(parsed) || parsed <= 0) {
-      return { errors: { discountValue: ["একটি সঠিক ছাড়ের পরিমাণ দিন"] } };
+      return { errors: { discountValue: [t("errDiscount")] } };
     }
     if (type.value === "PERCENTAGE_DISCOUNT" && parsed > 100) {
-      return { errors: { discountValue: ["শতাংশ ছাড় ১০০-এর বেশি হতে পারে না"] } };
+      return { errors: { discountValue: [t("errPercent")] } };
     }
     discountValue = parsed;
   }
 
   const startsAt = parseBdDate(String(formData.get("startsAt") ?? ""));
   const endsAt = parseBdDate(String(formData.get("endsAt") ?? ""));
-  if (!startsAt) return { errors: { startsAt: ["শুরুর তারিখ ও সময় দিন"] } };
-  if (!endsAt) return { errors: { endsAt: ["শেষের তারিখ ও সময় দিন"] } };
+  if (!startsAt) return { errors: { startsAt: [t("errStart")] } };
+  if (!endsAt) return { errors: { endsAt: [t("errEnd")] } };
   if (endsAt.getTime() <= startsAt.getTime()) {
-    return { errors: { endsAt: ["শেষের সময় শুরুর সময়ের পরে হতে হবে"] } };
+    return { errors: { endsAt: [t("errEndAfter")] } };
   }
 
   const now = Date.now();
@@ -124,11 +126,11 @@ export async function createCampaign(
 
   return {
     message: type.isRequest
-      ? "রিকোয়েস্ট জমা হয়েছে — অ্যাডমিন অনুমোদনের অপেক্ষায়।"
+      ? t("msgRequest")
       : status === "ACTIVE"
-        ? "ক্যাম্পেইন তৈরি হয়েছে এবং এখনই চালু হয়েছে।"
+        ? t("msgActive")
         : status === "SCHEDULED"
-          ? "ক্যাম্পেইন শিডিউল হয়েছে — নির্ধারিত সময়ে চালু হবে।"
-          : "ক্যাম্পেইন তৈরি হয়েছে।",
+          ? t("msgScheduled")
+          : t("msgCreated"),
   };
 }

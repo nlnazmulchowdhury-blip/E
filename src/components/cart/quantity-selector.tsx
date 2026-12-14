@@ -1,6 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
+import { useTranslations } from "next-intl";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import { updateCartQuantity, removeFromCart } from "@/lib/actions/cart";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ export function QuantitySelector({
   quantity: number;
   maxStock: number;
 }) {
+  const t = useTranslations("Common");
   const [isPending, startTransition] = useTransition();
 
   function change(delta: number) {
@@ -38,7 +40,7 @@ export function QuantitySelector({
         className="size-8"
         onClick={() => change(-1)}
         disabled={isPending}
-        aria-label="কমান"
+        aria-label={t("decrease")}
       >
         <Minus className="size-3" />
       </Button>
@@ -49,7 +51,7 @@ export function QuantitySelector({
         className="size-8"
         onClick={() => change(1)}
         disabled={isPending || quantity >= maxStock}
-        aria-label="বাড়ান"
+        aria-label={t("increase")}
       >
         <Plus className="size-3" />
       </Button>
@@ -59,7 +61,7 @@ export function QuantitySelector({
         className="size-8 text-destructive"
         onClick={remove}
         disabled={isPending}
-        aria-label="মুছুন"
+        aria-label={t("removeItem")}
       >
         <Trash2 className="size-4" />
       </Button>

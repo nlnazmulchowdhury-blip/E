@@ -1,7 +1,10 @@
 // সেলার কুপন ম্যানেজমেন্ট পেজের স্কেলেটন — স্ট্যাট কার্ড, tạo কুপন ফর্ম, তালিকা skeleton।
-export default function SellerCouponsLoading() {
+import { getTranslations } from "next-intl/server";
+
+export default async function SellerCouponsLoading() {
+  const t = await getTranslations("SellerCommon");
   return (
-    <div className="space-y-8 animate-pulse" role="status" aria-busy="true" aria-label="লোড হচ্ছে">
+    <div className="space-y-8 animate-pulse" role="status" aria-busy="true" aria-label={t("loading")}>
       <div className="mb-6 rounded-xl border bg-card p-5">
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-2">

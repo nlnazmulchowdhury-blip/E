@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Package, PackageCheck, Clock, ShoppingBag, Wallet } from "lucide-react";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { resolveSellerProfile } from "@/lib/seller-context";
 import { formatBDT } from "@/lib/format";
@@ -10,23 +11,19 @@ import { Button } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "সেলার ড্যাশবোর্ড" };
-
-const ORDER_STATUS_LABELS: Record<string, string> = {
-  PENDING: "পেন্ডিং",
-  CONFIRMED: "কনফার্মড",
-  PROCESSING: "প্রসেসিং",
-  PACKED: "প্যাকড",
-  SHIPPED: "শিপড",
-  DELIVERED: "ডেলিভারড",
-  CANCELLED: "বাতিল",
-  RETURNED: "রিটার্নড",
-  REFUNDED: "রিফান্ডেড",
-};
+export async function generateMetadata() {
+  const t = await getTranslations("SellerDashboard");
+  return { title: t("title") };
+}
 
 export default async function SellerDashboardPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
+
+  const t = await getTranslations("SellerDashboard");
+  const tStatus = await getTranslations("OrderStatus");
+  const locale = await getLocale();
+  const dateLocale = locale === "en" ? "en-GB" : "bn-BD";
 
   const profile = await resolveSellerProfile(session);
   if (!profile || profile.status !== "APPROVED" || !profile.shop) {
@@ -53,11 +50,11 @@ export default async function SellerDashboardPage() {
     ]);
 
   const stats = [
-    { label: "মোট প্রোডাক্ট", value: String(productCount), icon: Package },
-    { label: "অনুমোদন অপেক্ষায়", value: String(pendingProducts), icon: Clock },
-    { label: "মোট অর্ডার", value: String(orderCount), icon: ShoppingBag },
+    { label: t("totalProducts"), value: String(productCount), icon: Package },
+    { label: t("pendingApproval"), value: String(pendingProducts), icon: Clock },
+    { label: t("totalOrders"), value: String(orderCount), icon: ShoppingBag },
     {
-      label: "মোট বিক্রি (ডেলিভারড)",
+      label: t("deliveredSales"),
       value: formatBDT(deliveredRevenue._sum.subtotal ?? 0),
       icon: Wallet,
     },
@@ -72,7 +69,7 @@ export default async function SellerDashboardPage() {
         <Button asChild>
           <Link href="/seller/products/new">
             <Package className="size-4" />
-            নতুন প্রোডাক্ট
+            {t("newProduct")}
           </Link>
         </Button>
       </div>
@@ -90,15 +87,15 @@ export default async function SellerDashboardPage() {
       </div>
 
       <div className="mb-6 flex items-center justify-between">
-        <h2 className="font-semibold">সাম্প্রতিক অর্ডার</h2>
+        <h2 className="font-semibold">{t("recentOrders")}</h2>
         <Button asChild variant="ghost" size="sm">
-          <Link href="/seller/shipping">সব দেখুন</Link>
+          <Link href="/seller/shipping">{t("seeAll")}</Link>
         </Button>
       </div>
 
       {recentOrders.length === 0 ? (
         <p className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
-          এখনো কোনো অর্ডার আসেনি
+          {t("noOrders")}
         </p>
       ) : (
         <div className="space-y-3">
@@ -111,12 +108,12 @@ export default async function SellerDashboardPage() {
               <div className="min-w-0 flex-1">
                 <p className="font-medium">{o.orderNumber}</p>
                 <p className="text-xs text-muted-foreground">
-                  {new Intl.DateTimeFormat("bn-BD", { dateStyle: "medium" }).format(o.createdAt)} •{" "}
-                  {o.items.reduce((n, i) => n + i.quantity, 0)}টি আইটেম
+                  {new Intl.DateTimeFormat(dateLocale, { dateStyle: "medium" }).format(o.createdAt)} •{" "}
+                  {t("itemsCount", { count: o.items.reduce((n, i) => n + i.quantity, 0) })}
                 </p>
               </div>
               <Badge variant={o.status === "CANCELLED" ? "destructive" : "secondary"}>
-                {ORDER_STATUS_LABELS[o.status] ?? o.status}
+                {tStatus.has(o.status) ? tStatus(o.status) : o.status}
               </Badge>
               <span className="font-semibold">{formatBDT(o.total ?? o.subtotal)}</span>
             </Link>

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import {
   BarChart3,
   CalendarClock,
@@ -11,12 +12,8 @@ import {
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { resolveSellerProfile } from "@/lib/seller-context";
-import { formatBDT, formatDate } from "@/lib/format";
-import {
-  CAMPAIGN_STATUS_LABELS,
-  campaignTypeLabel,
-  type CampaignStatus,
-} from "@/lib/campaigns";
+import { formatBDT, formatDate, dateLocaleFor } from "@/lib/format";
+import { type CampaignStatus } from "@/lib/campaigns";
 import {
   campaignPerformanceSummary,
   getSellerCampaigns,
@@ -33,7 +30,10 @@ import {
 } from "@/components/ui/table";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Marketing & Promotion" };
+export async function generateMetadata() {
+  const t = await getTranslations("SellerMarketing");
+  return { title: t("title") };
+}
 
 function toBdInput(date: Date) {
   return new Date(date.getTime() + 6 * 60 * 60 * 1000).toISOString().slice(0, 16);
@@ -47,6 +47,10 @@ function statusVariant(status: CampaignStatus) {
 }
 
 export default async function SellerMarketingPage() {
+  const t = await getTranslations("SellerMarketing");
+  const tType = await getTranslations("CampaignType");
+  const tStatus = await getTranslations("CampaignStatus");
+  const dateLocale = dateLocaleFor(await getLocale());
   const session = await auth();
   if (!session?.user) redirect("/login");
 
@@ -75,24 +79,24 @@ export default async function SellerMarketingPage() {
   const defaultEnd = toBdInput(new Date(now + 7 * 24 * 60 * 60 * 1000));
 
   const performanceCards = [
-    { label: "Total Campaigns", value: summary.totalCampaigns, icon: Megaphone },
-    { label: "Active", value: summary.activeCampaigns, icon: CheckCircle2 },
-    { label: "Scheduled", value: summary.scheduledCampaigns, icon: CalendarClock },
-    { label: "Pending Approval", value: summary.pendingRequests, icon: Clock3 },
-    { label: "Units Sold", value: summary.totalUnits, icon: ShoppingBag },
-    { label: "Campaign Revenue", value: formatBDT(summary.totalRevenue), icon: Wallet },
+    { label: t("totalCampaigns"), value: summary.totalCampaigns, icon: Megaphone },
+    { label: t("active"), value: summary.activeCampaigns, icon: CheckCircle2 },
+    { label: t("scheduled"), value: summary.scheduledCampaigns, icon: CalendarClock },
+    { label: t("pendingApproval"), value: summary.pendingRequests, icon: Clock3 },
+    { label: t("unitsSold"), value: summary.totalUnits, icon: ShoppingBag },
+    { label: t("campaignRevenue"), value: formatBDT(summary.totalRevenue), icon: Wallet },
   ];
 
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-bold">Marketing &amp; Promotion</h1>
+        <h1 className="text-2xl font-bold">{t("heading")}</h1>
       </div>
 
       <section>
         <div className="mb-3 flex items-center gap-2">
           <Megaphone className="size-5 text-primary" />
-          <h2 className="font-semibold">Create Campaign</h2>
+          <h2 className="font-semibold">{t("createCampaign")}</h2>
         </div>
         <div className="rounded-xl border bg-card p-4 sm:p-5">
           <CampaignForm
@@ -106,7 +110,7 @@ export default async function SellerMarketingPage() {
       <section>
         <div className="mb-3 flex items-center gap-2">
           <BarChart3 className="size-5 text-primary" />
-          <h2 className="font-semibold">Campaign Performance</h2>
+          <h2 className="font-semibold">{t("campaignPerformance")}</h2>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -125,12 +129,12 @@ export default async function SellerMarketingPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Campaign</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Schedule</TableHead>
-                <TableHead>Units</TableHead>
-                <TableHead className="text-right">Revenue</TableHead>
+                <TableHead>{t("campaignCol")}</TableHead>
+                <TableHead>{t("typeCol")}</TableHead>
+                <TableHead>{t("statusCol")}</TableHead>
+                <TableHead>{t("scheduleCol")}</TableHead>
+                <TableHead>{t("unitsCol")}</TableHead>
+                <TableHead className="text-right">{t("revenueCol")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -138,7 +142,7 @@ export default async function SellerMarketingPage() {
                 <TableRow>
                   <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
                     <Megaphone className="mx-auto mb-2 size-8 opacity-40" />
-                    এখনো কোনো ক্যাম্পেইন নেই — উপরে প্রথম ক্যাম্পেইন তৈরি করুন
+                    {t("noCampaigns")}
                   </TableCell>
                 </TableRow>
               )}
@@ -150,14 +154,14 @@ export default async function SellerMarketingPage() {
                       <p className="text-xs text-muted-foreground">{campaign.productTitle}</p>
                     )}
                   </TableCell>
-                  <TableCell className="text-sm">{campaignTypeLabel(campaign.type)}</TableCell>
+                  <TableCell className="text-sm">{tType(`label.${campaign.type}`)}</TableCell>
                   <TableCell>
                     <Badge variant={statusVariant(campaign.status)}>
-                      {CAMPAIGN_STATUS_LABELS[campaign.status]}
+                      {tStatus.has(campaign.status) ? tStatus(campaign.status) : campaign.status}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">
-                    {formatDate(campaign.startsAt)} → {formatDate(campaign.endsAt)}
+                    {formatDate(campaign.startsAt, dateLocale)} → {formatDate(campaign.endsAt, dateLocale)}
                   </TableCell>
                   <TableCell>{campaign.units}</TableCell>
                   <TableCell className="text-right font-semibold">
@@ -173,12 +177,12 @@ export default async function SellerMarketingPage() {
       <section>
         <div className="mb-3 flex items-center gap-2">
           <CalendarClock className="size-5 text-primary" />
-          <h2 className="font-semibold">Scheduled Campaign</h2>
+          <h2 className="font-semibold">{t("scheduledCampaign")}</h2>
         </div>
 
         {scheduled.length === 0 ? (
           <p className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
-            কোনো শিডিউলড বা অনুমোদন-অপেক্ষমাণ ক্যাম্পেইন নেই
+            {t("noScheduled")}
           </p>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
@@ -188,17 +192,17 @@ export default async function SellerMarketingPage() {
                   <div className="min-w-0">
                     <p className="truncate font-semibold">{campaign.title}</p>
                     <p className="text-xs text-muted-foreground">
-                      {campaignTypeLabel(campaign.type)}
+                      {tType(`label.${campaign.type}`)}
                       {campaign.productTitle ? ` • ${campaign.productTitle}` : ""}
                     </p>
                   </div>
                   <Badge variant={statusVariant(campaign.status)}>
-                    {CAMPAIGN_STATUS_LABELS[campaign.status]}
+                    {tStatus.has(campaign.status) ? tStatus(campaign.status) : campaign.status}
                   </Badge>
                 </div>
                 <div className="mt-3 space-y-1 text-xs text-muted-foreground">
-                  <p>শুরু: {formatDate(campaign.startsAt)}</p>
-                  <p>শেষ: {formatDate(campaign.endsAt)}</p>
+                  <p>{t("starts", { date: formatDate(campaign.startsAt, dateLocale) })}</p>
+                  <p>{t("ends", { date: formatDate(campaign.endsAt, dateLocale) })}</p>
                 </div>
               </div>
             ))}

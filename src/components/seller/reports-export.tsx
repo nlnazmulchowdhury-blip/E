@@ -1,6 +1,7 @@
 "use client";
 
 import { FileSpreadsheet, Printer } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 
 export type ExportTable = {
@@ -29,6 +30,7 @@ export function ReportsExport({
   kpis: { label: string; value: string }[];
   tables: ExportTable[];
 }) {
+  const t = useTranslations("SellerReports");
   const handleExcel = () => {
     const rows: (string | number)[][] = [
       [`${shopName} — ${reportLabel}`],
@@ -60,11 +62,11 @@ export function ReportsExport({
     <div className="reports-no-print flex flex-wrap gap-2">
       <Button type="button" variant="outline" size="sm" onClick={() => window.print()}>
         <Printer className="size-4" />
-        Download PDF
+        {t("downloadPdf")}
       </Button>
       <Button type="button" variant="outline" size="sm" onClick={handleExcel}>
         <FileSpreadsheet className="size-4" />
-        Download Excel
+        {t("downloadExcel")}
       </Button>
     </div>
   );

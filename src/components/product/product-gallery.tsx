@@ -132,8 +132,8 @@ export function ProductGallery({
   const slides = loop ? [base[count - 1], ...base, base[0]] : base;
 
   return (
-    <div className="flex flex-col gap-2 md:gap-3">
-      <div className="relative min-w-0 flex-1 overflow-hidden rounded-2xl bg-white">
+    <div className="flex flex-col gap-1 md:gap-2">
+      <div className="relative min-w-0">
         <div
           ref={containerRef}
           className="group relative mx-auto w-[90%] overflow-hidden rounded-2xl border bg-white shadow-sm sm:w-full sm:max-w-[380px] md:max-w-[440px] lg:max-w-[540px] aspect-[5/4] [@media(min-height:680px)]:aspect-[271/286]"
@@ -192,7 +192,7 @@ export function ProductGallery({
       </div>
 
       {count > 1 && (
-        <div className="flex shrink-0 flex-row flex-wrap gap-2 md:gap-3">
+        <div className="mx-auto flex w-[90%] shrink-0 flex-row flex-wrap justify-start gap-1.5 sm:w-full sm:max-w-[380px] md:max-w-[440px] lg:max-w-[540px] md:gap-2">
           {images.map((img, i) => (
             <button
               key={img.id}

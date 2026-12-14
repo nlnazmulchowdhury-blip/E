@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { cancelOrderWithReason } from "@/lib/actions/orders";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 
 export function CancelOrderButton({ orderId }: { orderId: string }) {
+  const t = useTranslations("SellerCancel");
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
@@ -23,7 +25,7 @@ export function CancelOrderButton({ orderId }: { orderId: string }) {
 
   async function handleCancel() {
     if (charCount < 10) {
-      setError("বাতিলের কারণ লিখুন (কমপক্ষে ১০ অক্ষর)");
+      setError(t("reasonRequired"));
       return;
     }
     setError("");
@@ -33,7 +35,7 @@ export function CancelOrderButton({ orderId }: { orderId: string }) {
       setOpen(false);
       setReason("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "কিছু ভুল হয়েছে, আবার চেষ্টা করুন");
+      setError(e instanceof Error ? e.message : t("genericError"));
     } finally {
       setPending(false);
     }
@@ -43,31 +45,31 @@ export function CancelOrderButton({ orderId }: { orderId: string }) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button type="button" size="sm" variant="destructive">
-          বাতিল করুন
+          {t("trigger")}
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>অর্ডার বাতিল করুন</DialogTitle>
+          <DialogTitle>{t("title")}</DialogTitle>
         </DialogHeader>
         <Textarea
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           rows={3}
           spellCheck={false}
-          placeholder="বাতিলের কারণ লিখুন।"
+          placeholder={t("placeholder")}
         />
         <p className="-mt-2 text-center text-[11px] text-muted-foreground">
           {charCount >= 10 ? (
-            <span className="text-emerald-600">১০ অক্ষর পূর্ণ হয়েছে</span>
+            <span className="text-emerald-600">{t("enough")}</span>
           ) : (
-            <>আর {10 - charCount} অক্ষর বাকি</>
+            <>{t("remaining", { count: 10 - charCount })}</>
           )}
         </p>
         {error && <p className="text-xs text-destructive">{error}</p>}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-            ফিরে যান
+            {t("goBack")}
           </Button>
           <Button
             type="button"
@@ -75,7 +77,7 @@ export function CancelOrderButton({ orderId }: { orderId: string }) {
             disabled={pending || charCount < 10}
             onClick={handleCancel}
           >
-            {pending ? "বাতিল হচ্ছে..." : "নিশ্চিতভাবে বাতিল করুন"}
+            {pending ? t("pending") : t("confirm")}
           </Button>
         </DialogFooter>
       </DialogContent>

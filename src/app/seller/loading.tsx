@@ -1,7 +1,10 @@
 // সেলার ড্যাশবোর্ডের স্কেলেটন — শিরোনাম, ৪টি স্ট্যাট কার্ড ও সাম্প্রতিক অর্ডার।
-export default function SellerLoading() {
+import { getTranslations } from "next-intl/server";
+
+export default async function SellerLoading() {
+  const t = await getTranslations("SellerCommon");
   return (
-    <div className="animate-pulse" role="status" aria-busy="true" aria-label="লোড হচ্ছে">
+    <div className="animate-pulse" role="status" aria-busy="true" aria-label={t("loading")}>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="h-7 w-40 rounded bg-muted" />
         <div className="h-9 w-40 rounded-md bg-muted" />

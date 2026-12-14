@@ -1,7 +1,10 @@
 // Notification placeholder — ComingSoon component currently shows this skeleton instead of live data.
-export default function SellerNotificationsLoading() {
+import { getTranslations } from "next-intl/server";
+
+export default async function SellerNotificationsLoading() {
+  const t = await getTranslations("SellerCommon");
   return (
-    <div className="animate-pulse" role="status" aria-busy="true" aria-label="লোড হচ্ছে">
+    <div className="animate-pulse" role="status" aria-busy="true" aria-label={t("loading")}>
       <div className="mb-4 h-8 w-48 rounded-md bg-muted" />
       <div className="mb-6 flex items-center justify-between">
         <div className="h-7 w-36 rounded bg-muted" />

@@ -1,7 +1,10 @@
 // সেলার শপ পেজের স্কেলেটন — কভার/প্রোফাইল কার্ড ও প্রোডাক্ট গ্রিড।
-export default function SellerShopLoading() {
+import { getTranslations } from "next-intl/server";
+
+export default async function SellerShopLoading() {
+  const t = await getTranslations("SellerCommon");
   return (
-    <div className="animate-pulse space-y-8" role="status" aria-busy="true" aria-label="লোড হচ্ছে">
+    <div className="animate-pulse space-y-8" role="status" aria-busy="true" aria-label={t("loading")}>
       <div className="overflow-hidden rounded-2xl border bg-card">
         <div className="aspect-[3/1] w-full bg-muted" />
         <div className="space-y-3 p-5">

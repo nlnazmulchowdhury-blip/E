@@ -80,7 +80,7 @@ export default async function ProductPage({
         </Link>
       </nav>
 
-      <div className="grid gap-2.5 md:gap-10 lg:grid-cols-2">
+      <div className="grid min-w-0 gap-2.5 md:gap-10 lg:grid-cols-2">
         {/* Images */}
         <ProductGallery
           images={product.images}
@@ -88,9 +88,9 @@ export default async function ProductPage({
         />
 
         {/* Info */}
-        <div className="space-y-3 rounded-2xl border bg-card p-4 shadow-sm md:space-y-5 md:p-6">
-          <div>
-            <h1 className="text-xl font-bold leading-7 md:mt-1 md:text-3xl md:leading-9">
+        <div className="min-w-0 space-y-3 rounded-2xl border bg-card p-4 shadow-sm md:space-y-5 md:p-6">
+          <div className="min-w-0">
+            <h1 className="break-words text-xl font-bold leading-7 [overflow-wrap:anywhere] md:mt-1 md:text-3xl md:leading-9">
               {product.title}
             </h1>
           </div>
@@ -137,7 +137,7 @@ export default async function ProductPage({
 
           <div className="rounded-xl bg-muted/30 p-4">
             <h2 className="mb-2 font-semibold">প্রোডাক্ট বিবরণ</h2>
-            <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
+            <p className="whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
               {product.description}
             </p>
           </div>

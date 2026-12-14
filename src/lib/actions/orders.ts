@@ -76,6 +76,16 @@ export async function updateOrderStatus(orderId: string, status: string, reason?
   });
   if (!order || !order.parentId) return; // শুধু সাব-অর্ডারের স্ট্যাটাস বদলায়
 
+  // সেলার নিজের শপের অর্ডারে কাজ করলে (অ্যাডমিন হলেও) সেলার হিসেবে গণ্য হবে
+  let sellerProfile = null;
+  if (user.role === "ADMIN" || isSellerStaff) {
+    sellerProfile = await prisma.sellerProfile.findFirst({ where: { userId: user.id } });
+    if (!sellerProfile && user.staffSellerId) {
+      sellerProfile = await prisma.sellerProfile.findUnique({ where: { id: user.staffSellerId } });
+    }
+  }
+  const actingAsSeller = Boolean(sellerProfile && order.sellerId === sellerProfile.id);
+
   if (!isAdmin) {
     let seller = await prisma.sellerProfile.findUnique({ where: { userId: user.id } });
     if (!seller && user.staffSellerId) {
@@ -95,11 +105,11 @@ export async function updateOrderStatus(orderId: string, status: string, reason?
     status: status as OrderStatus,
     actor: {
       userId: user.id,
-      role: (isAdmin ? user.role : "SELLER") as StatusActorRole,
+      role: (actingAsSeller ? "SELLER" : isAdmin ? user.role : "SELLER") as StatusActorRole,
       note: manualOverride
         ? `অ্যাডমিন ম্যানুয়াল ওভাররাইড (কুরিয়ার কনফার্মেশন নয়)${reason?.trim() ? `: ${reason.trim()}` : ""}`
         : reason?.trim() || null,
-      forced: isAdmin,
+      forced: isAdmin && !actingAsSeller,
     },
   });
 

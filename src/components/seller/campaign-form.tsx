@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   CircleDollarSign,
   Image as ImageIcon,
@@ -37,17 +38,20 @@ export function CampaignForm({
   defaultStart: string;
   defaultEnd: string;
 }) {
+  const t = useTranslations("SellerCampaignForm");
+  const tCommon = useTranslations("SellerCommon");
   const [state, formAction, pending] = useActionState<CampaignState, FormData>(
     createCampaign,
     {}
   );
   const [type, setType] = useState<CampaignType>("FLASH_SALE");
+  const tType = useTranslations("CampaignType");
   const selected = campaignTypeOption(type);
 
   return (
     <form action={formAction} className="space-y-5">
       <div>
-        <Label>ক্যাম্পেইন টাইপ</Label>
+        <Label>{t("type")}</Label>
         <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
           {CAMPAIGN_TYPES.map((option) => {
             const Icon = TYPE_ICONS[option.value];
@@ -78,8 +82,8 @@ export function CampaignForm({
                 >
                   <Icon className="size-4" />
                 </span>
-                <span className="text-sm font-semibold leading-tight">{option.label}</span>
-                <span className="text-xs text-muted-foreground">{option.description}</span>
+                <span className="text-sm font-semibold leading-tight">{tType(`label.${option.value}`)}</span>
+                <span className="text-xs text-muted-foreground">{tType(`description.${option.value}`)}</span>
               </label>
             );
           })}
@@ -91,11 +95,11 @@ export function CampaignForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <Label htmlFor="campaign-title">ক্যাম্পেইনের নাম</Label>
+          <Label htmlFor="campaign-title">{t("name")}</Label>
           <Input
             id="campaign-title"
             name="title"
-            placeholder="যেমন: ঈদ ফ্ল্যাশ সেল"
+            placeholder={t("namePlaceholder")}
             minLength={3}
             required
           />
@@ -106,9 +110,7 @@ export function CampaignForm({
 
         <div>
           <Label htmlFor="campaign-product">
-            {selected.requiresProduct
-              ? "প্রোডাক্ট"
-              : "সংশ্লিষ্ট প্রোডাক্ট (ঐচ্ছিক)"}
+            {selected.requiresProduct ? t("product") : t("linkedProduct")}
           </Label>
           <select
             id="campaign-product"
@@ -117,7 +119,7 @@ export function CampaignForm({
             defaultValue=""
             className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
           >
-            <option value="">— প্রোডাক্ট নির্বাচন করুন —</option>
+            <option value="">{t("selectProduct")}</option>
             {products.map((product) => (
               <option key={product.id} value={product.id}>
                 {product.title}
@@ -129,15 +131,15 @@ export function CampaignForm({
           )}
           {products.length === 0 && (
             <p className="mt-1 text-xs text-muted-foreground">
-              আগে একটি প্রোডাক্ট যোগ করুন — তারপর ক্যাম্পেইন তৈরি করুন।
+              {t("addProductFirst")}
             </p>
           )}
         </div>
       </div>
 
-      {selected.discountLabel && (
+      {selected.discountKey && (
         <div className="sm:max-w-xs">
-          <Label htmlFor="campaign-discount">{selected.discountLabel}</Label>
+          <Label htmlFor="campaign-discount">{tType(`discount.${selected.discountKey}`)}</Label>
           <Input
             id="campaign-discount"
             name="discountValue"
@@ -155,7 +157,7 @@ export function CampaignForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <Label htmlFor="campaign-start">শুরুর তারিখ ও সময়</Label>
+          <Label htmlFor="campaign-start">{t("startDate")}</Label>
           <Input
             id="campaign-start"
             name="startsAt"
@@ -168,7 +170,7 @@ export function CampaignForm({
           )}
         </div>
         <div>
-          <Label htmlFor="campaign-end">শেষের তারিখ ও সময়</Label>
+          <Label htmlFor="campaign-end">{t("endDate")}</Label>
           <Input
             id="campaign-end"
             name="endsAt"
@@ -185,7 +187,7 @@ export function CampaignForm({
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={pending}>
           <Plus className="size-4" />
-          {pending ? "তৈরি হচ্ছে..." : "Create Campaign"}
+          {pending ? tCommon("creating") : t("create")}
         </Button>
         {state.message && !state.errors && (
           <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">

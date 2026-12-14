@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Hind_Siliguri } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
-import { getLocale } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { Toaster } from "@/components/ui/sonner";
 import { ChatWidget } from "@/components/support/chat-widget";
 import { Header } from "@/components/layout/header";
@@ -31,14 +31,16 @@ const bengali = Hind_Siliguri({
   weight: ["400", "500", "600", "700"],
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: "TemoBay — ই-কমার্স ও মার্কেটপ্লেস",
-    template: "%s | TemoBay",
-  },
-  description:
-    "TemoBay — বাংলাদেশের সেরা অনলাইন শপিং প্ল্যাটফর্ম। ইলেকট্রনিক্স, ফ্যাশন, হোম অ্যান্ড লিভিং সহ হাজারো প্রোডাক্ট।",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Meta");
+  return {
+    title: {
+      default: t("title"),
+      template: "%s | TemoBay",
+    },
+    description: t("description"),
+  };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();

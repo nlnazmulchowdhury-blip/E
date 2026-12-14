@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import type { LucideIcon } from "lucide-react";
 import {
   AlertTriangle,
@@ -21,7 +22,7 @@ import {
 } from "lucide-react";
 import { auth } from "@/auth";
 import { resolveSellerProfile } from "@/lib/seller-context";
-import { formatBDT } from "@/lib/format";
+import { formatBDT, dateLocaleFor } from "@/lib/format";
 import {
   REPORT_PERIODS,
   REPORT_TYPES,
@@ -55,7 +56,10 @@ import {
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Reports" };
+export async function generateMetadata() {
+  const t = await getTranslations("SellerReports");
+  return { title: t("title") };
+}
 
 const TONES = {
   primary: "bg-primary/10 text-primary",
@@ -66,18 +70,18 @@ const TONES = {
   violet: "bg-violet-500/10 text-violet-600",
 };
 
-const STOCK_BADGES: Record<StockRow["status"], { label: string; className: string }> = {
-  CRITICAL: { label: "Critical", className: "bg-rose-500/10 text-rose-600" },
-  LOW: { label: "Low Stock", className: "bg-amber-500/10 text-amber-700" },
-  MEDIUM: { label: "Medium", className: "bg-sky-500/10 text-sky-600" },
-  GOOD: { label: "Good", className: "bg-emerald-500/10 text-emerald-600" },
+const STOCK_BADGE_KEYS: Record<StockRow["status"], string> = {
+  CRITICAL: "stockCritical",
+  LOW: "stockLow",
+  MEDIUM: "stockMedium",
+  GOOD: "stockGood",
 };
 
-const REFUND_STATUS_LABELS: Record<string, string> = {
-  REQUESTED: "অপেক্ষমাণ",
-  APPROVED: "অনুমোদিত",
-  REJECTED: "বাতিল",
-  REFUNDED: "রিফান্ডেড",
+const STOCK_BADGES: Record<StockRow["status"], { className: string }> = {
+  CRITICAL: { className: "bg-rose-500/10 text-rose-600" },
+  LOW: { className: "bg-amber-500/10 text-amber-700" },
+  MEDIUM: { className: "bg-sky-500/10 text-sky-600" },
+  GOOD: { className: "bg-emerald-500/10 text-emerald-600" },
 };
 
 function StatCard({
@@ -232,6 +236,12 @@ export default async function SellerReportsPage({
   const session = await auth();
   if (!session?.user) redirect("/login");
 
+  const t = await getTranslations("SellerReports");
+  const tRefund = await getTranslations("RefundStatus");
+  const dateLocale = dateLocaleFor(await getLocale());
+  const stockLabel = (status: StockRow["status"]) => t(STOCK_BADGE_KEYS[status]);
+  const refundLabel = (status: string) => (tRefund.has(status) ? tRefund(status) : status);
+
   const profile = await resolveSellerProfile(session);
   if (!profile || profile.status !== "APPROVED" || !profile.shop) {
     redirect("/access-denied");
@@ -241,9 +251,10 @@ export default async function SellerReportsPage({
   const report = parseReportType(sp.report);
   const period = parseReportPeriod(sp.period);
   const page = parseReportPage(sp.page);
-  const data = await getSellerReports(profile.id, report, period, page);
+  const data = await getSellerReports(profile.id, report, period, page, dateLocaleFor(await getLocale()));
   const totals = data.totals;
-  const reportLabel = REPORT_TYPES.find((item) => item.value === report)!.label;
+  const reportLabel = t(`type.${report}`);
+  const tOrderStatus = await getTranslations("OrderStatus");
 
   const buildHref = (patch: { report?: ReportType; period?: ReportPeriod; page?: number }) => {
     const next = { report, period, page, ...patch };
@@ -272,7 +283,7 @@ export default async function SellerReportsPage({
     report === "orders"
       ? [
           {
-            label: "Total Order",
+            label: t("totalOrder"),
             value: String(totals.orders),
             note: data.changeNote,
             change: ordersChange,
@@ -280,23 +291,23 @@ export default async function SellerReportsPage({
             icon: ShoppingBag,
           },
           {
-            label: "Delivered Order",
+            label: t("deliveredOrder"),
             value: String(totals.deliveredOrders),
-            note: `${totals.conversionRate.toFixed(1)}% কনভার্সন`,
+            note: t("noteConversion", { value: totals.conversionRate.toFixed(1) }),
             tone: "emerald",
             icon: Truck,
           },
           {
-            label: "In Progress",
+            label: t("inProgress"),
             value: String(totals.pendingOrders),
-            note: "প্রসেসিং ও শিপমেন্টে",
+            note: t("noteProcessing"),
             tone: "amber",
             icon: ClipboardList,
           },
           {
-            label: "Cancelled / Returned",
+            label: t("cancelledReturned"),
             value: String(totals.cancelledOrders),
-            note: "বাতিল ও ফেরত",
+            note: t("noteCancelled"),
             tone: "rose",
             icon: RotateCcw,
           },
@@ -304,21 +315,21 @@ export default async function SellerReportsPage({
       : report === "products"
         ? [
             {
-              label: "Total Products",
+              label: t("totalProducts"),
               value: String(totals.productCount),
-              note: `${totals.stockUnits} পিস স্টকে`,
+              note: t("noteStockUnitsInStock", { count: totals.stockUnits }),
               tone: "primary",
               icon: Package,
             },
             {
-              label: "Units Sold",
+              label: t("unitsSold"),
               value: String(totals.unitsSold),
               note: data.changeNote,
               tone: "emerald",
               icon: Boxes,
             },
             {
-              label: "Product Revenue",
+              label: t("productRevenue"),
               value: formatBDT(totals.sales),
               note: data.changeNote,
               change: salesChange,
@@ -326,9 +337,9 @@ export default async function SellerReportsPage({
               icon: TrendingUp,
             },
             {
-              label: "Stock Value",
+              label: t("stockValue"),
               value: formatBDT(totals.stockValue),
-              note: "বর্তমান স্টকের মূল্য",
+              note: t("noteCurrentStockValue"),
               tone: "violet",
               icon: Wallet,
             },
@@ -336,7 +347,7 @@ export default async function SellerReportsPage({
         : report === "profit-loss"
           ? [
               {
-                label: "Revenue",
+                label: t("revenue"),
                 value: formatBDT(totals.sales),
                 note: data.changeNote,
                 change: salesChange,
@@ -344,23 +355,23 @@ export default async function SellerReportsPage({
                 icon: TrendingUp,
               },
               {
-                label: "Cost of Goods",
+                label: t("costOfGoods"),
                 value: formatBDT(totals.purchases),
-                note: "পণ্যের ক্রয়মূল্য",
+                note: t("noteProductCost"),
                 tone: "amber",
                 icon: Receipt,
               },
               {
-                label: "Gross Profit",
+                label: t("grossProfit"),
                 value: formatBDT(totals.profit),
-                note: "সব খরচ বাদে",
+                note: t("noteAfterAllCost"),
                 tone: totals.profit >= 0 ? "emerald" : "rose",
                 icon: Wallet,
               },
               {
-                label: "Profit Margin",
+                label: t("profitMargin"),
                 value: `${totals.profitMargin.toFixed(1)}%`,
-                note: "রেভিনিউর অনুপাতে",
+                note: t("noteRevenueShare"),
                 tone: "sky",
                 icon: Percent,
               },
@@ -368,30 +379,30 @@ export default async function SellerReportsPage({
           : report === "commission"
             ? [
                 {
-                  label: "Total Commission",
+                  label: t("totalCommission"),
                   value: formatBDT(totals.commission),
-                  note: "প্ল্যাটফর্ম কমিশন",
+                  note: t("notePlatformCommission"),
                   tone: "primary",
                   icon: HandCoins,
                 },
                 {
-                  label: "Paid Commission",
+                  label: t("paidCommission"),
                   value: formatBDT(totals.paidCommission),
-                  note: "পরিশোধিত",
+                  note: t("notePaid"),
                   tone: "emerald",
                   icon: Wallet,
                 },
                 {
-                  label: "Pending Commission",
+                  label: t("pendingCommission"),
                   value: formatBDT(totals.pendingCommission),
-                  note: "পরিশোধ বাকি",
+                  note: t("noteUnpaid"),
                   tone: "amber",
                   icon: ClipboardList,
                 },
                 {
-                  label: "Commission Rate",
+                  label: t("commissionRate"),
                   value: `${totals.commissionRate.toFixed(1)}%`,
-                  note: "বিক্রির অনুপাতে",
+                  note: t("noteSaleShare"),
                   tone: "sky",
                   icon: Percent,
                 },
@@ -399,30 +410,30 @@ export default async function SellerReportsPage({
             : report === "inventory"
               ? [
                   {
-                    label: "Stock Value",
+                    label: t("stockValue"),
                     value: formatBDT(totals.stockValue),
-                    note: `${totals.stockUnits} পিস`,
+                    note: t("noteStockUnits", { count: totals.stockUnits }),
                     tone: "primary",
                     icon: Boxes,
                   },
                   {
-                    label: "Total Products",
+                    label: t("totalProducts"),
                     value: String(totals.productCount),
-                    note: `${totals.stockUnits} পিস স্টকে`,
+                    note: t("noteStockUnitsInStock", { count: totals.stockUnits }),
                     tone: "sky",
                     icon: Package,
                   },
                   {
-                    label: "Low Stock",
+                    label: t("lowStock"),
                     value: String(totals.lowStockCount),
-                    note: "৫ পিস বা কম",
+                    note: t("noteLowStock"),
                     tone: "amber",
                     icon: AlertTriangle,
                   },
                   {
-                    label: "Out of Stock",
+                    label: t("outOfStock"),
                     value: String(totals.outOfStockCount),
-                    note: "স্টক শেষ",
+                    note: t("noteOutOfStock"),
                     tone: "rose",
                     icon: AlertTriangle,
                   },
@@ -430,37 +441,37 @@ export default async function SellerReportsPage({
               : report === "refunds"
                 ? [
                     {
-                      label: "Refund Requests",
+                      label: t("refundRequests"),
                       value: String(totals.refunds),
                       note: data.changeNote,
                       tone: "primary",
                       icon: RotateCcw,
                     },
                     {
-                      label: "Refund Amount",
+                      label: t("refundAmount"),
                       value: formatBDT(totals.refundAmount),
-                      note: "অনুমোদিত রিফান্ড",
+                      note: t("noteApprovedRefund"),
                       tone: "rose",
                       icon: Wallet,
                     },
                     {
-                      label: "Refund Rate",
+                      label: t("refundRate"),
                       value: `${totals.refundRate.toFixed(1)}%`,
-                      note: "বিক্রির অনুপাতে",
+                      note: t("noteSaleShare"),
                       tone: "amber",
                       icon: Percent,
                     },
                     {
-                      label: "Pending Requests",
+                      label: t("pendingRequests"),
                       value: String(totals.pendingRefunds),
-                      note: "অনুমোদন অপেক্ষায়",
+                      note: t("notePendingApproval"),
                       tone: "sky",
                       icon: ClipboardList,
                     },
                   ]
                 : [
                     {
-                      label: "Total Sale",
+                      label: t("totalSale"),
                       value: formatBDT(totals.sales),
                       note: data.changeNote,
                       change: salesChange,
@@ -468,14 +479,14 @@ export default async function SellerReportsPage({
                       icon: TrendingUp,
                     },
                     {
-                      label: "Total Earnings",
+                      label: t("totalEarnings"),
                       value: formatBDT(totals.netEarnings),
-                      note: "কমিশন ও রিফান্ড বাদে",
+                      note: t("noteAfterCommission"),
                       tone: "emerald",
                       icon: Wallet,
                     },
                     {
-                      label: "Total Order",
+                      label: t("totalOrder"),
                       value: String(totals.orders),
                       note: data.changeNote,
                       change: ordersChange,
@@ -483,9 +494,9 @@ export default async function SellerReportsPage({
                       icon: ShoppingBag,
                     },
                     {
-                      label: "Total Stock Value",
+                      label: t("totalStockValue"),
                       value: formatBDT(totals.stockValue),
-                      note: `${totals.productCount}টি পণ্য`,
+                      note: t("noteProducts", { count: totals.productCount }),
                       tone: "violet",
                       icon: Boxes,
                     },
@@ -500,31 +511,31 @@ export default async function SellerReportsPage({
         color: CHART_PALETTE[index % CHART_PALETTE.length],
       }));
     const rest = data.topProducts.slice(5).reduce((sum, product) => sum + product.revenue, 0);
-    if (rest > 0) items.push({ label: "অন্যান্য", value: rest, color: CHART_COLORS.slate });
+    if (rest > 0) items.push({ label: t("others"), value: rest, color: CHART_COLORS.slate });
     return items;
   })();
 
   const statusDonut = data.statuses.map((row, index) => ({
-    label: row.label,
+    label: tOrderStatus(row.status),
     value: row.count,
     color: CHART_PALETTE[index % CHART_PALETTE.length],
   }));
 
   const stockDonut = [
     {
-      label: "Critical",
+      label: t("critical"),
       value: totals.stockStatusCounts.CRITICAL,
       color: CHART_COLORS.rose,
     },
-    { label: "Low Stock", value: totals.stockStatusCounts.LOW, color: CHART_COLORS.amber },
-    { label: "Medium", value: totals.stockStatusCounts.MEDIUM, color: CHART_COLORS.sky },
-    { label: "Good", value: totals.stockStatusCounts.GOOD, color: CHART_COLORS.emerald },
+    { label: t("lowStock"), value: totals.stockStatusCounts.LOW, color: CHART_COLORS.amber },
+    { label: t("medium"), value: totals.stockStatusCounts.MEDIUM, color: CHART_COLORS.sky },
+    { label: t("good"), value: totals.stockStatusCounts.GOOD, color: CHART_COLORS.emerald },
   ];
 
   const exportTables: ExportTable[] = [
     {
-      title: "Period Summary",
-      headers: ["Period", "Orders", "Sales (BDT)", "Cost (BDT)", "Profit (BDT)", "Refunds (BDT)"],
+      title: t("periodSummary"),
+      headers: [t("period"), t("orders"), t("salesBdt"), t("costBdt"), t("profitBdt"), t("refundsBdt")],
       rows: data.series.map((point) => [
         point.label,
         point.orders,
@@ -538,8 +549,8 @@ export default async function SellerReportsPage({
 
   if (report === "products") {
     exportTables.push({
-      title: "Products",
-      headers: ["Product", "SKU", "Sold", "Revenue (BDT)", "Stock"],
+      title: t("products"),
+      headers: [t("product"), "SKU", t("sold"), t("revenueBdt"), t("stock")],
       rows: data.topProducts.map((product) => [
         product.title,
         product.sku ?? "-",
@@ -551,8 +562,8 @@ export default async function SellerReportsPage({
   }
   if (report === "commission") {
     exportTables.push({
-      title: "Commissions",
-      headers: ["Order", "Product", "Rate (%)", "Amount (BDT)", "Status"],
+      title: t("commissions"),
+      headers: [t("order"), t("product"), t("ratePercent"), t("amountBdt"), t("status")],
       rows: data.commissions.map((row) => [
         row.orderNumber,
         row.title,
@@ -564,27 +575,27 @@ export default async function SellerReportsPage({
   }
   if (report === "inventory" || report === "sales") {
     exportTables.push({
-      title: "Stock",
-      headers: ["Product", "SKU", "Stock", "Stock Value (BDT)", "Status"],
+      title: t("stock"),
+      headers: [t("product"), "SKU", t("stock"), t("stockValueBdt"), t("status")],
       rows: data.stockRows.map((row) => [
         row.title,
         row.sku ?? "-",
         row.stock,
         Math.round(row.value),
-        STOCK_BADGES[row.status].label,
+        stockLabel(row.status),
       ]),
     });
   }
   if (report === "refunds") {
     exportTables.push({
-      title: "Refunds",
-      headers: ["Order", "Product", "Reason", "Amount (BDT)", "Status"],
+      title: t("refunds"),
+      headers: [t("order"), t("product"), t("reason"), t("amountBdt"), t("status")],
       rows: data.refunds.map((row) => [
         row.orderNumber,
         row.title,
         row.reason,
         row.amount,
-        REFUND_STATUS_LABELS[row.status] ?? row.status,
+        refundLabel(row.status),
       ]),
     });
   }
@@ -609,7 +620,7 @@ export default async function SellerReportsPage({
       <div id="seller-reports" className="space-y-5">
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold">Reports</h1>
+            <h1 className="text-2xl font-bold">{t("title")}</h1>
           </div>
           <ReportsExport
             fileName={`temobay-${report}-report`}
@@ -623,7 +634,7 @@ export default async function SellerReportsPage({
 
         <nav
           className="reports-no-print rounded-2xl border bg-card p-1.5"
-          aria-label="Report type"
+          aria-label={t("reportType")}
         >
           <div className="flex flex-wrap gap-1">
             {REPORT_TYPES.map((item) => (
@@ -638,7 +649,7 @@ export default async function SellerReportsPage({
                 )}
                 aria-current={report === item.value ? "page" : undefined}
               >
-                {item.label}
+                {t(`type.${item.value}`)}
               </Link>
             ))}
           </div>
@@ -658,7 +669,7 @@ export default async function SellerReportsPage({
                 )}
                 aria-current={period === item.value ? "page" : undefined}
               >
-                {item.label}
+                {t(`period.${item.value}`)}
               </Link>
             ))}
           </div>
@@ -672,10 +683,10 @@ export default async function SellerReportsPage({
               )}
             >
               <ChevronLeft className="size-3.5" />
-              Previous
+              {t("previous")}
             </Link>
             <span className="font-medium">
-              {period === "week" ? "Weekly" : period === "month" ? "Monthly" : "Yearly"}:{" "}
+              {period === "week" ? t("weekly") : period === "month" ? t("monthly") : t("yearly")}:{" "}
               {data.periodLabel}
             </span>
             <Link
@@ -685,7 +696,7 @@ export default async function SellerReportsPage({
                 page >= 0 && "pointer-events-none opacity-40"
               )}
             >
-              Next
+              {t("next")}
               <ChevronRight className="size-3.5" />
             </Link>
           </div>
@@ -701,72 +712,72 @@ export default async function SellerReportsPage({
           <>
             <div className="grid gap-4 xl:grid-cols-3">
               <Panel
-                title="Total Sales"
+                title={t("totalSales")}
                 subtitle={data.periodLabel}
                 action={<span className="text-lg font-bold">{formatBDT(totals.sales)}</span>}
               >
                 <MultiLineChart
-                  ariaLabel="Total Sales"
-                  series={[{ key: "sales", label: "Sales", color: CHART_COLORS.primary }]}
+                  ariaLabel={t("totalSales")}
+                  series={[{ key: "sales", label: t("sales"), color: CHART_COLORS.primary }]}
                   points={pointsFor(["sales"])}
                   area
                 />
               </Panel>
 
-              <Panel title="Sales & Purchases" subtitle="বিক্রি ও পণ্যের ক্রয়মূল্য">
+              <Panel title={t("salesPurchases")} subtitle={t("subSalesPurchases")}>
                 <GroupedBarChart
-                  ariaLabel="Sales and purchases"
+                  ariaLabel={t("salesAndPurchases")}
                   series={[
-                    { key: "purchases", label: "Purchases", color: CHART_COLORS.amber },
-                    { key: "sales", label: "Sales", color: CHART_COLORS.primary },
+                    { key: "purchases", label: t("purchases"), color: CHART_COLORS.amber },
+                    { key: "sales", label: t("sales"), color: CHART_COLORS.primary },
                   ]}
                   points={pointsFor(["purchases", "sales"])}
                 />
               </Panel>
 
               <Panel
-                title="Top Sold Products"
+                title={t("topSoldProducts")}
                 subtitle={`${data.topProducts.length} Products • By Sales Volume`}
               >
                 <DonutChart
-                  ariaLabel="Top sold products"
+                  ariaLabel={t("topSoldProducts2")}
                   items={revenueDonut}
-                  centerLabel="Revenue"
+                  centerLabel={t("revenue")}
                   centerValue={formatBDT(totals.sales)}
                 />
               </Panel>
             </div>
 
             <div className="grid gap-4 xl:grid-cols-3">
-              <Panel title="Earnings Analysis" subtitle="রেভিনিউ, খরচ ও লাভ">
+              <Panel title={t("earningsAnalysis")} subtitle={t("subEarnings")}>
                 <MultiLineChart
-                  ariaLabel="Earnings analysis"
+                  ariaLabel={t("earningsAnalysis")}
                   series={[
-                    { key: "sales", label: "Revenue", color: CHART_COLORS.primary },
+                    { key: "sales", label: t("revenue"), color: CHART_COLORS.primary },
                     { key: "purchases", label: "COGS", color: CHART_COLORS.rose },
-                    { key: "profit", label: "Gross Profit", color: CHART_COLORS.emerald },
+                    { key: "profit", label: t("grossProfit"), color: CHART_COLORS.emerald },
                   ]}
                   points={pointsFor(["sales", "purchases", "profit"])}
                 />
               </Panel>
 
-              <Panel title="Inventory Turnover Rate" subtitle="কত সংখ্যক পণ্য বিক্রি হয়েছে">
+              <Panel title={t("inventoryTurnoverRate")} subtitle={t("subInventoryTurnoverRate")}>
                 <HorizontalBars
                   items={data.topProducts.slice(0, 6).map((product) => ({
                     label: product.title,
                     value: product.quantity,
-                    meta: `${product.stock} স্টকে`,
+                    meta: t("stockMeta", { count: product.stock }),
                   }))}
                   color={CHART_COLORS.orange}
-                  formatValue={(value) => `${Math.round(value)} পিস`}
+                  formatValue={(value) => t("piecesValue", { count: Math.round(value) })}
                 />
               </Panel>
 
-              <Panel title="Stock Alert" subtitle="Inventory Status">
+              <Panel title={t("stockAlert")} subtitle={t("inventoryStatus")}>
                 <ReportTable
-                  headers={["Products", "SKU", "Stock", "Status"]}
+                  headers={[t("products"), "SKU", t("stock"), t("status")]}
                   align={["left", "left", "right", "right"]}
-                  empty="কোনো পণ্য নেই"
+                  empty={t("noProducts")}
                   rows={data.stockRows.slice(0, 6).map((row) => [
                     <span key="title" className="inline-flex items-center gap-2">
                       <span
@@ -792,7 +803,7 @@ export default async function SellerReportsPage({
                     />,
                     <StatusPill
                       key="status"
-                      label={STOCK_BADGES[row.status].label}
+                      label={stockLabel(row.status)}
                       className={STOCK_BADGES[row.status].className}
                     />,
                   ])}
@@ -805,29 +816,29 @@ export default async function SellerReportsPage({
         {report === "orders" && (
           <>
             <div className="grid gap-4 xl:grid-cols-3">
-              <Panel title="Order Growth" subtitle="মোট অর্ডার ও ডেলিভারি">
+              <Panel title={t("orderGrowth")} subtitle={t("subOrderGrowth")}>
                 <GroupedBarChart
-                  ariaLabel="Order growth"
+                  ariaLabel={t("orderGrowth")}
                   series={[
-                    { key: "orders", label: "Orders", color: CHART_COLORS.primary },
-                    { key: "delivered", label: "Delivered", color: CHART_COLORS.emerald },
+                    { key: "orders", label: t("orders"), color: CHART_COLORS.primary },
+                    { key: "delivered", label: t("delivered"), color: CHART_COLORS.emerald },
                   ]}
                   points={pointsFor(["orders", "delivered"])}
                 />
               </Panel>
 
-              <Panel title="Order Status" subtitle="অর্ডারের অবস্থা অনুযায়ী ভাগ">
+              <Panel title={t("orderStatus")} subtitle={t("subOrderStatus")}>
                 <DonutChart
-                  ariaLabel="Order status distribution"
+                  ariaLabel={t("orderStatusDistribution")}
                   items={statusDonut}
-                  centerLabel="Orders"
+                  centerLabel={t("orders")}
                   centerValue={String(totals.orders)}
                 />
               </Panel>
 
-              <Panel title="Average Order Value" subtitle="প্রতি অর্ডারের গড় মূল্য">
+              <Panel title={t("averageOrderValue")} subtitle={t("subAvgOrder")}>
                 <MultiLineChart
-                  ariaLabel="Average order value"
+                  ariaLabel={t("averageOrderValue")}
                   series={[{ key: "aov", label: "AOV", color: CHART_COLORS.violet }]}
                   points={data.series.map((point) => ({
                     label: point.label,
@@ -842,11 +853,11 @@ export default async function SellerReportsPage({
               </Panel>
             </div>
 
-            <Panel title="Order Report" subtitle="সময় অনুযায়ী অর্ডারের বিস্তারিত">
+            <Panel title={t("orderReport")} subtitle={t("subOrderReport")}>
               <ReportTable
-                headers={["Period", "Orders", "Delivered", "Cancelled", "Revenue", "AOV"]}
+                headers={[t("period"), t("orders"), t("delivered"), t("cancelled"), t("revenue"), "AOV"]}
                 align={["left", "right", "right", "right", "right", "right"]}
-                empty="এই সময়ে কোনো অর্ডার নেই"
+                empty={t("noOrdersRange")}
                 rows={data.series.map((point) => [
                   point.label,
                   point.orders,
@@ -867,47 +878,47 @@ export default async function SellerReportsPage({
         {report === "products" && (
           <>
             <div className="grid gap-4 xl:grid-cols-3">
-              <Panel title="Top Products" subtitle="রেভিনিউ অনুযায়ী সেরা পণ্য">
+              <Panel title={t("topProducts")} subtitle={t("subTopProducts")}>
                 <HorizontalBars
                   items={data.topProducts.slice(0, 6).map((product) => ({
                     label: product.title,
                     value: product.revenue,
-                    meta: `${product.quantity} পিস`,
+                    meta: t("piecesValue", { count: product.quantity }),
                   }))}
                   formatValue={compactMoney}
                 />
               </Panel>
 
-              <Panel title="Sales by Category" subtitle="ক্যাটাগরি অনুযায়ী বিক্রি">
+              <Panel title={t("salesByCategory")} subtitle={t("subSalesByCategory")}>
                 <DonutChart
-                  ariaLabel="Sales by category"
+                  ariaLabel={t("salesByCategory")}
                   items={data.categories.map((category, index) => ({
                     label: category.name,
                     value: category.revenue,
                     color: CHART_PALETTE[index % CHART_PALETTE.length],
                   }))}
-                  centerLabel="Categories"
+                  centerLabel={t("categories")}
                   centerValue={String(data.categories.length)}
                 />
               </Panel>
 
-              <Panel title="Revenue vs Cost" subtitle="বিক্রি ও ক্রয়মূল্যের তুলনা">
+              <Panel title={t("revenueVsCost")} subtitle={t("subRevenueVsCost")}>
                 <GroupedBarChart
-                  ariaLabel="Revenue versus cost"
+                  ariaLabel={t("revenueVersusCost")}
                   series={[
-                    { key: "cost", label: "Cost", color: CHART_COLORS.amber },
-                    { key: "revenue", label: "Revenue", color: CHART_COLORS.emerald },
+                    { key: "cost", label: t("cost"), color: CHART_COLORS.amber },
+                    { key: "revenue", label: t("revenue"), color: CHART_COLORS.emerald },
                   ]}
                   points={pointsFor(["purchases", "sales"])}
                 />
               </Panel>
             </div>
 
-            <Panel title="Product Report" subtitle="পণ্যভিত্তিক বিক্রি, লাভ ও স্টক">
+            <Panel title={t("productReport")} subtitle={t("subProductReport")}>
               <ReportTable
-                headers={["Product", "SKU", "Sold", "Revenue", "Profit", "Stock", "Status"]}
+                headers={[t("product"), "SKU", t("sold"), t("revenue"), t("profit"), t("stock"), t("status")]}
                 align={["left", "left", "right", "right", "right", "right", "right"]}
-                empty="এই সময়ে কোনো পণ্য বিক্রি হয়নি"
+                empty={t("noSalesRange")}
                 rows={data.topProducts.map((product) => [
                   <span key="title" className="font-medium">
                     {product.title}
@@ -921,10 +932,10 @@ export default async function SellerReportsPage({
                     key="status"
                     label={
                       product.stock <= 0
-                        ? "Out of Stock"
+                        ? t("outOfStock")
                         : product.stock <= 5
-                          ? "Low Stock"
-                          : "In Stock"
+                          ? t("lowStock")
+                          : t("inStock")
                     }
                     className={STOCK_BADGES[
                       product.stock <= 0 ? "CRITICAL" : product.stock <= 5 ? "LOW" : "GOOD"
@@ -939,22 +950,22 @@ export default async function SellerReportsPage({
         {report === "profit-loss" && (
           <>
             <div className="grid gap-4 xl:grid-cols-3">
-              <Panel title="Earnings Analysis" subtitle="রেভিনিউ, COGS ও গ্রস প্রফিট">
+              <Panel title={t("earningsAnalysis")} subtitle={t("subEarningsCogs")}>
                 <MultiLineChart
-                  ariaLabel="Earnings analysis"
+                  ariaLabel={t("earningsAnalysis")}
                   series={[
-                    { key: "sales", label: "Revenue", color: CHART_COLORS.primary },
+                    { key: "sales", label: t("revenue"), color: CHART_COLORS.primary },
                     { key: "purchases", label: "COGS", color: CHART_COLORS.rose },
-                    { key: "profit", label: "Gross Profit", color: CHART_COLORS.emerald },
+                    { key: "profit", label: t("grossProfit"), color: CHART_COLORS.emerald },
                   ]}
                   points={pointsFor(["sales", "purchases", "profit"])}
                 />
               </Panel>
 
-              <Panel title="Profit Margin Trend" subtitle="প্রতি সময়ে লাভের হার">
+              <Panel title={t("profitMarginTrend")} subtitle={t("subProfitMargin")}>
                 <MultiLineChart
-                  ariaLabel="Profit margin trend"
-                  series={[{ key: "margin", label: "Margin", color: CHART_COLORS.violet }]}
+                  ariaLabel={t("profitMarginTrend")}
+                  series={[{ key: "margin", label: t("margin"), color: CHART_COLORS.violet }]}
                   points={data.series.map((point) => ({
                     label: point.label,
                     values: [point.sales > 0 ? (point.profit / point.sales) * 100 : 0],
@@ -964,13 +975,13 @@ export default async function SellerReportsPage({
                 />
               </Panel>
 
-              <Panel title="Cost Breakdown" subtitle="এই সময়ের খরচের বিভাজন">
+              <Panel title={t("costBreakdown")} subtitle={t("subCostBreakdown")}>
                 <HorizontalBars
                   items={[
-                    { label: "Cost of Goods", value: totals.purchases },
-                    { label: "Commission", value: totals.commission },
-                    { label: "Refunds", value: totals.refundAmount },
-                    { label: "Net Profit", value: Math.max(0, totals.profit) },
+                    { label: t("costOfGoods"), value: totals.purchases },
+                    { label: t("commission"), value: totals.commission },
+                    { label: t("refunds"), value: totals.refundAmount },
+                    { label: t("netProfit"), value: Math.max(0, totals.profit) },
                   ]}
                   formatValue={compactMoney}
                   color={CHART_COLORS.sky}
@@ -990,19 +1001,19 @@ export default async function SellerReportsPage({
               </Panel>
             </div>
 
-            <Panel title="Profit & Loss Report" subtitle="সময় অনুযায়ী লাভ-ক্ষতির হিসাব">
+            <Panel title={t("profitLoss")} subtitle={t("subProfitLoss")}>
               <ReportTable
                 headers={[
-                  "Period",
-                  "Revenue",
-                  "COGS",
-                  "Commission",
-                  "Refunds",
-                  "Gross Profit",
-                  "Margin",
+                  t("period"),
+                  t("revenue"),
+                  t("cogs"),
+                  t("commission"),
+                  t("refunds"),
+                  t("grossProfit"),
+                  t("margin"),
                 ]}
                 align={["left", "right", "right", "right", "right", "right", "right"]}
-                empty="এই সময়ে কোনো লেনদেন নেই"
+                empty={t("noTransactionsRange")}
                 rows={data.series.map((point) => [
                   point.label,
                   formatBDT(point.sales),
@@ -1015,11 +1026,11 @@ export default async function SellerReportsPage({
               />
               <div className="mt-4 flex flex-wrap gap-3 text-xs">
                 {[
-                  { label: "Total Revenue", value: formatBDT(totals.sales) },
-                  { label: "Total Cost", value: formatBDT(totals.purchases) },
-                  { label: "Total Commission", value: formatBDT(totals.commission) },
-                  { label: "Total Refund", value: formatBDT(totals.refundAmount) },
-                  { label: "Net Profit", value: formatBDT(totals.profit) },
+                  { label: t("totalRevenue"), value: formatBDT(totals.sales) },
+                  { label: t("totalCost"), value: formatBDT(totals.purchases) },
+                  { label: t("totalCommission"), value: formatBDT(totals.commission) },
+                  { label: t("totalRefund"), value: formatBDT(totals.refundAmount) },
+                  { label: t("netProfit"), value: formatBDT(totals.profit) },
                 ].map((item) => (
                   <span
                     key={item.label}
@@ -1037,51 +1048,51 @@ export default async function SellerReportsPage({
         {report === "commission" && (
           <>
             <div className="grid gap-4 xl:grid-cols-3">
-              <Panel title="Commission by Period" subtitle="কমিশনের ধারা">
+              <Panel title={t("commissionByPeriod")} subtitle={t("subCommissionByPeriod")}>
                 <GroupedBarChart
-                  ariaLabel="Commission by period"
-                  series={[{ key: "commission", label: "Commission", color: CHART_COLORS.primary }]}
+                  ariaLabel={t("commissionByPeriod")}
+                  series={[{ key: "commission", label: t("commission"), color: CHART_COLORS.primary }]}
                   points={pointsFor(["commission"])}
                 />
               </Panel>
 
-              <Panel title="Commission Status" subtitle="পরিশোধিত ও পেন্ডিং">
+              <Panel title={t("commissionStatus")} subtitle={t("subCommissionStatus")}>
                 <DonutChart
-                  ariaLabel="Commission status"
+                  ariaLabel={t("commissionStatus")}
                   items={[
-                    { label: "Paid", value: totals.paidCommission, color: CHART_COLORS.emerald },
-                    { label: "Pending", value: totals.pendingCommission, color: CHART_COLORS.amber },
+                    { label: t("paid"), value: totals.paidCommission, color: CHART_COLORS.emerald },
+                    { label: t("pending"), value: totals.pendingCommission, color: CHART_COLORS.amber },
                   ]}
-                  centerLabel="Commission"
+                  centerLabel={t("commission")}
                   centerValue={formatBDT(totals.commission)}
                 />
               </Panel>
 
-              <Panel title="Commission Share" subtitle="বিক্রির অনুপাতে কমিশন">
+              <Panel title={t("commissionShare")} subtitle={t("subCommissionShare")}>
                 <HorizontalBars
                   items={[
-                    { label: "Sales", value: totals.sales },
-                    { label: "Commission", value: totals.commission },
-                    { label: "Net Earnings", value: Math.max(0, totals.netEarnings) },
+                    { label: t("sales"), value: totals.sales },
+                    { label: t("commission"), value: totals.commission },
+                    { label: t("netEarnings"), value: Math.max(0, totals.netEarnings) },
                   ]}
                   formatValue={compactMoney}
                   color={CHART_COLORS.violet}
                 />
                 <p className="mt-4 rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">
-                  কার্যকর কমিশন রেট{" "}
+                  {t("effectiveRate")}{" "}
                   <span className="font-semibold text-foreground">
                     {totals.commissionRate.toFixed(2)}%
                   </span>{" "}
-                  • {data.commissions.length}টি কমিশন এন্ট্রি
+                  {t("commissionEntries", { count: data.commissions.length })}
                 </p>
               </Panel>
             </div>
 
-            <Panel title="Commission Report" subtitle="সাম্প্রতিক কমিশন এন্ট্রি">
+            <Panel title={t("commissionReport")} subtitle={t("subCommissionReport")}>
               <ReportTable
-                headers={["Order", "Product", "Rate", "Amount", "Status"]}
+                headers={[t("order"), t("product"), t("rate"), t("amount"), t("status")]}
                 align={["left", "left", "right", "right", "right"]}
-                empty="এই সময়ে কোনো কমিশন নেই"
+                empty={t("noCommissionRange")}
                 rows={data.commissions.map((row) => [
                   row.orderNumber,
                   <span key="title" className="font-medium">
@@ -1091,7 +1102,7 @@ export default async function SellerReportsPage({
                   formatBDT(row.amount),
                   <StatusPill
                     key="status"
-                    label={row.status === "PAID" ? "পরিশোধিত" : "পেন্ডিং"}
+                    label={row.status === "PAID" ? t("statusPaid") : t("statusPending")}
                     className={
                       row.status === "PAID"
                         ? "bg-emerald-500/10 text-emerald-600"
@@ -1107,28 +1118,28 @@ export default async function SellerReportsPage({
         {report === "inventory" && (
           <>
             <div className="grid gap-4 xl:grid-cols-3">
-              <Panel title="Inventory Turnover" subtitle="এই সময়ে সবচেয়ে বেশি বিক্রি">
+              <Panel title={t("inventoryTurnover")} subtitle={t("subInventoryTurnover")}>
                 <HorizontalBars
                   items={data.topProducts.slice(0, 6).map((product) => ({
                     label: product.title,
                     value: product.quantity,
-                    meta: `${product.stock} স্টকে`,
+                    meta: t("stockMeta", { count: product.stock }),
                   }))}
                   color={CHART_COLORS.orange}
-                  formatValue={(value) => `${Math.round(value)} পিস`}
+                  formatValue={(value) => t("piecesValue", { count: Math.round(value) })}
                 />
               </Panel>
 
-              <Panel title="Stock by Status" subtitle="স্টকের অবস্থা অনুযায়ী পণ্য">
+              <Panel title={t("stockByStatus")} subtitle={t("subStockByStatus")}>
                 <DonutChart
-                  ariaLabel="Stock by status"
+                  ariaLabel={t("stockByStatus")}
                   items={stockDonut}
-                  centerLabel="Products"
+                  centerLabel={t("products")}
                   centerValue={String(totals.productCount)}
                 />
               </Panel>
 
-              <Panel title="Highest Stock Value" subtitle="স্টক মূল্য অনুযায়ী পণ্য">
+              <Panel title={t("highestStockValue")} subtitle={t("subHighestStock")}>
                 <HorizontalBars
                   items={[...data.stockRows]
                     .sort((a, b) => b.value - a.value)
@@ -1136,7 +1147,7 @@ export default async function SellerReportsPage({
                     .map((row) => ({
                       label: row.title,
                       value: row.value,
-                      meta: `${row.stock} পিস`,
+                      meta: t("piecesValue", { count: row.stock }),
                     }))}
                   formatValue={compactMoney}
                   color={CHART_COLORS.teal}
@@ -1144,11 +1155,11 @@ export default async function SellerReportsPage({
               </Panel>
             </div>
 
-            <Panel title="Inventory Report" subtitle="পণ্যভিত্তিক স্টক ও মূল্য">
+            <Panel title={t("inventoryReport")} subtitle={t("subInventoryReport")}>
               <ReportTable
-                headers={["Product", "SKU", "Stock", "Unit Price", "Stock Value", "Status"]}
+                headers={[t("product"), "SKU", t("stock"), t("unitPrice"), t("stockValue"), t("status")]}
                 align={["left", "left", "right", "right", "right", "right"]}
-                empty="কোনো পণ্য নেই"
+                empty={t("noProducts")}
                 rows={data.stockRows.map((row) => [
                   <span key="title" className="font-medium">
                     {row.title}
@@ -1159,7 +1170,7 @@ export default async function SellerReportsPage({
                   formatBDT(row.value),
                   <StatusPill
                     key="status"
-                    label={STOCK_BADGES[row.status].label}
+                    label={stockLabel(row.status)}
                     className={STOCK_BADGES[row.status].className}
                   />,
                 ])}
@@ -1171,33 +1182,33 @@ export default async function SellerReportsPage({
         {report === "refunds" && (
           <>
             <div className="grid gap-4 xl:grid-cols-3">
-              <Panel title="Refunds by Period" subtitle="সময় অনুযায়ী রিফান্ড">
+              <Panel title={t("refundsByPeriod")} subtitle={t("subRefundsByPeriod")}>
                 <GroupedBarChart
-                  ariaLabel="Refunds by period"
-                  series={[{ key: "refunds", label: "Refunds", color: CHART_COLORS.rose }]}
+                  ariaLabel={t("refundsByPeriod")}
+                  series={[{ key: "refunds", label: t("refunds"), color: CHART_COLORS.rose }]}
                   points={pointsFor(["refunds"])}
                 />
               </Panel>
 
-              <Panel title="Refund Status" subtitle="রিফান্ড রিকোয়েস্টের অবস্থা">
+              <Panel title={t("refundStatus")} subtitle={t("subRefundStatus")}>
                 <DonutChart
-                  ariaLabel="Refund status"
+                  ariaLabel={t("refundStatus")}
                   items={["REQUESTED", "APPROVED", "REFUNDED", "REJECTED"].map(
                     (status, index) => ({
-                      label: REFUND_STATUS_LABELS[status] ?? status,
+                      label: refundLabel(status),
                       value: data.refunds.filter((row) => row.status === status).length,
                       color: CHART_PALETTE[index % CHART_PALETTE.length],
                     })
                   )}
-                  centerLabel="Requests"
+                  centerLabel={t("requests")}
                   centerValue={String(totals.refunds)}
                 />
               </Panel>
 
-              <Panel title="Refund Rate" subtitle="বিক্রির অনুপাতে রিফান্ড">
+              <Panel title={t("refundRate")} subtitle={t("subRefundRate")}>
                 <MultiLineChart
-                  ariaLabel="Refund rate"
-                  series={[{ key: "rate", label: "Refund Rate", color: CHART_COLORS.rose }]}
+                  ariaLabel={t("refundRate")}
+                  series={[{ key: "rate", label: t("refundRate"), color: CHART_COLORS.rose }]}
                   points={data.series.map((point) => ({
                     label: point.label,
                     values: [point.sales > 0 ? (point.refunds / point.sales) * 100 : 0],
@@ -1212,17 +1223,17 @@ export default async function SellerReportsPage({
                   </div>
                   <div className="rounded-lg bg-muted/50 p-3">
                     <p className="text-muted-foreground">Pending</p>
-                    <p className="mt-1 font-semibold">{totals.pendingRefunds}টি</p>
+                    <p className="mt-1 font-semibold">{t("pendingRefundCount", { count: totals.pendingRefunds })}</p>
                   </div>
                 </div>
               </Panel>
             </div>
 
-            <Panel title="Refund Report" subtitle="রিফান্ড ও রিটার্ন রিকোয়েস্টের তালিকা">
+            <Panel title={t("refundReport")} subtitle={t("subRefundReport")}>
               <ReportTable
-                headers={["Order", "Product", "Reason", "Amount", "Status", "Date"]}
+                headers={[t("order"), t("product"), t("reason"), t("amount"), t("status"), t("date")]}
                 align={["left", "left", "left", "right", "right", "right"]}
-                empty="এই সময়ে কোনো রিফান্ড নেই"
+                empty={t("noRefundRange")}
                 rows={data.refunds.map((row) => [
                   row.orderNumber,
                   <span key="title" className="font-medium">
@@ -1234,7 +1245,7 @@ export default async function SellerReportsPage({
                   formatBDT(row.amount),
                   <StatusPill
                     key="status"
-                    label={REFUND_STATUS_LABELS[row.status] ?? row.status}
+                    label={refundLabel(row.status)}
                     className={
                       row.status === "REFUNDED"
                         ? "bg-rose-500/10 text-rose-600"
@@ -1253,8 +1264,7 @@ export default async function SellerReportsPage({
         )}
 
         <p className="reports-no-print text-xs text-muted-foreground">
-          রিপোর্টটি {profile.shop.name}-এর অর্ডার, পণ্য, কমিশন ও রিফান্ড ডেটা থেকে তৈরি। PDF ডাউনলোডে
-          ব্রাউজারের প্রিন্ট ডায়ালগ থেকে “Save as PDF” নির্বাচন করুন।
+          {t("reportNote", { shop: profile.shop.name })}
         </p>
       </div>
     </>

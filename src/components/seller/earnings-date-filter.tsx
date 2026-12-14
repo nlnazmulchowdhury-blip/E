@@ -2,23 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import { CalendarIcon, ChevronDown, RotateCcw, Sun } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "cn";
 
-const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-
-const bnMonth = new Intl.DateTimeFormat("bn-BD", { month: "long", year: "numeric" });
-const dayLabel = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-// "29-Nov-2026" ফরম্যাট
-const inputLabel = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-function fmtInput(d: Date) {
-  const dd = String(d.getDate()).padStart(2, "0");
-  const mmm = d.toLocaleString("en-GB", { month: "short" });
-  const yyyy = d.getFullYear();
-  return `${dd}-${mmm}-${yyyy}`;
-}
 
 const isoDay = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -35,7 +24,14 @@ type Props = {
 type Range = { from: Date | undefined; to?: Date | undefined };
 
 export function EarningsDateFilter({ from, to, minDate, maxDate }: Props) {
+  const t = useTranslations("SellerDateFilter");
   const router = useRouter();
+  const locale = useLocale();
+  const intlLocale = locale === "bn" ? "bn-BD" : "en-GB";
+  const fmtInput = (d: Date) =>
+    new Intl.DateTimeFormat(intlLocale, { day: "2-digit", month: "short", year: "numeric" }).format(d);
+  const weekdayName = (d: Date) =>
+    new Intl.DateTimeFormat(intlLocale, { weekday: "short" }).format(d);
   const [open, setOpen] = useState(false);
 
   const min = parseDay(minDate);
@@ -118,7 +114,7 @@ export function EarningsDateFilter({ from, to, minDate, maxDate }: Props) {
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label="তারিখ বাছুন"
+          aria-label={t("selectDate")}
           className="flex items-center gap-0 rounded-lg border border-blue-500 bg-white px-1 py-1 shadow-sm transition hover:shadow-md"
         >
           <span className="rounded-md border border-blue-200 bg-blue-50/40 px-2.5 py-1 text-sm font-medium text-gray-800">
@@ -159,7 +155,7 @@ export function EarningsDateFilter({ from, to, minDate, maxDate }: Props) {
             numberOfMonths={2}
             className="p-3 [--cell-radius:0.375rem] [--cell-size:--spacing(8)]"
             formatters={{
-              formatWeekdayName: (day: Date) => WEEKDAYS[day.getDay()],
+              formatWeekdayName: (day: Date) => weekdayName(day),
               formatCaption: (day: Date) => day.toLocaleString("en-GB", { month: "short", year: "numeric" }),
             }}
             classNames={{
@@ -178,7 +174,7 @@ export function EarningsDateFilter({ from, to, minDate, maxDate }: Props) {
               className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"
             >
               <RotateCcw className="size-3.5" />
-              সব দিন
+              {t("allDays")}
             </button>
             <button
               type="button"
@@ -186,7 +182,7 @@ export function EarningsDateFilter({ from, to, minDate, maxDate }: Props) {
               className="flex items-center gap-1.5 rounded-md bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-600 transition hover:bg-blue-100"
             >
               <Sun className="size-3.5" />
-              আজ
+              {t("today")}
             </button>
           </div>
         </div>

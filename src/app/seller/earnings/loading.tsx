@@ -1,7 +1,10 @@
 // সেলার আয় পেজের স্কেলেটন — ৩ স্ট্যাট কার্ড, উইথড্র ফর্ম/হিস্ট্রি ও কমিশন তালিকা।
-export default function SellerEarningsLoading() {
+import { getTranslations } from "next-intl/server";
+
+export default async function SellerEarningsLoading() {
+  const t = await getTranslations("SellerCommon");
   return (
-    <div className="animate-pulse" role="status" aria-busy="true" aria-label="লোড হচ্ছে">
+    <div className="animate-pulse" role="status" aria-busy="true" aria-label={t("loading")}>
       <div className="mb-6 h-7 w-48 rounded bg-muted" />
 
       <div className="mb-8 grid gap-4 sm:grid-cols-3">

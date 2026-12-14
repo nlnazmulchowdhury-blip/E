@@ -13,16 +13,20 @@ import {
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { resolveSellerProfile } from "@/lib/seller-context";
-import { formatBDT, formatDate } from "@/lib/format";
+import { getLocale, getTranslations } from "next-intl/server";
+import { formatBDT, formatDate, dateLocaleFor } from "@/lib/format";
 import { getSellerShippingMeta } from "@/lib/seller-shipping";
-import { courierLabel, SHIPMENT_STATUS_LABELS, type ShipmentStatus } from "@/lib/shipping";
+import { courierLabel, type ShipmentStatus } from "@/lib/shipping";
 import { getDeliveryCouriers } from "@/lib/delivery-couriers";
 import { refreshShipmentTracking } from "@/lib/actions/seller-shipping";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "ডেলিভারি ট্র্যাকিং" };
+export async function generateMetadata() {
+  const t = await getTranslations("SellerTrack");
+  return { title: t("title") };
+}
 
 function statusVariant(status: string): "default" | "secondary" | "destructive" | "outline" {
   if (status === "DELIVERED") return "outline";
@@ -37,6 +41,10 @@ export default async function SellerShipmentTrackingPage({
   params: Promise<{ orderId: string }>;
 }) {
   const { orderId } = await params;
+  const t = await getTranslations("SellerTrack");
+  const tSeller = await getTranslations("Seller");
+  const tShipment = await getTranslations("ShipmentStatus");
+  const dateLocale = dateLocaleFor(await getLocale());
   const session = await auth();
   if (!session?.user) redirect("/login");
 
@@ -68,7 +76,7 @@ export default async function SellerShipmentTrackingPage({
   );
   const status = shipment.status as ShipmentStatus;
   const isPickupPending = status === "PENDING";
-  const recipientName = order.parent?.shippingName ?? order.user?.name ?? "কাস্টমার";
+  const recipientName = order.parent?.shippingName ?? order.user?.name ?? tSeller("customer");
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -76,13 +84,13 @@ export default async function SellerShipmentTrackingPage({
         <Button asChild variant="ghost" size="sm" className="-ml-2">
           <Link href="/seller/shipping">
             <ArrowLeft className="size-4" />
-            Shipping-এ ফিরুন
+            {t("backToShipping")}
           </Link>
         </Button>
         <form action={refreshShipmentTracking.bind(null, order.id)}>
           <Button type="submit" size="sm" variant="outline">
             <RefreshCw className="size-3.5" />
-            কুরিয়ার থেকে আপডেট আনুন
+            {t("refresh")}
           </Button>
         </form>
       </div>
@@ -92,38 +100,37 @@ export default async function SellerShipmentTrackingPage({
           <div>
             <h1 className="text-xl font-bold">{order.orderNumber}</h1>
             <p className="text-xs text-muted-foreground">
-              {formatDate(order.createdAt)} • {formatBDT(order.total ?? order.subtotal)}
+              {formatDate(order.createdAt, dateLocale)} • {formatBDT(order.total ?? order.subtotal)}
             </p>
           </div>
           <Badge variant={statusVariant(status)}>
-            {SHIPMENT_STATUS_LABELS[status] ?? shipment.status}
+            {tShipment.has(status as ShipmentStatus) ? tShipment(status as ShipmentStatus) : shipment.status}
           </Badge>
         </div>
 
         {isPickupPending && (
           <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            পিকআপ রিকোয়েস্ট পাঠানো হয়েছে — ডেলিভারিম্যান প্যাকেজ নিতে আসবে। প্যাকেজ হাতে দেওয়ার
-            পর স্ট্যাটাস নিজেই আপডেট হবে।
+            {t("pickupSentNote")}
           </p>
         )}
 
         <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
           <div className="rounded-lg border p-3">
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Truck className="size-3.5" /> কুরিয়ার
+              <Truck className="size-3.5" /> {t("courier")}
             </p>
             <p className="mt-1 font-medium">{courierLabel(shipment.partner, couriers)}</p>
             <p className="mt-1 font-mono text-xs">{shipment.trackingCode ?? "—"}</p>
             {shipment.parcelId && (
-              <p className="text-[11px] text-muted-foreground">পার্সেল আইডি: {shipment.parcelId}</p>
+              <p className="text-[11px] text-muted-foreground">{t("parcelId", { id: shipment.parcelId })}</p>
             )}
           </div>
           <div className="rounded-lg border p-3">
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Package className="size-3.5" /> প্যাকেজ
+              <Package className="size-3.5" /> {t("packageLabel")}
             </p>
             <p className="mt-1 font-medium">
-              {order.items.reduce((sum, item) => sum + item.quantity, 0)}টি আইটেম
+              {tSeller("itemsCount", { count: order.items.reduce((sum, item) => sum + item.quantity, 0) })}
             </p>
             <p className="text-xs text-muted-foreground">
               {order.items.map((item) => item.title).join(", ")}
@@ -131,7 +138,7 @@ export default async function SellerShipmentTrackingPage({
           </div>
           <div className="rounded-lg border p-3 sm:col-span-2">
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <MapPin className="size-3.5" /> কোথায় যাবে
+              <MapPin className="size-3.5" /> {t("destination")}
             </p>
             <p className="mt-1 font-medium">{recipientName}</p>
             <p className="flex items-center gap-1 text-xs text-muted-foreground">
@@ -139,7 +146,7 @@ export default async function SellerShipmentTrackingPage({
               {order.parent?.shippingPhone ?? order.shippingPhone ?? "—"}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              {order.parent?.shippingAddress ?? order.shippingAddress ?? "ঠিকানা দেওয়া নেই"}
+              {order.parent?.shippingAddress ?? order.shippingAddress ?? t("noAddress")}
             </p>
           </div>
         </div>
@@ -148,12 +155,12 @@ export default async function SellerShipmentTrackingPage({
       <div className="rounded-xl border bg-card">
         <div className="flex items-center gap-2 border-b p-4 text-sm font-semibold">
           <Clock3 className="size-4 text-primary" />
-          অর্ডার কোথায় আছে
+          {t("location")}
         </div>
 
         {timeline.length === 0 ? (
           <p className="p-6 text-center text-sm text-muted-foreground">
-            এখনো কোনো ট্র্যাকিং আপডেট নেই। উপরের বাটনে চাপ দিয়ে কুরিয়ার থেকে আপডেট আনুন।
+            {t("noUpdates")}
           </p>
         ) : (
           <ol className="relative space-y-4 p-4 pl-8">
@@ -169,9 +176,9 @@ export default async function SellerShipmentTrackingPage({
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant={statusVariant(entry.status)}>
-                    {SHIPMENT_STATUS_LABELS[entry.status as ShipmentStatus] ?? entry.status}
+                    {tShipment.has(entry.status as ShipmentStatus) ? tShipment(entry.status as ShipmentStatus) : entry.status}
                   </Badge>
-                  <span className="text-[11px] text-muted-foreground">{formatDate(entry.at)}</span>
+                  <span className="text-[11px] text-muted-foreground">{formatDate(entry.at, dateLocale)}</span>
                 </div>
                 <p className="mt-1 text-sm">{entry.note || "—"}</p>
               </li>

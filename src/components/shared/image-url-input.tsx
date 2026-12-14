@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Upload, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -50,6 +51,7 @@ export function ImageUrlInput({
 }) {
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const t = useTranslations("ImageInput");
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -81,7 +83,7 @@ export function ImageUrlInput({
       const url = await uploadImageFile(file, (pct) => setUploadProgress(pct));
       applyUrl(url);
     } catch (e) {
-      setUploadError(e instanceof Error ? e.message : "আপলোড ব্যর্থ হয়েছে");
+      setUploadError(e instanceof Error ? e.message : t("uploadFailed"));
     } finally {
       setUploading(false);
       setUploadProgress(null);
@@ -118,7 +120,7 @@ export function ImageUrlInput({
     <div>
       <div className="mb-1.5 flex items-center justify-between gap-3">
         {!hideLabel && !uploadOnly && (
-          <Label htmlFor={id}>{single ? "ছবির লিংক" : "ছবির লিংক (প্রতি লাইনে একটি)"}</Label>
+          <Label htmlFor={id}>{single ? t("imageLink") : t("imageLinks")}</Label>
         )}
         <div className="flex items-center gap-2">
           {uploadError && <span className="text-xs text-destructive">{uploadError}</span>}
@@ -126,7 +128,7 @@ export function ImageUrlInput({
             uploading ? (
               <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Loader2 className="size-3.5 animate-spin" />
-                {`আপলোড হচ্ছে... ${uploadProgress ?? 0}%`}
+                {t("uploading", { percent: uploadProgress ?? 0 })}
               </span>
             ) : null
           ) : (
@@ -143,8 +145,8 @@ export function ImageUrlInput({
                 <Upload className="size-4" />
               )}
               {uploading
-                ? `আপলোড হচ্ছে... ${uploadProgress ?? 0}%`
-                : "ছবি আপলোড"}
+                ? t("uploading", { percent: uploadProgress ?? 0 })
+                : t("upload")}
             </Button>
           )}
         </div>
@@ -176,16 +178,16 @@ export function ImageUrlInput({
           >
             {value?.trim() ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={value.trim()} alt="নির্বাচিত ছবি" className="h-28 w-full rounded-lg object-cover" />
+              <img src={value.trim()} alt={t("selectedAlt")} className="h-28 w-full rounded-lg object-cover" />
             ) : (
               <Upload className="size-6 text-muted-foreground" />
             )}
             <span className="text-xs font-medium text-muted-foreground">
               {uploading
-                ? `আপলোড হচ্ছে... ${uploadProgress ?? 0}%`
+                ? t("uploading", { percent: uploadProgress ?? 0 })
                 : value?.trim()
-                  ? "পিসি থেকে অন্য ছবি বাছুন (বা এখানে ড্র্যাগ করুন)"
-                  : "পিসি থেকে ছবি বাছুন (বা এখানে ড্র্যাগ করুন)"}
+                  ? t("chooseOther")
+                  : t("choose")}
             </span>
           </div>
           {fileInput}
@@ -197,7 +199,7 @@ export function ImageUrlInput({
               className="mt-1 h-7 text-xs text-destructive hover:bg-destructive/10"
               onClick={() => onValueChange?.("")}
             >
-              ছবি সরান
+              {t("remove")}
             </Button>
           )}
         </div>

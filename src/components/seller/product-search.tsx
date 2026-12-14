@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 
 export function ProductSearch({
   initialQ,
@@ -10,6 +11,7 @@ export function ProductSearch({
   initialQ: string;
   filter: string;
 }) {
+  const t = useTranslations("Common");
   const [q, setQ] = useState(initialQ);
   const router = useRouter();
   const first = useRef(true);
@@ -34,9 +36,9 @@ export function ProductSearch({
       type="search"
       value={q}
       onChange={(e) => setQ(e.target.value)}
-      placeholder="প্রোডাক্ট খুঁজুন..."
+      placeholder={t("searchProducts")}
       className="w-full max-w-sm rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-      aria-label="প্রোডাক্ট সাচ"
+      aria-label={t("searchProducts")}
     />
   );
 }

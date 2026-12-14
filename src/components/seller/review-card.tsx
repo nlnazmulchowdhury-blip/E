@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { useTranslations } from "next-intl";
 import { Flag, MessageCircle, ShieldAlert, Star, UserRound } from "lucide-react";
 import {
   replyToSellerReview,
@@ -28,7 +29,7 @@ type ReviewCardProps = {
 
 function Stars({ rating }: { rating: number }) {
   return (
-    <span className="flex items-center gap-0.5" aria-label={`${rating} স্টার`}>
+    <span className="flex items-center gap-0.5" aria-label={`${rating} / 5`}>
       {Array.from({ length: 5 }, (_, index) => (
         <Star
           key={index}
@@ -45,6 +46,7 @@ function Stars({ rating }: { rating: number }) {
 }
 
 export function ReviewCard({ review, reply, report }: ReviewCardProps) {
+  const t = useTranslations("SellerCommon");
   const [replyState, replyAction, replyPending] = useActionState<ReviewActionState, FormData>(
     replyToSellerReview,
     {}
@@ -92,7 +94,7 @@ export function ReviewCard({ review, reply, report }: ReviewCardProps) {
         </p>
         <p className="mt-1 text-sm font-medium">{review.product.title}</p>
         <p className="mt-2 text-sm text-foreground/90">
-          {review.comment?.trim() || "কোনো মন্তব্য দেওয়া হয়নি।"}
+          {review.comment?.trim() || t("noComment")}
         </p>
       </div>
 
@@ -100,7 +102,7 @@ export function ReviewCard({ review, reply, report }: ReviewCardProps) {
         <div className="mt-3 rounded-lg border-l-2 border-primary bg-primary/5 p-3">
           <p className="flex items-center gap-1 text-xs font-medium text-primary">
             <MessageCircle className="size-3.5" />
-            আপনার রিপ্লাই
+            {t("yourReply")}
           </p>
           <p className="mt-1 text-sm">{reply.message}</p>
           {reply.createdAt && (
@@ -111,7 +113,7 @@ export function ReviewCard({ review, reply, report }: ReviewCardProps) {
 
       {report && (
         <p className="mt-2 text-xs text-destructive">
-          রিপোর্ট করা হয়েছে: {report.reason}
+          {t("reported", { reason: report.reason })}
         </p>
       )}
 
@@ -122,14 +124,14 @@ export function ReviewCard({ review, reply, report }: ReviewCardProps) {
             name="message"
             rows={2}
             defaultValue={reply?.message ?? ""}
-            placeholder="গ্রাহককে রিপ্লাই লিখুন..."
+            placeholder={t("replyPlaceholder")}
             className="min-h-16"
             required
           />
           <div className="flex items-center gap-2">
             <Button type="submit" size="sm" disabled={replyPending}>
               <MessageCircle className="size-3.5" />
-              {replyPending ? "পাঠানো হচ্ছে..." : "Reply to Reviews"}
+              {replyPending ? t("replySending") : t("replyButton")}
             </Button>
             {replyState.message && !replyState.errors && (
               <span className="text-xs text-emerald-600">{replyState.message}</span>
@@ -145,14 +147,14 @@ export function ReviewCard({ review, reply, report }: ReviewCardProps) {
           <Textarea
             name="reason"
             rows={2}
-            placeholder="ফেক রিভিউ মনে হওয়ার কারণ..."
+            placeholder={t("reportPlaceholder")}
             className="min-h-16"
             required
           />
           <div className="flex items-center gap-2">
             <Button type="submit" size="sm" variant="destructive" disabled={reportPending}>
               <Flag className="size-3.5" />
-              {reportPending ? "জমা হচ্ছে..." : "Report Fake Reviews"}
+              {reportPending ? t("reportSubmitting") : t("reportButton")}
             </Button>
             {reportState.message && !reportState.errors && (
               <span className="text-xs text-emerald-600">{reportState.message}</span>

@@ -244,27 +244,35 @@ export async function updateShopSettings(
     return { errors: { shopName: ["এই নামে শপ আগে থেকেই আছে — অন্য নাম দিন"] } };
   }
 
+  const shopData: Record<string, unknown> = {
+    name: d.shopName,
+    slug,
+    description: d.description,
+    address: d.address || null,
+  };
+  if (formData.has("logoUrl")) {
+    shopData.logoUrl = (formData.get("logoUrl") as string)?.trim() || null;
+  }
+  if (formData.has("bannerUrl")) {
+    shopData.bannerUrl = (formData.get("bannerUrl") as string)?.trim() || null;
+  }
+
   await prisma.shop.update({
     where: { id: shop.id },
-    data: {
-      name: d.shopName,
-      slug,
-      description: d.description,
-      address: d.address || null,
-      logoUrl: (formData.get("logoUrl") as string)?.trim() || null,
-      bannerUrl: (formData.get("bannerUrl") as string)?.trim() || null,
-    },
+    data: shopData,
   });
 
-  await prisma.sellerProfile.update({
-    where: { id: profile.id },
-    data: {
-      bankName: d.bankName || null,
-      bankAccountName: d.bankAccountName || null,
-      bankAccountNo: d.bankAccountNo || null,
-      bkashNumber: d.bkashNumber || null,
-    },
-  });
+  const profileData: Record<string, unknown> = {};
+  if (formData.has("bankName")) profileData.bankName = d.bankName || null;
+  if (formData.has("bankAccountName")) profileData.bankAccountName = d.bankAccountName || null;
+  if (formData.has("bankAccountNo")) profileData.bankAccountNo = d.bankAccountNo || null;
+  if (formData.has("bkashNumber")) profileData.bkashNumber = d.bkashNumber || null;
+  if (Object.keys(profileData).length > 0) {
+    await prisma.sellerProfile.update({
+      where: { id: profile.id },
+      data: profileData,
+    });
+  }
 
   revalidatePath("/seller");
   revalidatePath("/seller/settings");

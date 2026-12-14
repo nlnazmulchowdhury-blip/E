@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
@@ -11,7 +12,10 @@ import { getSiteSettings, SITE_SETTING_KEYS } from "@/lib/site-settings";
 import { ShippingLabelView } from "@/components/seller/shipping-label-view";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Shipping Label" };
+export async function generateMetadata() {
+  const t = await getTranslations("SellerShippingLabel");
+  return { title: t("title") };
+}
 
 export default async function ShippingLabelPage({
   params,
@@ -30,7 +34,7 @@ export default async function ShippingLabelPage({
   const order = await prisma.order.findFirst({
     where: { id: orderId, sellerId: profile.id, parentId: { not: null } },
     include: {
-      items: true,
+      items: { include: { product: { select: { weight: true } } } },
       shipment: true,
       parent: true,
       user: { select: { name: true, phone: true } },
@@ -57,6 +61,10 @@ export default async function ShippingLabelPage({
   const recipientAddress = parent?.shippingAddress ?? "—";
   const deliveryInstructions = order.note ?? parent?.note ?? "—";
   const totalItems = order.items.reduce((sum, item) => sum + item.quantity, 0);
+  const parcelWeight = order.items.reduce((sum, item) => sum + item.quantity * (Number(item.product?.weight) || 0), 0);
+  const products = order.items
+    .map((i) => `${i.title}${i.quantity > 1 ? ` x${i.quantity}` : ""}${i.variantName ? ` (${i.variantName})` : ""}`)
+    .join(", ");
   const total = parent?.total ?? order.total ?? order.subtotal;
   const isCod = parent?.paymentMethod === "COD";
   const courierName = courierLabel(order.shipment.partner, couriers);
@@ -68,6 +76,7 @@ export default async function ShippingLabelPage({
         ? order.shippingCharge
         : (parent?.shippingCharge ?? 0);
   const orderDate = formatDate(order.createdAt);
+  const orderReference = parent?.orderNumber && parent.orderNumber !== order.orderNumber ? parent.orderNumber : "—";
 
   const siteName = (settings[SITE_SETTING_KEYS.siteName] as string) || "TemoBay";
   const supportPhone =
@@ -100,6 +109,7 @@ export default async function ShippingLabelPage({
       recipientAddress={recipientAddress}
       deliveryInstructions={deliveryInstructions}
       orderNumber={order.orderNumber}
+      orderReference={orderReference}
       orderDate={orderDate}
       courierName={courierName}
       shipmentStatus={order.shipment.status}
@@ -108,6 +118,8 @@ export default async function ShippingLabelPage({
       qrUrl={qrUrl}
       trackingUrl={trackingUrl}
       totalItems={totalItems}
+      parcelWeight={parcelWeight > 0 ? `${parcelWeight.toFixed(2)} kg` : "—"}
+      products={products}
       shippingCost={formatBDT(shippingCost)}
       total={formatBDT(total)}
       isCod={isCod}

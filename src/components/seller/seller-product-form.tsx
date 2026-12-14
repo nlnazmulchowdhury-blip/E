@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useActionState, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import Link from "next/link";
 import {
@@ -108,6 +109,7 @@ export function SellerProductForm({
     : createSellerProduct;
   const [state, formAction, pending] = useActionState<SellerState, FormData>(action, {});
 
+  const t = useTranslations("SellerProductForm");
   const [values, setValues] = useState({
     title: defaults?.title ?? "",
     categoryId: defaults?.categoryId ?? "",
@@ -118,6 +120,40 @@ export function SellerProductForm({
     imageUrls: defaults?.imageUrls ?? "",
     description: defaults?.description ?? "",
   });
+  const [submitted, setSubmitted] = useState(false);
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    const invalid =
+      values.title.trim().length < 3 ||
+      !values.categoryId ||
+      !values.price ||
+      !values.compareAtPrice ||
+      !values.stock ||
+      !values.weight ||
+      values.description.trim().length < 10 ||
+      !values.imageUrls.trim();
+    if (invalid) {
+      e.preventDefault();
+      setSubmitted(true);
+    }
+  }
+
+  useEffect(() => {
+    if (!productId && state.message && !state.errors) {
+      setValues({
+        title: "",
+        categoryId: "",
+        price: "",
+        compareAtPrice: "",
+        stock: "",
+        weight: "",
+        imageUrls: "",
+        description: "",
+      });
+      setSubmitted(false);
+    }
+  }, [state, productId]);
+
 
   const [colors, setColors] = useState<string[]>(defaults?.colors ?? []);
   const [sizes, setSizes] = useState<string[]>(defaults?.sizes ?? []);
@@ -186,7 +222,7 @@ export function SellerProductForm({
   }
 
   return (
-    <form action={formAction} className="space-y-5 rounded-xl border bg-card p-6">
+    <form action={formAction} onSubmit={handleSubmit} className="space-y-5 rounded-xl border bg-card p-6">
       <div className="mb-6 flex flex-wrap items-center justify-end gap-3">
         <div className="flex items-center gap-2">
           {showPreview && <PreviewDeviceToggle value={device} onChange={setDevice} />}
@@ -194,8 +230,8 @@ export function SellerProductForm({
             type="button"
             onClick={() => setShowPreview((v) => !v)}
             aria-pressed={!showPreview}
-            aria-label={showPreview ? "প্রিভিউ লুকান" : "প্রিভিউ দেখান"}
-            title={showPreview ? "প্রিভিউ লুকান" : "প্রিভিউ দেখান"}
+            aria-label={showPreview ? t("hidePreview") : t("showPreview")}
+            title={showPreview ? t("hidePreview") : t("showPreview")}
             className="flex size-9 items-center justify-center rounded-lg border bg-card transition-colors text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             {showPreview ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -241,12 +277,10 @@ export function SellerProductForm({
             name="title"
             value={values.title}
             onChange={(e) => setValues((prev) => ({ ...prev, title: e.target.value }))}
-            placeholder="প্রোডাক্টের নাম"
-            aria-invalid={!!state.errors?.title}
+            maxLength={100}
+            placeholder={t("titlePlaceholder")}
+            aria-invalid={!!state.errors?.title || (submitted && values.title.trim().length < 3)}
           />
-          {state.errors?.title && (
-            <p className="text-xs text-destructive">{state.errors.title[0]}</p>
-          )}
         </div>
 
         <div className="space-y-2">
@@ -258,16 +292,16 @@ export function SellerProductForm({
               onClick={() => setCatOpen((v) => !v)}
               className={cn(
                 "flex h-10 w-full items-center justify-between rounded-xl border bg-card px-4 text-sm shadow-sm transition focus:outline-none focus:ring-2",
-                state.errors?.categoryId
+                state.errors?.categoryId || (submitted && !values.categoryId)
                   ? "border-destructive focus:border-destructive focus:ring-destructive/20"
                   : "border-border focus:border-primary focus:ring-primary/20"
               )}
-            aria-invalid={!!state.errors?.categoryId}
+            aria-invalid={!!state.errors?.categoryId || (submitted && !values.categoryId)}
             >
               <span className={values.categoryId ? "text-foreground" : "text-muted-foreground"}>
                 {values.categoryId
                   ? categories.find((c) => c.id === values.categoryId)?.name ?? ""
-                  : "ক্যাটাগরি"}
+                  : t("category")}
               </span>
               <ChevronDown className="size-4 text-muted-foreground" />
             </button>
@@ -298,9 +332,7 @@ export function SellerProductForm({
               </div>
             )}
           </div>
-          {state.errors?.categoryId && (
-            <p className="text-xs text-destructive">{state.errors.categoryId[0]}</p>
-          )}
+
         </div>
       </div>
 
@@ -314,12 +346,9 @@ export function SellerProductForm({
             step="0.01"
             value={values.price}
             onChange={(e) => setValues((prev) => ({ ...prev, price: e.target.value }))}
-            placeholder="দাম (৳)"
-            aria-invalid={!!state.errors?.price}
+            placeholder={t("pricePlaceholder")}
+            aria-invalid={!!state.errors?.price || (submitted && !values.price)}
           />
-          {state.errors?.price && (
-            <p className="text-xs text-destructive">{state.errors.price[0]}</p>
-          )}
         </div>
         <div className="space-y-2">
           <Input
@@ -330,12 +359,9 @@ export function SellerProductForm({
             step="0.01"
             value={values.compareAtPrice}
             onChange={(e) => setValues((prev) => ({ ...prev, compareAtPrice: e.target.value }))}
-            placeholder="আগের দাম"
-            aria-invalid={!!state.errors?.compareAtPrice}
+            placeholder={t("comparePlaceholder")}
+            aria-invalid={!!state.errors?.compareAtPrice || (submitted && !values.compareAtPrice)}
           />
-          {state.errors?.compareAtPrice && (
-            <p className="text-xs text-destructive">{state.errors.compareAtPrice[0]}</p>
-          )}
         </div>
         <div className="space-y-2">
           <Input
@@ -347,16 +373,13 @@ export function SellerProductForm({
             value={values.stock}
             readOnly={stockReadOnly}
             onChange={(e) => setValues((prev) => ({ ...prev, stock: e.target.value }))}
-            placeholder="স্টক / কনটিটি"
-            aria-invalid={!!state.errors?.stock}
+            placeholder={t("stockPlaceholder")}
+            aria-invalid={!!state.errors?.stock || (submitted && !stockReadOnly && !values.stock)}
           />
           {stockReadOnly && (
             <p className="text-xs text-muted-foreground">
-              ভ্যারিয়েন্টের স্টকের যোগফল — ভ্যারিয়েন্ট থেকে বদলান
+              {t("variantStockNote")}
             </p>
-          )}
-          {state.errors?.stock && (
-            <p className="text-xs text-destructive">{state.errors.stock[0]}</p>
           )}
         </div>
       </div>
@@ -371,20 +394,16 @@ export function SellerProductForm({
             step="0.001"
             value={values.weight}
             onChange={(e) => setValues((prev) => ({ ...prev, weight: e.target.value }))}
-            placeholder="ওজন (কেজি)"
-            aria-invalid={!!state.errors?.weight || !values.weight}
-            className={!values.weight ? "border-destructive focus:border-destructive focus:ring-destructive/20" : ""}
+            placeholder={t("weightPlaceholder")}
+            aria-invalid={!!state.errors?.weight || (submitted && !values.weight)}
           />
-          {state.errors?.weight && (
-            <p className="text-xs text-destructive">{state.errors.weight[0]}</p>
-          )}
         </div>
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2">
-          <p className="text-sm font-medium">কালার</p>
-          <p className="text-xs text-muted-foreground">প্রোডাক্টে যে কালারগুলো আছে সেগুলো বাছাই করুন</p>
+          <p className="text-sm font-medium">{t("colors")}</p>
+          <p className="text-xs text-muted-foreground">{t("colorsHint")}</p>
           <input type="hidden" name="colors" value={colors.join(",")} />
           <div className="flex flex-wrap gap-1.5">
             {Array.from(new Set([...COLOR_OPTIONS, ...colors])).map((color) => (
@@ -406,14 +425,14 @@ export function SellerProductForm({
                   addCustom(customColor, setColors, () => setCustomColor(""));
                 }
               }}
-              placeholder="অন্য কালার লিখুন"
+              placeholder={t("otherColor")}
             />
             <Button
               type="button"
               variant="outline"
               onClick={() => addCustom(customColor, setColors, () => setCustomColor(""))}
             >
-              যোগ করুন
+              {t("add")}
             </Button>
           </div>
 
@@ -421,8 +440,7 @@ export function SellerProductForm({
           {colors.length > 0 && imageOptions.length > 0 && (
             <div className="space-y-2 rounded-lg bg-muted/40 p-3">
               <p className="text-xs text-muted-foreground">
-                চাইলে প্রতিটি কালারের সাথে একটি ছবি যুক্ত করুন — কাস্টমার ওই কালার বাছাই করলে ছবিটি
-                দেখবে
+                {t("colorImageHint")}
               </p>
               {colors.map((color) => (
                 <div key={color} className="flex items-start gap-2">
@@ -458,8 +476,8 @@ export function SellerProductForm({
         </div>
 
         <div className="space-y-2">
-          <p className="text-sm font-medium">সাইজ</p>
-          <p className="text-xs text-muted-foreground">প্রোডাক্টে যে সাইজগুলো আছে সেগুলো বাছাই করুন</p>
+          <p className="text-sm font-medium">{t("sizes")}</p>
+          <p className="text-xs text-muted-foreground">{t("sizesHint")}</p>
           <input type="hidden" name="sizes" value={sizes.join(",")} />
           <div className="flex flex-wrap gap-1.5">
             {Array.from(new Set([...SIZE_OPTIONS, ...sizes])).map((size) => (
@@ -481,14 +499,14 @@ export function SellerProductForm({
                   addCustom(customSize, setSizes, () => setCustomSize(""));
                 }
               }}
-              placeholder="অন্য সাইজ লিখুন"
+              placeholder={t("otherSize")}
             />
             <Button
               type="button"
               variant="outline"
               onClick={() => addCustom(customSize, setSizes, () => setCustomSize(""))}
             >
-              যোগ করুন
+              {t("add")}
             </Button>
           </div>
 
@@ -496,8 +514,7 @@ export function SellerProductForm({
           {sizes.length > 0 && imageOptions.length > 0 && (
             <div className="space-y-2 rounded-lg bg-muted/40 p-3">
               <p className="text-xs text-muted-foreground">
-                চাইলে প্রতিটি সাইজের সাথে একটি ছবি যুক্ত করুন — কাস্টমার ওই সাইজ বাছাই করলে ছবিটি
-                দেখবে
+                {t("sizeImageHint")}
               </p>
               {sizes.map((size) => (
                 <div key={size} className="flex items-start gap-2">
@@ -540,12 +557,9 @@ export function SellerProductForm({
           rows={4}
           value={values.description}
           onChange={(e) => setValues((prev) => ({ ...prev, description: e.target.value }))}
-          placeholder="বিবরণ"
-          aria-invalid={!!state.errors?.description}
+          placeholder={t("descriptionPlaceholder")}
+                    aria-invalid={!!state.errors?.description || (submitted && values.description.trim().length < 10)}
         />
-        {state.errors?.description && (
-          <p className="text-xs text-destructive">{state.errors.description[0]}</p>
-        )}
       </div>
 
       <ImageUrlInput
@@ -553,16 +567,15 @@ export function SellerProductForm({
         name="imageUrls"
         value={values.imageUrls}
         onValueChange={(v) => setValues((prev) => ({ ...prev, imageUrls: v }))}
-        error={state.errors?.imageUrls?.[0]}
         uploadOnly
       />
 
       <div className="flex items-center gap-3 pt-1">
         <Button type="submit" disabled={pending}>
-          {pending ? "জমা হচ্ছে..." : productId ? "আপডেট করুন" : "প্রোডাক্ট যোগ করুন"}
+          {pending ? t("submitting") : productId ? t("update") : t("create")}
         </Button>
         <Button asChild variant="outline">
-          <Link href="/seller/products">বাতিল</Link>
+          <Link href="/seller/products">{t("cancel")}</Link>
         </Button>
       </div>
 

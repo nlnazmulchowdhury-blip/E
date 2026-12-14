@@ -10,6 +10,7 @@ import {
   useTransition,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import { useTranslations } from "next-intl";
 import {
   deleteSavedPaymentNumber,
   removeSavedPaymentNumberOnly,
@@ -35,18 +36,18 @@ const METHODS: {
   logo?: string;
   mark?: string;
 }[] = [
-  { key: "BKASH", name: "বিকাশ", color: "#E2136E", logo: "/logos/bkash.webp" },
-  { key: "NAGAD", name: "নগদ", color: "#F6921E", logo: "/logos/nagad.svg" },
-  { key: "ROCKET", name: "রকেট", color: "#8C3494", logo: "/logos/rocket.webp" },
-  { key: "UPAY", name: "উপায়", color: "#0072BC", logo: "/logos/upay.webp" },
-  { key: "BANK", name: "ব্যাংক", color: "#1A2B4A", mark: "Bank" },
+  { key: "BKASH", name: "BKASH", color: "#E2136E", logo: "/logos/bkash.webp" },
+  { key: "NAGAD", name: "NAGAD", color: "#F6921E", logo: "/logos/nagad.svg" },
+  { key: "ROCKET", name: "ROCKET", color: "#8C3494", logo: "/logos/rocket.webp" },
+  { key: "UPAY", name: "UPAY", color: "#0072BC", logo: "/logos/upay.webp" },
+  { key: "BANK", name: "BANK", color: "#1A2B4A", mark: "Bank" },
 ];
 
 const MFS_FIELD = {
-  BKASH: { name: "bkashNumber", label: "বিকাশ নম্বর" },
-  NAGAD: { name: "nagadNumber", label: "নগদ নম্বর" },
-  ROCKET: { name: "rocketNumber", label: "রকেট নম্বর" },
-  UPAY: { name: "upayNumber", label: "উপায় নম্বর" },
+  BKASH: "bkashNumber",
+  NAGAD: "nagadNumber",
+  ROCKET: "rocketNumber",
+  UPAY: "upayNumber",
 } as const;
 
 const mobileRe = /^01[0-9]{9}$/;
@@ -106,6 +107,7 @@ const SPARKS = [
 ];
 
 function SuccessMoment({ number }: { number: string }) {
+  const t = useTranslations("SellerPaymentMethods");
   return (
     <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center px-4">
       {/* ব্লার বাদ — blur অ্যানিমেশনে ফ্রেম আটকে যায়, তাই শুধু নরম অন্ধকার পর্দা */}
@@ -127,7 +129,7 @@ function SuccessMoment({ number }: { number: string }) {
           <VerifiedBadge />
         </div>
         <p className="success-text mt-4 text-base font-bold text-emerald-600">
-          নম্বর যাচাই হয়েছে
+          {t("verified")}
         </p>
         <p className="success-text mt-1 text-sm text-muted-foreground">{number}</p>
       </div>
@@ -158,6 +160,7 @@ function NumberVerifier({
   onVerified?: (number: string) => void;
   error?: string[];
 }) {
+  const t = useTranslations("SellerPaymentMethods");
   const [value, setValue] = useState(defaultValue);
   const [verifiedFor, setVerifiedFor] = useState<string | null>(verifiedNumber ?? null);
   const [stage, setStage] = useState<"idle" | "sent">("idle");
@@ -221,11 +224,11 @@ function NumberVerifier({
         setWrong(false);
         setDigits(Array(OTP_LENGTH).fill(""));
         setDevCode(null);
-        // নতুন যাচাই করা নম্বরটি নিচের সেভ লিস্টের শুরুতে বসে
+        // নতুন {t("verifiedNumber")}টি নিচের সেভ লিস্টের শুরুতে বসে
         onVerified?.(value);
       } else {
         setWrong(true);
-        setMessage(result.message ?? "কোডটি সঠিক নয় — আবার চেষ্টা করুন");
+        setMessage(result.message ?? t("wrongCode"));
         setDigits(Array(OTP_LENGTH).fill(""));
         focusBox(0);
       }
@@ -384,13 +387,13 @@ function NumberVerifier({
         disabled={pending || !numberOk}
         className={cn("mt-2 w-full font-semibold", hideNumber && "hidden")}
       >
-        {channel === "whatsapp" ? "WhatsApp-এ কোড পাঠান" : "SMS-এ কোড পাঠান"}
+        {channel === "whatsapp" ? t("sendWhatsapp") : t("sendSms")}
       </Button>
 
       {showVerified && (
         <div className="mx-auto mt-2 mb-4 flex max-w-sm flex-col items-center text-center">
           <VerifiedBadge key={value} />
-          <p className="mt-3 text-base font-bold text-emerald-600">নম্বর যাচাই হয়েছে</p>
+          <p className="mt-3 text-base font-bold text-emerald-600">{t("verified")}</p>
           <p className="mt-1 text-sm text-muted-foreground">{value}</p>
         </div>
       )}
@@ -401,7 +404,7 @@ function NumberVerifier({
           onClick={backToNumber}
           className="mx-auto mt-3 block text-xs font-medium text-primary hover:underline"
         >
-          ← নম্বর বদলান
+          {t("changeNumber")}
         </button>
       )}
 
@@ -416,11 +419,11 @@ function NumberVerifier({
             disabled={pending}
             className="mb-3 flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
           >
-            ← নম্বর বদলান
+            {t("changeNumber")}
           </button>
-          <p className="text-lg font-bold">OTP যাচাই</p>
+          <p className="text-lg font-bold">{t("otpVerify")}</p>
           <p className="mt-1.5 text-xs text-muted-foreground">
-            {sentTo.current} নম্বরে পাঠানো {OTP_LENGTH} সংখ্যার কোডটি দিন
+            {t("otpSentTo", { number: sentTo.current, length: OTP_LENGTH })}
           </p>
 
           <div className="mt-5 flex justify-center gap-3">
@@ -439,7 +442,7 @@ function NumberVerifier({
                 onKeyDown={(event) => onKeyDown(index, event)}
                 inputMode="numeric"
                 autoComplete="one-time-code"
-                aria-label={`${index + 1} নম্বর ঘর`}
+                aria-label={t("digitBox", { index: index + 1 })}
                 disabled={pending}
                 className={cn(
                   "size-14 rounded-xl border-2 bg-card text-center text-2xl font-bold outline-none",
@@ -455,7 +458,7 @@ function NumberVerifier({
           </div>
 
           {pending && (
-            <p className="mt-3 text-xs text-muted-foreground">যাচাই হচ্ছে…</p>
+            <p className="mt-3 text-xs text-muted-foreground">{t("verifying")}</p>
           )}
 
           {/* কোড পাননি বা মেয়াদ শেষ হলে আবার পাঠানোর বাটন */}
@@ -465,7 +468,7 @@ function NumberVerifier({
             disabled={pending}
             className="mt-5 w-full font-semibold"
           >
-            আবার পাঠান
+            {t("resend")}
           </Button>
         </div>
       )}
@@ -482,7 +485,7 @@ function NumberVerifier({
       )}
       {devCode && (
         <p className="mx-auto mt-1 max-w-sm text-xs font-medium text-navy">
-          ডেভ কোড: {devCode}
+          {t("devCode", { code: devCode })}
         </p>
       )}
     </div>
@@ -508,6 +511,8 @@ export function PaymentMethodsForm({
   savedNumbers?: Partial<Record<MfsKey, string[]>>;
   enabledMethods?: MethodKey[];
 }) {
+  const t = useTranslations("SellerPaymentMethods");
+  const tMethod = useTranslations("PaymentMethodName");
   const enabledSet = new Set<MethodKey>(enabledMethods ?? METHODS.map((m) => m.key));
   const [state, formAction] = useActionState<SellerState, FormData>(
     updatePaymentMethods,
@@ -536,7 +541,7 @@ export function PaymentMethodsForm({
     }
     return init;
   });
-  // যাচাই করা নম্বর — নতুন যাচাই হলে সাথে সাথে আপডেট হয়
+  // {t("verifiedNumber")} — নতুন যাচাই হলে সাথে সাথে আপডেট হয়
   const [verifiedNow, setVerifiedNow] = useState<Partial<Record<MfsKey, string>>>(verified);
   // লিস্টে ট্যাপ করলে কোন মেথডের ঘরে কোন নম্বর বসবে
   const [picked, setPicked] = useState<{ key: MfsKey; number: string; token: number; mode?: "use" | "edit" } | null>(null);
@@ -562,7 +567,7 @@ export function PaymentMethodsForm({
     startDeleteTransition(async () => {
       const result = await deleteSavedPaymentNumber(key, number);
       if (!result.ok) {
-        setSavedError(result.message ?? "মুছতে ব্যর্থ হয়েছে");
+        setSavedError(result.message ?? t("deleteFailed"));
         return;
       }
       const nextList = (history[key] ?? []).filter((item) => item !== number);
@@ -643,7 +648,7 @@ export function PaymentMethodsForm({
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={m.logo}
-                alt={m.name}
+                alt={tMethod(m.key)}
                 className="h-14 w-full rounded-lg object-contain"
               />
             ) : (
@@ -666,10 +671,10 @@ export function PaymentMethodsForm({
                 {m.mark}
               </span>
             )}
-            <span className="text-xs font-medium">{m.name}</span>
+            <span className="text-xs font-medium">{tMethod(m.key)}</span>
             {!enabledSet.has(m.key) && (
               <span className="absolute right-1.5 top-1.5 rounded-full bg-destructive/90 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                বন্ধ
+                {t("off")}
               </span>
             )}
             {saved[m.key] && enabledSet.has(m.key) && (
@@ -681,15 +686,15 @@ export function PaymentMethodsForm({
 
       <div className="rounded-xl border bg-card p-5 space-y-4">
         <p className="text-sm font-semibold">
-          {METHODS.find((m) => m.key === active)?.name} তথ্য
+          {t("infoTitle", { method: active ? tMethod(active) : "" })}
         </p>
 
         {(["BKASH", "NAGAD", "ROCKET", "UPAY"] as const).filter((key) => enabledSet.has(key)).map((key) => (
           <div key={key} className={cn("space-y-4", active !== key && "hidden")}>
             <NumberVerifier
               method={key}
-              label={MFS_FIELD[key].label}
-              name={MFS_FIELD[key].name}
+              label={tMethod(`${key}Number`)}
+              name={MFS_FIELD[key]}
               defaultValue={methods[`${key.toLowerCase()}Number` as "bkashNumber"] ?? ""}
               verifiedNumber={verifiedNow[key]}
               pick={picked?.key === key ? picked : undefined}
@@ -711,22 +716,22 @@ export function PaymentMethodsForm({
                 setEditingSaved(null);
                 scheduleSave(400);
               }}
-              error={state.errors?.[MFS_FIELD[key].name]}
+              error={state.errors?.[MFS_FIELD[key]]}
             />
           </div>
         ))}
 
         <div className={cn("grid gap-4 sm:grid-cols-2", active !== "BANK" && "hidden")}>
           <div>
-            <Label htmlFor="bankName">ব্যাংকের নাম</Label>
+            <Label htmlFor="bankName">{t("bankName")}</Label>
             <Input id="bankName" name="bankName" defaultValue={methods.bankName ?? ""} />
           </div>
           <div>
-            <Label htmlFor="bankAccountName">অ্যাকাউন্টধারীর নাম</Label>
+            <Label htmlFor="bankAccountName">{t("accountHolder")}</Label>
             <Input id="bankAccountName" name="bankAccountName" defaultValue={methods.bankAccountName ?? ""} />
           </div>
           <div className="sm:col-span-2">
-            <Label htmlFor="bankAccountNo">অ্যাকাউন্ট নম্বর</Label>
+            <Label htmlFor="bankAccountNo">{t("accountNo")}</Label>
             <Input id="bankAccountNo" name="bankAccountNo" defaultValue={methods.bankAccountNo ?? ""} />
           </div>
         </div>
@@ -755,13 +760,13 @@ export function PaymentMethodsForm({
                   }}
                 />
               </span>
-              <p className="text-sm font-bold">সেভ করা নম্বর</p>
+              <p className="text-sm font-bold">{t("savedNumbers")}</p>
               <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
                 {activeHistory.length}/{SAVED_SLOTS}
               </span>
             </div>
             <span className="text-xs text-muted-foreground">
-              {METHODS.find((m) => m.key === active)?.name}
+              {active ? tMethod(active) : ""}
             </span>
           </div>
           {savedError && (
@@ -786,7 +791,7 @@ export function PaymentMethodsForm({
                     className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-border bg-muted/20 px-4 py-3.5 text-sm font-medium text-muted-foreground transition hover:border-brand hover:bg-brand/5 hover:text-foreground"
                   >
                     <Plus className="size-4" aria-hidden="true" />
-                    আরেকটি নম্বর যোগ করুন
+                    {t("addAnother")}
                   </button>
                 );
               }
@@ -797,7 +802,7 @@ export function PaymentMethodsForm({
                 return (
                   <div key={number} className="flex flex-wrap items-center gap-2 rounded-xl border-2 border-destructive/40 bg-destructive/[0.04] p-3">
                     <p className="text-sm">
-                      <span className="font-bold">{number}</span> মুছে ফেলবেন?
+                      <span className="font-bold">{number}</span> {t("confirmDeleteSuffix")}
                     </p>
                     <span className="ml-auto flex gap-2">
                       <button
@@ -806,10 +811,10 @@ export function PaymentMethodsForm({
                         onClick={() => removeNumber(number)}
                         className="rounded-lg bg-destructive px-3 py-1.5 text-xs font-bold text-white transition hover:brightness-110 disabled:opacity-60"
                       >
-                        {deleting ? "মুছছি…" : "হ্যাঁ, মুছে ফেলুন"}
+                        {deleting ? t("deleting") : t("confirmDeleteBtn")}
                       </button>
                       <button type="button" onClick={() => setDeleteTarget(null)} className="rounded-lg border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:text-foreground">
-                        বাতিল
+                        {t("cancel")}
                       </button>
                     </span>
                   </div>
@@ -832,7 +837,7 @@ export function PaymentMethodsForm({
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={m.logo}
-                          alt={m.name}
+                          alt={tMethod(m.key)}
                           className="size-10 shrink-0 rounded-lg object-contain"
                           aria-hidden="true"
                         />
@@ -844,7 +849,7 @@ export function PaymentMethodsForm({
                         style={{ backgroundColor: iconColor }}
                         aria-hidden="true"
                       >
-                        {m?.name.slice(0, 1)}
+                        {m ? tMethod(m.key).slice(0, 1) : ""}
                       </span>
                     );
                   })()}
@@ -852,14 +857,14 @@ export function PaymentMethodsForm({
                     type="button"
                     onClick={() => { setEditingSaved(null); setPicked({ key: active as MfsKey, number, token: Date.now(), mode: "use" }); }}
                     className="min-w-0 flex-1 text-left"
-                    title="উপরের ঘরে বসান"
+                    title={t("useAbove")}
                   >
                     <span className="block truncate text-sm font-bold tracking-wider">{number}</span>
                     <span className={cn("flex items-center gap-1 text-xs", isVerified ? "font-medium text-emerald-600" : "text-muted-foreground")}>
                                                                                     {isVerified ? (
-                        <><ShieldCheck className="size-3.5" aria-hidden="true" /> যাচাই করা নম্বর</>
+                        <><ShieldCheck className="size-3.5" aria-hidden="true" /> {t("verifiedNumber")}</>
                       ) : (
-                        "সেভ করা নম্বর"
+                        t("savedNumbers")
                       )}
                     </span>
                   </button>
@@ -871,7 +876,7 @@ export function PaymentMethodsForm({
                       setEditingSaved(number);
                       setPicked({ key: active as MfsKey, number, token: Date.now(), mode: "edit" });
                     }}
-                    aria-label={`${number} এডিট করুন`}
+                    aria-label={t("editNumber", { number })}
                     className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-card text-muted-foreground transition hover:border-brand hover:text-brand"
                   >
                     <Pencil className="size-4" aria-hidden="true" />
@@ -879,7 +884,7 @@ export function PaymentMethodsForm({
                   <button
                     type="button"
                     onClick={() => { setSavedError(null); setDeleteTarget(number); }}
-                    aria-label={`${number} ডিলিট করুন`}
+                    aria-label={t("deleteNumber", { number })}
                     className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-card text-muted-foreground transition hover:border-destructive hover:text-destructive"
                   >
                     <Trash2 className="size-4" aria-hidden="true" />

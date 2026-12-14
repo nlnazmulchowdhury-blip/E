@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import {
   BarChart3,
   Flag,
@@ -24,11 +25,14 @@ import {
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Reviews & Ratings" };
+export async function generateMetadata() {
+  const t = await getTranslations("SellerReviews");
+  return { title: t("title") };
+}
 
 function StarRow({ rating }: { rating: number }) {
   return (
-    <span className="flex items-center gap-0.5" aria-label={`${rating} স্টার`}>
+    <span className="flex items-center gap-0.5" aria-label={`${rating} / 5`}>
       {Array.from({ length: 5 }, (_, index) => (
         <Star
           key={index}
@@ -51,6 +55,9 @@ export default async function SellerReviewsPage({
 }) {
   const session = await auth();
   if (!session?.user) redirect("/login");
+
+  const t = await getTranslations("SellerReviews");
+  const tSeller = await getTranslations("Seller");
 
   const profile = await resolveSellerProfile(session);
   if (!profile || profile.status !== "APPROVED" || !profile.shop) {
@@ -108,28 +115,28 @@ export default async function SellerReviewsPage({
   }));
 
   const stats = [
-    { label: "Total Reviews", value: totalReviews, icon: Star },
-    { label: "Average Rating", value: averageRating.toFixed(1), icon: StarHalf },
-    { label: "Replied", value: repliedCount, icon: MessageCircle },
-    { label: "Reported", value: reportedCount, icon: Flag },
+    { label: t("totalReviews"), value: totalReviews, icon: Star },
+    { label: t("averageRating"), value: averageRating.toFixed(1), icon: StarHalf },
+    { label: t("replied"), value: repliedCount, icon: MessageCircle },
+    { label: t("reported"), value: reportedCount, icon: Flag },
   ];
 
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-bold">Reviews &amp; Ratings</h1>
+        <h1 className="text-2xl font-bold">{t("heading")}</h1>
       </div>
 
       <section>
         <div className="mb-3">
           <div className="flex items-center gap-2">
             <Star className="size-5 text-primary" />
-            <h2 className="font-semibold">All Product Reviews</h2>
+            <h2 className="font-semibold">{t("allReviews")}</h2>
           </div>
         </div>
 
         <div className="mb-3 rounded-xl border bg-card p-3">
-          <p className="mb-2 text-xs font-medium text-muted-foreground">1–5 Star Filter</p>
+          <p className="mb-2 text-xs font-medium text-muted-foreground">{t("starFilter")}</p>
           <div className="flex flex-wrap gap-2">
             <a
               href="/seller/reviews"
@@ -140,7 +147,7 @@ export default async function SellerReviewsPage({
                   : "bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground"
               )}
             >
-              All
+              {t("all")}
             </a>
             {[5, 4, 3, 2, 1].map((rating) => (
               <a
@@ -161,7 +168,7 @@ export default async function SellerReviewsPage({
 
         {filteredReviews.length === 0 ? (
           <p className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
-            এই ফিল্টারে কোনো রিভিউ নেই
+            {t("emptyFilter")}
           </p>
         ) : (
           <div className="space-y-3">
@@ -187,7 +194,7 @@ export default async function SellerReviewsPage({
       <section>
         <div className="mb-3 flex items-center gap-2">
           <BarChart3 className="size-5 text-primary" />
-          <h2 className="font-semibold">Review Statistics</h2>
+          <h2 className="font-semibold">{t("reviewStatistics")}</h2>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -204,7 +211,7 @@ export default async function SellerReviewsPage({
 
         <div className="mt-4 rounded-xl border bg-card p-4">
           <div className="mb-3 flex items-center justify-between">
-            <p className="text-sm font-medium">Rating distribution</p>
+            <p className="text-sm font-medium">{t("ratingDistribution")}</p>
             <Badge variant="secondary">
               {averageRating.toFixed(1)} / 5
             </Badge>
@@ -234,24 +241,24 @@ export default async function SellerReviewsPage({
       <section>
         <div className="mb-3 flex items-center gap-2">
           <Package className="size-5 text-primary" />
-          <h2 className="font-semibold">Product Rating Overview</h2>
+          <h2 className="font-semibold">{t("ratingOverview")}</h2>
         </div>
 
         <div className="overflow-x-auto rounded-xl border bg-card">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Product</TableHead>
-                <TableHead>Rating</TableHead>
-                <TableHead>Reviews</TableHead>
-                <TableHead>Stars</TableHead>
+                <TableHead>{t("productCol")}</TableHead>
+                <TableHead>{t("rating")}</TableHead>
+                <TableHead>{t("reviewsCol")}</TableHead>
+                <TableHead>{t("stars")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {products.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
-                    এখনো কোনো প্রোডাক্ট নেই
+                    {tSeller("emptyProducts")}
                   </TableCell>
                 </TableRow>
               )}

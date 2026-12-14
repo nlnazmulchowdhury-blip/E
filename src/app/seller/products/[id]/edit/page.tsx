@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { resolveSellerProfile } from "@/lib/seller-context";
 import { stockOf } from "@/lib/inventory";
@@ -14,14 +15,10 @@ import { Badge } from "@/components/ui/badge";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "প্রোডাক্ট এডিট" };
-
-const STATUS_LABELS: Record<string, string> = {
-  PENDING: "অনুমোদন অপেক্ষায়",
-  APPROVED: "অনুমোদিত",
-  REJECTED: "বাতিল",
-  INACTIVE: "নিষ্ক্রিয়",
-};
+export async function generateMetadata() {
+  const t = await getTranslations("SellerProductForm");
+  return { title: t("editTitle") };
+}
 
 export default async function SellerEditProductPage({
   params,
@@ -31,6 +28,10 @@ export default async function SellerEditProductPage({
   const { id } = await params;
   const session = await auth();
   if (!session?.user) redirect("/login");
+
+  const t = await getTranslations("SellerProductForm");
+  const tSeller = await getTranslations("Seller");
+  const tStatus = await getTranslations("ProductStatus");
 
   const profile = await resolveSellerProfile(session);
   if (!profile || profile.status !== "APPROVED") redirect("/access-denied");
@@ -63,12 +64,16 @@ export default async function SellerEditProductPage({
       <Button asChild variant="ghost" size="sm" className="mb-4 -ml-2">
         <Link href="/seller/products">
           <ArrowLeft className="size-4" />
-          প্রোডাক্ট লিস্টে ফিরুন
+          {tSeller("backToList")}
         </Link>
       </Button>
       <div className="mb-6 flex items-center gap-3">
-        <h1 className="text-2xl font-bold">প্রোডাক্ট এডিট</h1>
-        <Badge variant="secondary">{STATUS_LABELS[product.status] ?? product.status}</Badge>
+        <h1 className="text-2xl font-bold">{t("editTitle")}</h1>
+        <Badge variant="secondary">
+          {tStatus.has(product.status.toLowerCase())
+            ? tStatus(product.status.toLowerCase())
+            : product.status}
+        </Badge>
       </div>
       <SellerProductForm
         categories={categories}

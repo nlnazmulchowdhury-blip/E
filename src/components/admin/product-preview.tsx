@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRef, useState } from "react";
 import {
   Heart,
@@ -43,10 +44,11 @@ export function PreviewDeviceToggle({
   /** সরু জায়গায় (ফোনের উপরের বারে) শুধু আইকন দেখাবে */
   iconOnly?: boolean;
 }) {
+  const tDev = useTranslations("ProductPreview");
   const options = [
-    { key: "desktop", label: "ডেস্কটপ", Icon: Monitor },
-    { key: "tablet", label: "ট্যাব", Icon: Tablet },
-    { key: "mobile", label: "ফোন", Icon: Smartphone },
+    { key: "desktop", label: "desktop", Icon: Monitor },
+    { key: "tablet", label: "tablet", Icon: Tablet },
+    { key: "mobile", label: "phone", Icon: Smartphone },
   ] as const;
 
   return (
@@ -57,8 +59,8 @@ export function PreviewDeviceToggle({
           type="button"
           onClick={() => onChange(key)}
           aria-pressed={value === key}
-          aria-label={label}
-          title={label}
+          aria-label={tDev(label)}
+          title={tDev(label)}
           className={cn(
             "flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
             value === key
@@ -67,7 +69,7 @@ export function PreviewDeviceToggle({
           )}
         >
           <Icon className="size-3.5" />
-          {!iconOnly && label}
+          {!iconOnly && tDev(label)}
         </button>
       ))}
     </div>
@@ -91,6 +93,7 @@ export function ProductPreview({
   onChange: (patch: PreviewEdit) => void;
   device?: PreviewDevice;
 }) {
+  const t = useTranslations("ProductPreview");
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -117,12 +120,12 @@ export function ProductPreview({
         fd.append("file", file);
         const res = await fetch("/api/upload", { method: "POST", body: fd });
         const data = (await res.json()) as { url?: string; error?: string };
-        if (!res.ok || !data.url) throw new Error(data.error ?? "আপলোড ব্যর্থ হয়েছে");
+        if (!res.ok || !data.url) throw new Error(data.error ?? t("uploadFailed"));
         urls.push(data.url);
       }
       onChange({ imageUrls: [...values.imageUrls, ...urls] });
     } catch (e) {
-      setUploadError(e instanceof Error ? e.message : "আপলোড ব্যর্থ হয়েছে");
+      setUploadError(e instanceof Error ? e.message : t("uploadFailed"));
     } finally {
       setUploading(false);
     }
@@ -154,7 +157,7 @@ export function ProductPreview({
             type="button"
             onClick={() => fileRef.current?.click()}
             disabled={uploading}
-            aria-label="ছবি আপলোড করুন"
+            aria-label={t("uploadImage")}
             className="group relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl border bg-muted"
           >
             {images[0] ? (
@@ -163,13 +166,13 @@ export function ProductPreview({
             ) : (
               <span className="flex flex-col items-center justify-center gap-1.5 text-muted-foreground/60">
                 <ImageIcon className="size-8" />
-                <span className="text-[11px] font-medium">ছবি যোগ করুন</span>
+                <span className="text-[11px] font-medium">{t("addImage")}</span>
               </span>
             )}
             {images[0] && (
               <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-black/55 py-1.5 text-[11px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100">
                 <Pencil className="size-3" />
-                ছবি বদলান
+                {t("changeImage")}
               </span>
             )}
             {uploading && (
@@ -192,7 +195,7 @@ export function ProductPreview({
                 <img src={url} alt="" className="size-full object-cover" />
                 <button
                   type="button"
-                  aria-label="ছবি সরান"
+                  aria-label={t("removeImage")}
                   onClick={() =>
                     onChange({ imageUrls: images.filter((_, index) => index !== i) })
                   }
@@ -204,7 +207,7 @@ export function ProductPreview({
             ))}
             <button
               type="button"
-              aria-label="আরও ছবি যোগ করুন"
+              aria-label={t("addMoreImages")}
               onClick={() => fileRef.current?.click()}
               className="flex size-12 items-center justify-center rounded-lg border border-dashed text-muted-foreground hover:border-primary hover:text-primary"
             >
@@ -220,8 +223,8 @@ export function ProductPreview({
           <input
             value={values.title}
             onChange={(e) => onChange({ title: e.target.value })}
-            placeholder="প্রোডাক্টের নাম"
-            aria-label="প্রোডাক্টের নাম"
+            placeholder={t("titlePlaceholder")}
+            aria-label={t("titlePlaceholder")}
             className="w-full rounded-md border-b border-dashed border-transparent bg-transparent pb-0.5 text-base leading-6 font-bold outline-none transition-colors hover:border-muted-foreground/40 focus:border-primary"
           />
 
@@ -234,7 +237,7 @@ export function ProductPreview({
                   onChange={(e) => onChange({ price: e.target.value })}
                   inputMode="decimal"
                   placeholder="0"
-                  aria-label="দাম (৳)"
+                  aria-label={t("priceLabel")}
                   className="w-24 rounded-md border-b border-dashed border-transparent bg-transparent text-2xl font-bold text-primary outline-none transition-colors placeholder:text-primary/40 hover:border-primary/40 focus:border-primary"
                 />
               </div>
@@ -257,13 +260,13 @@ export function ProductPreview({
                 outOfStock ? "text-red-600" : "text-green-600"
               )}
             >
-              {outOfStock ? "স্টক নেই" : "স্টকে আছে"}
+              {outOfStock ? t("outOfStock") : t("inStock")}
             </p>
           </div>
 
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-muted-foreground">পরিমাণ</span>
+              <span className="text-xs font-medium text-muted-foreground">{t("quantity")}</span>
               <div className="flex h-9 items-stretch overflow-hidden rounded-lg border text-sm">
                 <span className="flex w-8 items-center justify-center border-r text-muted-foreground">
                   −
@@ -282,11 +285,11 @@ export function ProductPreview({
           <div className="flex gap-2">
             <span className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg border border-primary bg-white text-sm font-semibold text-primary">
               <ShoppingCart className="size-4" />
-              কার্টে যোগ করুন
+              {t("addToCart")}
             </span>
             <span className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-brand text-sm font-semibold text-[#111827]">
               <Zap className="size-4" />
-              এখনই কিনুন
+              {t("buyNow")}
             </span>
           </div>
 
@@ -301,13 +304,13 @@ export function ProductPreview({
           </div>
 
           <div>
-            <h4 className="mb-1 text-sm font-semibold">প্রোডাক্ট বিবরণ</h4>
+            <h4 className="mb-1 text-sm font-semibold">{t("descriptionTitle")}</h4>
             <textarea
               value={values.description}
               onChange={(e) => onChange({ description: e.target.value })}
               rows={3}
-              placeholder="প্রোডাক্টের বিস্তারিত বিবরণ এখানে দেখা যাবে"
-              aria-label="প্রোডাক্টের বিবরণ"
+              placeholder={t("descriptionPlaceholder")}
+              aria-label={t("descriptionLabel")}
               className="w-full resize-y rounded-md border-b border-dashed border-transparent bg-transparent text-xs leading-relaxed text-muted-foreground outline-none transition-colors hover:border-muted-foreground/40 focus:border-primary"
             />
           </div>

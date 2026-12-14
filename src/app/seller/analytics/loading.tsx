@@ -1,7 +1,10 @@
 // সেলার অ্যানালিটিক্স পেজের স্কেলেটন — ফিল্টার, রেভিনিউ কার্ড, চার্ট ও টেবিল।
-export default function SellerAnalyticsLoading() {
+import { getTranslations } from "next-intl/server";
+
+export default async function SellerAnalyticsLoading() {
+  const t = await getTranslations("SellerCommon");
   return (
-    <div className="animate-pulse space-y-6" role="status" aria-busy="true" aria-label="লোড হচ্ছে">
+    <div className="animate-pulse space-y-6" role="status" aria-busy="true" aria-label={t("loading")}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="h-7 w-32 rounded bg-muted" />
         <div className="h-9 w-28 rounded-md bg-muted" />

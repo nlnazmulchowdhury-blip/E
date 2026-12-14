@@ -2,10 +2,12 @@ import Link from "next/link";
 import { Eye, EyeOff, Plus } from "lucide-react";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { resolveSellerProfile } from "@/lib/seller-context";
 import { deleteSellerProduct, toggleSellerProductVisibility } from "@/lib/actions/seller";
 import { ProductSearch } from "@/components/seller/product-search";
+import DeleteSellerProductButton from "@/components/seller/delete-seller-product-button";
 import { formatBDT } from "@/lib/format";
 import { stockOf } from "@/lib/inventory";
 import { Button } from "@/components/ui/button";
@@ -21,14 +23,10 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "আমার প্রোডাক্ট" };
-
-const STATUS_LABELS: Record<string, string> = {
-  PENDING: "অনুমোদন অপেক্ষায়",
-  APPROVED: "অনুমোদিত",
-  REJECTED: "বাতিল",
-  INACTIVE: "লুকানো",
-};
+export async function generateMetadata() {
+  const t = await getTranslations("SellerProducts");
+  return { title: t("title") };
+}
 
 export default async function SellerProductsPage({
   searchParams,
@@ -41,6 +39,9 @@ export default async function SellerProductsPage({
 
   const session = await auth();
   if (!session?.user) redirect("/login");
+
+  const t = await getTranslations("SellerProducts");
+  const tStatus = await getTranslations("ProductStatus");
 
   const profile = await resolveSellerProfile(session);
   if (!profile || profile.status !== "APPROVED") redirect("/access-denied");
@@ -71,12 +72,12 @@ export default async function SellerProductsPage({
     <div>
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">আমার প্রোডাক্ট</h1>
+          <h1 className="text-2xl font-bold">{t("title")}</h1>
         </div>
         <Button asChild>
           <Link href="/seller/products/new">
             <Plus className="size-4" />
-            নতুন প্রোডাক্ট
+            {t("newProduct")}
           </Link>
         </Button>
       </div>
@@ -88,49 +89,49 @@ export default async function SellerProductsPage({
             href={filter === "all" ? "/seller/products" : `/seller/products?filter=${filter}`}
             className="text-sm text-muted-foreground hover:text-foreground"
           >
-            মুছুন
+            {t("clearSearch")}
           </Link>
         )}
       </div>
 
       <div className="mb-4 flex flex-wrap gap-2">
         {[
-          { key: "all", label: "সব" },
-          { key: "approved", label: "অনুমোদিত" },
-          { key: "pending", label: "অনুমোদন অপেক্ষায়" },
-          { key: "out_of_stock", label: "স্টক শেষ" },
-          { key: "rejected", label: "বাতিল" },
-          { key: "hidden", label: "লুকানো" },
-        ].map((t) => (
+          { key: "all", label: t("all") },
+          { key: "approved", label: tStatus("approved") },
+          { key: "pending", label: tStatus("pending") },
+          { key: "out_of_stock", label: tStatus("outOfStock") },
+          { key: "rejected", label: tStatus("rejected") },
+          { key: "hidden", label: tStatus("inactive") },
+        ].map((f) => (
           <Link
-            key={t.key}
+            key={f.key}
             href={
-              t.key === "all"
+              f.key === "all"
                 ? q
                   ? `/seller/products?q=${encodeURIComponent(q)}`
                   : "/seller/products"
                 : q
-                  ? `/seller/products?filter=${t.key}&q=${encodeURIComponent(q)}`
-                  : `/seller/products?filter=${t.key}`
+                  ? `/seller/products?filter=${f.key}&q=${encodeURIComponent(q)}`
+                  : `/seller/products?filter=${f.key}`
             }
             className={`rounded-full border px-3 py-1 text-sm transition ${
-              filter === t.key
+              filter === f.key
                 ? "border-primary bg-primary text-primary-foreground"
                 : "border-border bg-card hover:bg-muted"
             }`}
           >
-            {t.label}
+            {f.label}
           </Link>
         ))}
       </div>
 
       {filtered.length === 0 ? (
         <div className="rounded-xl border bg-card p-10 text-center">
-          <p className="text-muted-foreground">এই বিভাগে কোনো প্রোডাক্ট নেই</p>
+          <p className="text-muted-foreground">{t("empty")}</p>
           <Button asChild className="mt-4">
             <Link href="/seller/products/new">
               <Plus className="size-4" />
-              প্রথম প্রোডাক্ট যোগ করুন
+              {t("addFirst")}
             </Link>
           </Button>
         </div>
@@ -139,12 +140,12 @@ export default async function SellerProductsPage({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>প্রোডাক্ট</TableHead>
-                <TableHead>ক্যাটাগরি</TableHead>
-                <TableHead>দাম</TableHead>
-                <TableHead>স্টক</TableHead>
-                <TableHead>স্ট্যাটাস</TableHead>
-                <TableHead className="text-right">অ্যাকশন</TableHead>
+                <TableHead>{t("colProduct")}</TableHead>
+                <TableHead>{t("colCategory")}</TableHead>
+                <TableHead>{t("colPrice")}</TableHead>
+                <TableHead>{t("colStock")}</TableHead>
+                <TableHead>{t("colStatus")}</TableHead>
+                <TableHead className="text-right">{t("colAction")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -166,19 +167,19 @@ export default async function SellerProductsPage({
                   <TableCell>{stockOf(p.inventory)}</TableCell>
                   <TableCell>
                     <Badge variant={p.status === "APPROVED" ? "default" : "secondary"}>
-                      {STATUS_LABELS[p.status] ?? p.status}
+                      {tStatus.has(p.status.toLowerCase()) ? tStatus(p.status.toLowerCase()) : p.status}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-2">
                       <Button asChild size="sm" variant="outline">
-                        <Link href={`/seller/products/${p.id}/edit`}>এডিট</Link>
+                        <Link href={`/seller/products/${p.id}/edit`}>{t("edit")}</Link>
                       </Button>
                       {p.status === "APPROVED" && (
                         <form action={toggleSellerProductVisibility.bind(null, p.id)}>
                           <Button type="submit" size="sm" variant="outline">
                             <EyeOff className="size-4" />
-                            লুকাও
+                            {t("hide")}
                           </Button>
                         </form>
                       )}
@@ -186,15 +187,15 @@ export default async function SellerProductsPage({
                         <form action={toggleSellerProductVisibility.bind(null, p.id)}>
                           <Button type="submit" size="sm" variant="outline">
                             <Eye className="size-4" />
-                            দেখাও
+                            {t("show")}
                           </Button>
                         </form>
                       )}
-                      <form action={deleteSellerProduct.bind(null, p.id)}>
-                        <Button type="submit" size="sm" variant="destructive">
-                          ডিলিট
-                        </Button>
-                      </form>
+                      <DeleteSellerProductButton
+                        action={deleteSellerProduct.bind(null, p.id)}
+                        label={t("delete")}
+                        confirmMessage={t("deleteConfirm")}
+                      />
                     </div>
                   </TableCell>
                 </TableRow>

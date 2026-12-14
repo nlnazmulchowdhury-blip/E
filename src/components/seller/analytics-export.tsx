@@ -1,6 +1,8 @@
 "use client";
 
-import { FileSpreadsheet, Printer } from "lucide-react";
+import { useState } from "react";
+import { FileSpreadsheet, Loader2, Printer } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import type { SellerAnalytics } from "@/lib/seller-analytics";
 
@@ -9,36 +11,40 @@ function csvCell(value: string | number | null | undefined) {
   return `"${text.replace(/"/g, '""')}"`;
 }
 
-function buildCsv(analytics: SellerAnalytics) {
+function buildCsv(
+  analytics: SellerAnalytics,
+  t: (key: string) => string,
+  d: (key: string) => string
+) {
   const rows: (string | number | null | undefined)[][] = [
-    ["TemoBay Seller Analytics"],
-    ["Range", analytics.rangeLabel],
-    ["Period", analytics.periodLabel],
+    [t("temoBaySellerAnalytics")],
+    [t("range"), analytics.rangeLabel],
+    [t("period"), analytics.periodLabel],
     [],
-    ["Revenue Statistics"],
-    ["Metric", "Value"],
-    ["Gross Sales (BDT)", analytics.grossSales],
-    ["Net Sales (BDT)", analytics.netSales],
-    ["Refunded (BDT)", analytics.deductions],
-    ["Delivered Revenue (BDT)", analytics.deliveredRevenue],
-    ["Pending Revenue (BDT)", analytics.pendingRevenue],
-    ["Average Order Value (BDT)", analytics.averageOrderValue.toFixed(2)],
-    ["Daily Average Sales (BDT)", analytics.dailyAverage.toFixed(2)],
-    ["Total Orders", analytics.totalOrders],
-    ["Delivered Orders", analytics.deliveredOrders],
-    ["Products Sold", analytics.productsSold],
-    ["Customers", analytics.customers],
-    ["Orders Per Customer", analytics.ordersPerCustomer.toFixed(2)],
+    [t("revenueStatistics")],
+    [t("metric"), t("value")],
+    [t("grossSalesBdt"), analytics.grossSales],
+    [t("netSalesBdt"), analytics.netSales],
+    [t("refundedBdt"), analytics.deductions],
+    [t("deliveredRevenueBdt"), analytics.deliveredRevenue],
+    [t("pendingRevenueBdt"), analytics.pendingRevenue],
+    [t("averageOrderValueBdt"), analytics.averageOrderValue.toFixed(2)],
+    [t("dailyAverageSalesBdt"), analytics.dailyAverage.toFixed(2)],
+    [t("totalOrders"), analytics.totalOrders],
+    [t("deliveredOrders"), analytics.deliveredOrders],
+    [t("productsSold"), analytics.productsSold],
+    [t("customers"), analytics.customers],
+    [t("ordersPerCustomer"), analytics.ordersPerCustomer.toFixed(2)],
     [],
-    ["Orders by Status"],
-    ["Status", "Orders"],
-    ["Pending", analytics.orderStatus.pending],
-    ["Processing", analytics.orderStatus.processing],
-    ["Delivered", analytics.orderStatus.delivered],
-    ["Cancelled / Returned / Refunded", analytics.orderStatus.cancelled],
+    [t("ordersByStatus")],
+    [t("status"), t("orders")],
+    [t("pending"), analytics.orderStatus.pending],
+    [t("processing"), analytics.orderStatus.processing],
+    [t("delivered"), analytics.orderStatus.delivered],
+    [t("cancelledReturnedRefunded"), analytics.orderStatus.cancelled],
     [],
-    ["Total Sales Chart"],
-    ["Period", "Net Sales (BDT)", "Gross Sales (BDT)", "Orders", "Pending", "Processing", "Delivered"],
+    [t("totalSalesChart")],
+    [t("period"), t("netSalesBdt"), t("grossSalesBdt"), t("orders"), t("pending"), t("processing"), t("delivered")],
     ...analytics.series.map((point) => [
       point.label,
       point.sales,
@@ -49,18 +55,18 @@ function buildCsv(analytics: SellerAnalytics) {
       point.delivered,
     ]),
     [],
-    ["Best Selling Products (Top 10)"],
-    ["Product", "Price (BDT)", "Sold", "Revenue (BDT)", "Stock"],
+    [t("bestSellingProductsTop10")],
+    [t("product"), t("priceBdt"), t("sold"), t("revenueBdt"), t("stock")],
     ...analytics.bestProducts.map((product) => [
       product.title,
       product.price,
       product.quantity,
       product.revenue,
-      product.inStock ? "In Stock" : "Out of Stock",
+      product.inStock ? t("inStock") : t("outOfStock"),
     ]),
     [],
-    ["Sales by Category"],
-    ["Category", "Revenue (BDT)", "Quantity", "Share (%)"],
+    [t("salesByCategory")],
+    [t("category"), t("revenueBdt"), t("quantity"), t("share")],
     ...analytics.categories.map((category) => [
       category.name,
       category.revenue,
@@ -68,11 +74,43 @@ function buildCsv(analytics: SellerAnalytics) {
       category.share.toFixed(2),
     ]),
     [],
-    ["Conversion Rate"],
-    ["Customers (Visitors with orders)", analytics.customers],
-    ["Total Orders", analytics.totalOrders],
-    ["Delivered Orders", analytics.deliveredOrders],
-    ["Delivered Conversion Rate (%)", analytics.conversionRate.toFixed(2)],
+    [t("conversionRate")],
+    [t("customersVisitorsWithOrders"), analytics.customers],
+    [t("totalOrders"), analytics.totalOrders],
+    [t("deliveredOrders"), analytics.deliveredOrders],
+    [t("deliveredConversionRate"), analytics.conversionRate.toFixed(2)],
+    [],
+    [d("revenueAnalytics")],
+    [t("metric"), t("value")],
+    [d("grossRevenue"), analytics.grossRevenue],
+    [d("netRevenue"), analytics.netRevenue],
+    [d("platformCommission"), analytics.platformCommission],
+    [d("sellerEarnings"), analytics.sellerEarnings],
+    [d("refundAmount"), analytics.refundAmount],
+    [d("deliveryCharges"), analytics.deliveryCharges],
+    [],
+    [d("sellerAnalytics")],
+    [d("totalSellers"), analytics.totalSellers],
+    [d("activeSellers"), analytics.activeSellers],
+    [d("pendingApprovals"), analytics.pendingApprovals],
+    [d("topSeller"), analytics.topShopName],
+    [d("sellerWiseRevenue"), analytics.netRevenue],
+    [d("sellerPerformance"), analytics.conversionRate.toFixed(2)],
+    [],
+    [d("deliveryAnalytics")],
+    [d("totalDeliveries"), analytics.deliveryTotal],
+    [d("successfulDeliveries"), analytics.deliverySuccess],
+    [d("failedDeliveries"), analytics.deliveryFailed],
+    [d("rto"), analytics.deliveryRto],
+    [d("deliverySuccessRate"), analytics.deliverySuccessRate.toFixed(2)],
+    ...analytics.courierPerformance.map((c) => [d("courierPerformance"), `${c.partner}: ${c.count}`]),
+    [],
+    [d("refundReturnAnalytics")],
+    [d("totalReturns"), analytics.returnTotal],
+    [d("approvedReturns"), analytics.returnApproved],
+    [d("rejectedReturns"), analytics.returnRejected],
+    [d("pendingReturns"), analytics.returnPending],
+    [d("totalRefund"), analytics.returnRefundAmount],
   ];
 
   // বাংলা টেক্সট Excel-এ ঠিকভাবে দেখাতে UTF-8 BOM যোগ করা হয়েছে
@@ -80,8 +118,70 @@ function buildCsv(analytics: SellerAnalytics) {
 }
 
 export function AnalyticsExport({ analytics }: { analytics: SellerAnalytics }) {
+  const t = useTranslations("SellerAnalytics");
+  const d = useTranslations("SellerDashboard");
+  const [pdfBusy, setPdfBusy] = useState(false);
+
+  const handlePdf = async () => {
+    const node = document.getElementById("seller-analytics-report");
+    if (!node || pdfBusy) return;
+    setPdfBusy(true);
+    // ফিল্টার/বাটনগুলো PDF-এ দেখাবে না
+    const hidden = Array.from(node.querySelectorAll<HTMLElement>(".analytics-no-print"));
+    const prevDisplay = hidden.map((el) => el.style.display);
+    hidden.forEach((el) => {
+      el.style.display = "none";
+    });
+    try {
+      const { toCanvas } = await import("html-to-image");
+      const { jsPDF } = await import("jspdf");
+      // ১x১ স্বচ্ছ ছবি — CORS-ব্লকড প্রোডাক্ট ছবি থাকলেও ক্যাপচার ব্যর্থ হবে না
+      const placeholder =
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+      const canvas = await toCanvas(node, {
+        cacheBust: true,
+        pixelRatio: 2,
+        backgroundColor: "#ffffff",
+        imagePlaceholder: placeholder,
+        width: node.offsetWidth,
+        height: node.offsetHeight,
+      });
+      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      const pageW = 210;
+      const pageH = 297;
+      // এক পৃষ্ঠায় যে পরিমাণ ক্যানভাস-উচ্চতা ধরে
+      const pageHeightPx = (canvas.width * pageH) / pageW;
+      let offsetY = 0;
+      let pageIndex = 0;
+      while (offsetY < canvas.height) {
+        const sliceH = Math.min(pageHeightPx, canvas.height - offsetY);
+        const slice = document.createElement("canvas");
+        slice.width = canvas.width;
+        slice.height = Math.ceil(sliceH);
+        const ctx = slice.getContext("2d");
+        if (!ctx) break;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, slice.width, slice.height);
+        ctx.drawImage(canvas, 0, offsetY, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
+        const imgData = slice.toDataURL("image/jpeg", 0.92);
+        if (pageIndex > 0) pdf.addPage();
+        const imgH = (sliceH * pageW) / canvas.width;
+        pdf.addImage(imgData, "JPEG", 0, 0, pageW, imgH);
+        offsetY += sliceH;
+        pageIndex += 1;
+      }
+      const stamp = new Date().toISOString().slice(0, 10);
+      pdf.save(`temobay-seller-analytics-${analytics.range}-${stamp}.pdf`);
+    } finally {
+      hidden.forEach((el, i) => {
+        el.style.display = prevDisplay[i] ?? "";
+      });
+      setPdfBusy(false);
+    }
+  };
+
   const handleExcel = () => {
-    const blob = new Blob([buildCsv(analytics)], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob([buildCsv(analytics, t, d)], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -94,13 +194,13 @@ export function AnalyticsExport({ analytics }: { analytics: SellerAnalytics }) {
 
   return (
     <div className="flex flex-wrap gap-2 analytics-no-print">
-      <Button type="button" variant="outline" size="sm" onClick={() => window.print()}>
-        <Printer className="size-4" />
-        Export PDF
+      <Button type="button" variant="outline" size="sm" onClick={handlePdf} disabled={pdfBusy}>
+        {pdfBusy ? <Loader2 className="size-4 animate-spin" /> : <Printer className="size-4" />}
+        {t("exportPdf")}
       </Button>
       <Button type="button" variant="outline" size="sm" onClick={handleExcel}>
         <FileSpreadsheet className="size-4" />
-        Export Excel
+        {t("exportExcel")}
       </Button>
     </div>
   );

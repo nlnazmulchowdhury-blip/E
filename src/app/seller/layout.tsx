@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { getAdminViewedSellerId, resolveSellerProfile } from "@/lib/seller-context";
 import { SellerNav } from "@/components/seller/seller-nav";
 import { AdminSellerViewBar } from "@/components/admin/seller-panel-buttons";
@@ -12,6 +13,7 @@ export default async function SellerLayout({
 }) {
   const session = await auth();
   if (!session?.user) redirect("/login");
+  const t = await getTranslations("SellerNav");
 
   // সেলার নিজে হলে নিজের প্রোফাইল; স্টাফ হলে যে সেলারের অধীনে কাজ করে তার প্রোফাইল
   const profile = await resolveSellerProfile(session);
@@ -68,7 +70,7 @@ export default async function SellerLayout({
             )}
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold">{profile.shop.name}</p>
-              <p className="text-xs text-muted-foreground">সেলার প্যানেল</p>
+              <p className="text-xs text-muted-foreground">{t("panelTitle")}</p>
             </div>
           </div>
           <SellerNav variant="sidebar" />

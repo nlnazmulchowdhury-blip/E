@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { format } from "date-fns";
 import { CalendarIcon, X } from "lucide-react";
 import type { DateRange } from "react-day-picker";
@@ -20,13 +21,17 @@ type Props = {
   status?: string | null;
   orderId?: string;
   q?: string;
+  // যে রুটে push করা হবে (ডিফল্ট /seller/shipping)
+  basePath?: string;
   // সেলার একাউন্ট খোলার দিন (yyyy-MM-dd) — এর আগের তারিখ নির্বাচন করা যাবে না
   minDate?: string;
   // আজকের দিন (yyyy-MM-dd) — এর পরের তারিখ নির্বাচন করা যাবে না
   maxDate?: string;
 };
 
-export function DateRangePicker({ from, to, status, orderId, q, minDate, maxDate }: Props) {
+export function DateRangePicker({ from, to, status, orderId, q, basePath, minDate, maxDate }: Props) {
+  const resolvedBasePath = basePath ?? "/seller/shipping";
+  const t = useTranslations("Common");
   const minDateObj = minDate ? new Date(minDate + "T00:00:00") : undefined;
   const maxDateObj = maxDate ? new Date(maxDate + "T00:00:00") : undefined;
 
@@ -57,7 +62,7 @@ export function DateRangePicker({ from, to, status, orderId, q, minDate, maxDate
     if (nextFrom) params.set("from", nextFrom);
     if (nextTo) params.set("to", nextTo);
     const qs = params.toString();
-    router.push(qs ? `/seller/shipping?${qs}` : "/seller/shipping");
+    router.push(qs ? `${resolvedBasePath}?${qs}` : resolvedBasePath);
   }
 
   const label =
@@ -68,7 +73,7 @@ export function DateRangePicker({ from, to, status, orderId, q, minDate, maxDate
         )}`
       : from
       ? `${format(new Date(from + "T00:00:00"), "dd-MMM-yyyy")} → ...`
-      : "তারিখ নির্বাচন";
+      : t("selectDate");
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -77,7 +82,7 @@ export function DateRangePicker({ from, to, status, orderId, q, minDate, maxDate
           variant="outline"
           size="sm"
           className="h-9 gap-2 rounded-lg border-border/80 bg-background px-3 font-normal shadow-sm transition-colors hover:border-primary/50"
-          aria-label="তারিখ পরিসর নির্বাচন"
+          aria-label={t("selectDateRange")}
         >
           <CalendarIcon className="size-4" />
           <span className="truncate">{label}</span>
@@ -98,7 +103,7 @@ export function DateRangePicker({ from, to, status, orderId, q, minDate, maxDate
                 }
               }}
               className="ml-1 inline-flex size-4 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted"
-              aria-label="তারিখ মুছুন"
+              aria-label={t("clearDate")}
             >
               <X className="size-3" />
             </span>

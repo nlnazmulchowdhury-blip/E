@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { PackagePlus, Truck } from "lucide-react";
 import {
   saveSellerShipment,
@@ -32,6 +33,7 @@ export function ShipmentForm({
   couriers: CourierOption[];
   defaultOrderId?: string;
 }) {
+  const t = useTranslations("SellerShipmentForm");
   const [state, formAction, pending] = useActionState<ShippingState, FormData>(
     saveSellerShipment,
     {}
@@ -57,7 +59,7 @@ export function ShipmentForm({
     <form action={formAction} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="sm:col-span-2">
-          <Label htmlFor="shipment-order">অর্ডার নির্বাচন করুন</Label>
+          <Label htmlFor="shipment-order">{t("selectOrder")}</Label>
           <select
             id="shipment-order"
             name="orderId"
@@ -66,10 +68,10 @@ export function ShipmentForm({
             onChange={(e) => setSelectedOrderId(e.target.value)}
             className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
           >
-            <option value="">— অর্ডার নির্বাচন করুন —</option>
+            <option value="">{t("selectOrderPlaceholder")}</option>
             {orders.map((order) => (
               <option key={order.id} value={order.id}>
-                {order.orderNumber} — {order.customerName} ({order.itemCount} আইটেম)
+                {t("orderOption", { number: order.orderNumber, name: order.customerName, count: order.itemCount })}
               </option>
             ))}
           </select>
@@ -78,13 +80,13 @@ export function ShipmentForm({
           )}
           {orders.length === 0 && (
             <p className="mt-1 text-xs text-muted-foreground">
-              ডেলিভারিতে পাঠানোর মতো নতুন অর্ডার নেই।
+              {t("noOrders")}
             </p>
           )}
         </div>
 
         <div>
-          <Label htmlFor="shipment-partner">ডেলিভারি প্লাটফর্ম</Label>
+          <Label htmlFor="shipment-partner">{t("deliveryPlatform")}</Label>
           <select
             id="shipment-partner"
             name="partner"
@@ -96,7 +98,7 @@ export function ShipmentForm({
             }
             className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
           >
-            {couriers.length === 0 && <option value="">— কোনো কুরিয়ার নেই —</option>}
+            {couriers.length === 0 && <option value="">{t("noCourier")}</option>}
             {couriers.map((courier) => (
               <option key={courier.id} value={courier.id}>
                 {courier.name}
@@ -110,7 +112,7 @@ export function ShipmentForm({
         </div>
 
         <div>
-          <Label htmlFor="shipment-cost">শিপিং খরচ (৳)</Label>
+          <Label htmlFor="shipment-cost">{t("shippingCost")}</Label>
           <Input
             id="shipment-cost"
             name="cost"
@@ -132,14 +134,14 @@ export function ShipmentForm({
                 const res = await fetchRedXCharge(selectedOrderId, Number(weight));
                 if (res.charge != null) {
                   setCost(String(res.charge));
-                  setChargeMsg(`RedX চার্জ: ৳${res.charge}`);
+                  setChargeMsg(t("chargeMessage", { amount: res.charge }));
                 } else {
-                  setChargeMsg(res.error ?? "চার্জ পাওয়া যায়নি");
+                  setChargeMsg(res.error ?? t("chargeError"));
                 }
                 setChargeLoading(false);
               }}
             >
-              {chargeLoading ? "হিসাব হচ্ছে..." : "RedX চার্জ হিসাব"}
+              {chargeLoading ? t("calculating") : t("calcCharge")}
             </Button>
             {chargeMsg && <span className="text-[11px] text-muted-foreground">{chargeMsg}</span>}
           </div>
@@ -149,7 +151,7 @@ export function ShipmentForm({
         </div>
 
         <div>
-          <Label htmlFor="shipment-weight">ওজন (কেজি)</Label>
+          <Label htmlFor="shipment-weight">{t("weight")}</Label>
           <Input
             id="shipment-weight"
             name="weight"
@@ -160,7 +162,7 @@ export function ShipmentForm({
             onChange={(e) => setWeight(e.target.value)}
             className={!weight || Number(weight) <= 0 ? "border-destructive focus:border-destructive focus:ring-destructive/20" : ""}
           />
-          <p className="mt-1 text-[11px] text-muted-foreground">ডেলিভারি চার্জ ওজন অনুযায়ী হিসাব হয়</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">{t("weightNote")}</p>
           {state.errors?.weight && (
             <p className="mt-1 text-xs text-destructive">{state.errors.weight[0]}</p>
           )}
@@ -169,11 +171,11 @@ export function ShipmentForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <Label htmlFor="shipment-tracking">ট্র্যাকিং নম্বর (ঐচ্ছিক)</Label>
+          <Label htmlFor="shipment-tracking">{t("trackingOptional")}</Label>
           <Input
             id="shipment-tracking"
             name="trackingCode"
-            placeholder="খালি রাখলে নিজেই তৈরি হবে"
+            placeholder={t("trackingPlaceholder")}
             maxLength={60}
           />
           {state.errors?.trackingCode && (
@@ -192,7 +194,7 @@ export function ShipmentForm({
             ) : (
               <PackagePlus className="size-4" />
             )}
-            {pending ? "রিকোয়েস্ট যাচ্ছে..." : "পিকআপ রিকোয়েস্ট পাঠান"}
+            {pending ? t("sending") : t("sendPickup")}
           </Button>
         </div>
       </div>

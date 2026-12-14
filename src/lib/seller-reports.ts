@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 
 export type ReportType =
@@ -9,14 +10,14 @@ export type ReportType =
   | "inventory"
   | "refunds";
 
-export const REPORT_TYPES: { value: ReportType; label: string; description: string }[] = [
-  { value: "sales", label: "Sales Report", description: "বিক্রি, আয় ও খরচের সারসংক্ষেপ" },
-  { value: "orders", label: "Order Report", description: "অর্ডার ও ডেলিভারি অবস্থা" },
-  { value: "products", label: "Product Report", description: "পণ্যভিত্তিক বিক্রি ও স্টক" },
-  { value: "profit-loss", label: "Profit & Loss Report", description: "লাভ-ক্ষতির হিসাব" },
-  { value: "commission", label: "Commission Report", description: "প্ল্যাটফর্ম কমিশনের হিসাব" },
-  { value: "inventory", label: "Inventory Report", description: "স্টক, মূল্য ও টার্নওভার" },
-  { value: "refunds", label: "Refund Report", description: "রিফান্ড ও রিটার্ন" },
+export const REPORT_TYPES: { value: ReportType }[] = [
+  { value: "sales" },
+  { value: "orders" },
+  { value: "products" },
+  { value: "profit-loss" },
+  { value: "commission" },
+  { value: "inventory" },
+  { value: "refunds" },
 ];
 
 export function parseReportType(value?: string): ReportType {
@@ -25,10 +26,10 @@ export function parseReportType(value?: string): ReportType {
 
 export type ReportPeriod = "week" | "month" | "year";
 
-export const REPORT_PERIODS: { value: ReportPeriod; label: string }[] = [
-  { value: "week", label: "Weekly" },
-  { value: "month", label: "Monthly" },
-  { value: "year", label: "Yearly" },
+export const REPORT_PERIODS: { value: ReportPeriod }[] = [
+  { value: "week" },
+  { value: "month" },
+  { value: "year" },
 ];
 
 export function parseReportPeriod(value?: string): ReportPeriod {
@@ -73,7 +74,6 @@ export type CategoryShare = {
 
 export type OrderStatusRow = {
   status: string;
-  label: string;
   count: number;
   amount: number;
 };
@@ -157,18 +157,6 @@ export type SellerReports = {
 const BD_OFFSET_MS = 6 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const ORDER_STATUS_LABELS: Record<string, string> = {
-  PENDING: "পেন্ডিং",
-  CONFIRMED: "কনফার্মড",
-  PROCESSING: "প্রসেসিং",
-  PACKED: "প্যাকড",
-  SHIPPED: "শিপড",
-  DELIVERED: "ডেলিভারড",
-  CANCELLED: "বাতিল",
-  RETURNED: "রিটার্নড",
-  REFUNDED: "রিফান্ডেড",
-};
-
 function bdNowParts() {
   const now = new Date(Date.now() + BD_OFFSET_MS);
   return { year: now.getUTCFullYear(), month: now.getUTCMonth(), day: now.getUTCDate() };
@@ -182,15 +170,15 @@ function addDays(date: Date, days: number) {
   return new Date(date.getTime() + days * DAY_MS);
 }
 
-function formatLabel(date: Date, options: Intl.DateTimeFormatOptions) {
-  return new Intl.DateTimeFormat("en-GB", { ...options, timeZone: "UTC" }).format(
+function formatLabel(date: Date, options: Intl.DateTimeFormatOptions, locale = "bn-BD") {
+  return new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(
     new Date(date.getTime() + BD_OFFSET_MS)
   );
 }
 
 type Bucket = { start: Date; end: Date; label: string };
 
-function buildBuckets(period: ReportPeriod, page: number): Bucket[] {
+function buildBuckets(period: ReportPeriod, page: number, locale = "bn-BD"): Bucket[] {
   const now = bdNowParts();
 
   if (period === "week") {
@@ -202,7 +190,7 @@ function buildBuckets(period: ReportPeriod, page: number): Bucket[] {
       return {
         start,
         end: addDays(start, 1),
-        label: formatLabel(start, { day: "numeric", month: "short" }),
+        label: formatLabel(start, { day: "numeric", month: "short" }, locale),
       };
     });
   }
@@ -213,7 +201,7 @@ function buildBuckets(period: ReportPeriod, page: number): Bucket[] {
       const offset = endMonth - 11 + index;
       const start = new Date(Date.UTC(now.year, offset, 1) - BD_OFFSET_MS);
       const end = new Date(Date.UTC(now.year, offset + 1, 1) - BD_OFFSET_MS);
-      return { start, end, label: formatLabel(start, { month: "short", year: "2-digit" }) };
+      return { start, end, label: formatLabel(start, { month: "short", year: "2-digit" }, locale) };
     });
   }
 
@@ -251,9 +239,11 @@ export async function getSellerReports(
   sellerId: string,
   report: ReportType,
   period: ReportPeriod,
-  page: number
+  page: number,
+  locale = "bn-BD"
 ): Promise<SellerReports> {
-  const buckets = buildBuckets(period, page);
+  const buckets = buildBuckets(period, page, locale);
+  const tNotes = await getTranslations("SellerReports");
   const start = buckets[0].start;
   const end = buckets[buckets.length - 1].end;
   const windowMs = end.getTime() - start.getTime();
@@ -504,7 +494,6 @@ export async function getSellerReports(
   const statuses: OrderStatusRow[] = [...statusMap.entries()]
     .map(([status, value]) => ({
       status,
-      label: ORDER_STATUS_LABELS[status] ?? status,
       count: value.count,
       amount: value.amount,
     }))
@@ -516,25 +505,26 @@ export async function getSellerReports(
 
   const periodLabel =
     period === "week"
-      ? `${formatLabel(start, { dateStyle: "medium" })} — ${formatLabel(
+      ? `${formatLabel(start, { dateStyle: "medium" }, locale)} — ${formatLabel(
           new Date(end.getTime() - 1),
           { dateStyle: "medium" }
         )}`
       : period === "month"
-        ? formatLabel(new Date(end.getTime() - DAY_MS), { month: "long", year: "numeric" })
-        : `${formatLabel(start, { year: "numeric" })} — ${formatLabel(
+        ? formatLabel(new Date(end.getTime() - DAY_MS), { month: "long", year: "numeric" }, locale)
+        : `${formatLabel(start, { year: "numeric" }, locale)} — ${formatLabel(
             new Date(end.getTime() - DAY_MS),
-            { year: "numeric" }
+            { year: "numeric" },
+            locale
           )}`;
 
   const changeNote =
     page === 0
       ? period === "week"
-        ? "এই সপ্তাহে"
+        ? tNotes("noteThisWeek")
         : period === "month"
-          ? "এই মাসে"
-          : "এই বছরে"
-      : "নির্বাচিত সময়ে";
+          ? tNotes("noteThisMonth")
+          : tNotes("noteThisYear")
+      : tNotes("noteSelectedRange");
 
   const previousRefunds = 0;
 
@@ -543,7 +533,7 @@ export async function getSellerReports(
     period,
     page,
     periodLabel,
-    rangeLabel: `${periodLabel} • ${REPORT_PERIODS.find((item) => item.value === period)!.label}`,
+    rangeLabel: periodLabel,
     changeNote,
     series,
     totals: {

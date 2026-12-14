@@ -15,29 +15,31 @@ import {
 } from "lucide-react";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { resolveSellerProfile } from "@/lib/seller-context";
-import { formatBDT, formatDate } from "@/lib/format";
+import { formatBDT, formatDate, dateLocaleFor } from "@/lib/format";
 import {
   ORDER_FLOW,
-  ORDER_STATUS_LABELS,
-  PAYMENT_METHOD_LABELS,
-  PAYMENT_STATUS_LABELS,
-  TRANSITION_LABELS,
+
   sellerNextStatuses,
   type OrderStatus,
 } from "@/lib/order-status";
-import { SHIPMENT_STATUS_LABELS, courierLabel, type ShipmentStatus } from "@/lib/shipping";
+import { courierLabel, type ShipmentStatus } from "@/lib/shipping";
 import { getDeliveryCouriers } from "@/lib/delivery-couriers";
 import { getSellerShippingMeta } from "@/lib/seller-shipping";
 import { updateOrderStatusAction } from "@/lib/actions/orders";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CancelOrderButton } from "@/components/seller/cancel-order-button";
+import { ImageLightbox } from "@/components/shared/image-lightbox";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "শিপমেন্ট ডিটেইল" };
+export async function generateMetadata() {
+  const t = await getTranslations("SellerOrderDetail");
+  return { title: t("title") };
+}
 
 export default async function SellerShippingDetailPage({
   params,
@@ -45,6 +47,14 @@ export default async function SellerShippingDetailPage({
   params: Promise<{ orderId: string }>;
 }) {
   const { orderId } = await params;
+  const t = await getTranslations("SellerOrderDetail");
+  const tSeller = await getTranslations("Seller");
+  const tShipment = await getTranslations("ShipmentStatus");
+  const tAction = await getTranslations("OrderAction");
+  const dateLocale = dateLocaleFor(await getLocale());
+  const tOrderStatus = await getTranslations("OrderStatus");
+  const tMethod = await getTranslations("PaymentMethodName");
+  const tPayStatus = await getTranslations("PaymentStatus");
   const session = await auth();
   if (!session?.user) redirect("/login");
 
@@ -87,16 +97,21 @@ export default async function SellerShippingDetailPage({
     (a, b) => Date.parse(b.at) - Date.parse(a.at)
   );
   const flowIndex = ORDER_FLOW.indexOf(order.status as (typeof ORDER_FLOW)[number]);
-  const statusLabel = ORDER_STATUS_LABELS[order.status as OrderStatus] ?? order.status;
+  const statusLabel = tOrderStatus.has(order.status) ? tOrderStatus(order.status) : order.status;
   const cancelled = order.status === "CANCELLED";
 
-  const paymentMethodLabel =
-    PAYMENT_METHOD_LABELS[(order.parent?.paymentMethod ?? order.paymentMethod ?? "") as string] ??
-    "পেমেন্ট অজানা";
-  const paymentStatusLabel =
-    PAYMENT_STATUS_LABELS[(order.parent?.paymentStatus ?? order.paymentStatus ?? "") as string] ??
-    order.parent?.paymentStatus ??
-    "—";
+  const paymentKey = (order.parent?.paymentMethod ?? order.paymentMethod ?? "") as string;
+  const paymentMethodLabel = paymentKey
+    ? tMethod.has(paymentKey)
+      ? tMethod(paymentKey)
+      : t("paymentUnknown")
+    : t("paymentUnknown");
+  const paymentStatusKey = (order.parent?.paymentStatus ?? order.paymentStatus ?? "") as string;
+  const paymentStatusLabel = paymentStatusKey
+    ? tPayStatus.has(paymentStatusKey)
+      ? tPayStatus(paymentStatusKey)
+      : paymentStatusKey
+    : "—";
   const paid = (order.parent?.paymentStatus ?? order.paymentStatus) === "PAID";
 
   const shippingCharge = Number(order.parent?.shippingCharge ?? 0);
@@ -115,7 +130,7 @@ export default async function SellerShippingDetailPage({
   }
   stepTimes["PENDING"] = order.createdAt.toISOString();
 
-  const customerName = order.user?.name ?? order.parent?.shippingName ?? "কাস্টমার";
+  const customerName = order.user?.name ?? order.parent?.shippingName ?? tSeller("customer");
   const customerPhone = order.user?.phone ?? order.parent?.shippingPhone ?? null;
   const address = order.parent?.shippingAddress ?? order.shippingAddress ?? "—";
   const addressParts = address.split(",").map((part) => part.trim()).filter(Boolean);
@@ -131,18 +146,18 @@ export default async function SellerShippingDetailPage({
       <Button asChild variant="ghost" size="sm" className="-ml-2 w-fit">
         <Link href="/seller/shipping">
           <ArrowLeft className="size-4" />
-          ফিরে যান
+          {t("back")}
         </Link>
       </Button>
 
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-start gap-3">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl text-primary">
             <ShoppingCart className="size-5" />
           </span>
           <div className="space-y-1">
-            <h1 className="text-2xl font-bold tracking-tight">অর্ডার বিস্তারিত</h1>
+            <h1 className="text-2xl font-bold tracking-tight">{t("heading")}</h1>
           </div>
         </div>
         <div className="flex flex-col items-end gap-2">
@@ -153,11 +168,11 @@ export default async function SellerShippingDetailPage({
                 : "rounded-full bg-emerald-100 px-4 py-1.5 text-sm font-semibold text-emerald-700"
             }
           >
-            অর্ডার #{order.orderNumber}
+            {t("orderNumber", { number: order.orderNumber })}
           </span>
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <CalendarDays className="size-3.5" />
-            অর্ডার তারিখ: {formatDate(order.createdAt)}
+            {t("orderDate", { date: formatDate(order.createdAt, dateLocale) })}
           </span>
         </div>
       </div>
@@ -196,14 +211,14 @@ export default async function SellerShippingDetailPage({
                         : "text-xs text-muted-foreground"
                     }
                   >
-                    {ORDER_STATUS_LABELS[step]}
+                    {tOrderStatus(step)}
                   </span>
                   <span className="text-[11px] text-muted-foreground">
                     {done && time
-                      ? formatDate(time)
+                      ? formatDate(time, dateLocale)
                       : current
-                        ? "চলছে..."
-                        : "অপেক্ষায়"}
+                        ? t("running")
+                        : t("waiting")}
                   </span>
                 </div>
                 {index < ORDER_FLOW.length - 1 && (
@@ -227,14 +242,13 @@ export default async function SellerShippingDetailPage({
           <div className="rounded-2xl border bg-card shadow-sm">
             <div className="flex items-center gap-2 border-b px-5 py-3.5">
               <Package className="size-4 text-primary" />
-              <h2 className="text-sm font-semibold">প্যাকেজের বিবরণ</h2>
+              <h2 className="text-sm font-semibold">{t("packageDetails")}</h2>
             </div>
             <div className="divide-y">
               {order.items.map((item) => (
                 <div key={item.id} className="flex items-center gap-4 px-5 py-3.5">
                   <div className="size-16 shrink-0 overflow-hidden rounded-xl bg-muted">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
+                    <ImageLightbox
                       src={
                         (item.color && (item.product as any)?.optionImages?.colors?.[item.color]) ||
                         (item.size && (item.product as any)?.optionImages?.sizes?.[item.size]) ||
@@ -242,21 +256,21 @@ export default async function SellerShippingDetailPage({
                         "/placeholder.svg"
                       }
                       alt={item.title}
-                      className="size-full object-cover"
+                      className="block size-full"
                     />
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="font-medium">{item.title}</p>
                     <p className="text-sm text-muted-foreground">
-                      {item.size ? `সাইজ: ${item.size}` : ""}
+                      {item.size ? t("size", { value: item.size }) : ""}
                       {item.size && item.color ? " | " : ""}
-                      {item.color ? `কালার: ${item.color}` : ""}
+                      {item.color ? t("color", { value: item.color }) : ""}
                       {!item.size && !item.color && (item.variantName ?? "—")}
                     </p>
                     <p className="mt-1 font-semibold">{formatBDT(item.price)}</p>
                   </div>
                   <span className="shrink-0 rounded-full bg-emerald-100 px-3 py-1 text-xs font-medium text-emerald-700">
-                    × {item.quantity} পিস
+                    {t("quantityPieces", { count: item.quantity })}
                   </span>
                 </div>
               ))}
@@ -267,10 +281,10 @@ export default async function SellerShippingDetailPage({
                   <div className="mb-1.5 flex items-center justify-between gap-2">
                     <p className="flex items-center gap-1.5 text-xs font-semibold text-sky-800">
                       <ShoppingCart className="size-3.5" />
-                      কাস্টমারের চাহিদা / নোট
+                      {t("customerRequest")}
                     </p>
                     <span className="rounded-full bg-white/70 px-2 py-0.5 text-[10px] font-medium text-sky-700">
-                      কাস্টমারের মেসেজ
+                      {t("customerMessage")}
                     </span>
                   </div>
                   <p className="text-sm text-sky-900">&ldquo;{customerNote}&rdquo;</p>
@@ -282,7 +296,7 @@ export default async function SellerShippingDetailPage({
           <div className="rounded-2xl border bg-card p-5 shadow-sm">
             <div className="mb-4 flex items-center gap-2">
               <UserIcon className="size-4 text-primary" />
-              <h2 className="text-sm font-semibold">কাস্টমারের তথ্য</h2>
+              <h2 className="text-sm font-semibold">{t("customerInfo")}</h2>
             </div>
             <div className="space-y-3 text-sm">
               <div className="flex items-center gap-3">
@@ -313,30 +327,30 @@ export default async function SellerShippingDetailPage({
 
         <div className="space-y-5">
           <div className="rounded-2xl border bg-card p-5 shadow-sm">
-            <h2 className="mb-4 text-sm font-semibold">অর্ডার সারসংক্ষেপ</h2>
+            <h2 className="mb-4 text-sm font-semibold">{t("orderSummary")}</h2>
             <div className="space-y-2.5 text-sm">
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">পণ্যের দাম</span>
+                <span className="text-muted-foreground">{t("itemsTotal")}</span>
                 <span className="font-medium">{formatBDT(Number(order.subtotal))}</span>
               </div>
               {discount > 0 && (
                 <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">ছাড়</span>
+                  <span className="text-muted-foreground">{t("discount")}</span>
                   <span className="font-medium text-emerald-600">- {formatBDT(discount)}</span>
                 </div>
               )}
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">ডেলিভারি চার্জ</span>
+                <span className="text-muted-foreground">{t("deliveryCharge")}</span>
                 <span className="font-medium">{formatBDT(shippingCharge)}</span>
               </div>
               {weightCharge > 0 && (
                 <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">ওজন চার্জ</span>
+                  <span className="text-muted-foreground">{t("weightCharge")}</span>
                   <span className="font-medium">{formatBDT(weightCharge)}</span>
                 </div>
               )}
               <div className="flex items-center justify-between border-t pt-3">
-                <span className="font-semibold">মোট পরিমাণ:</span>
+                <span className="font-semibold">{t("totalAmount")}</span>
                 <span className="rounded-lg bg-amber-400 px-3 py-1 text-base font-bold text-amber-950">
                   {formatBDT(total)}
                 </span>
@@ -344,7 +358,7 @@ export default async function SellerShippingDetailPage({
             </div>
             <div className="mt-4 space-y-2.5 border-t pt-4 text-sm">
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">পেমেন্ট পদ্ধতি:</span>
+                <span className="text-muted-foreground">{t("paymentMethod")}</span>
                 <span className="flex items-center gap-1.5 font-medium">
                   <span className="flex size-5 items-center justify-center rounded bg-pink-500 text-[10px] font-bold text-white">
                     ৳
@@ -353,7 +367,7 @@ export default async function SellerShippingDetailPage({
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">পেমেন্ট স্ট্যাটাস:</span>
+                <span className="text-muted-foreground">{t("paymentStatus")}</span>
                 <span
                   className={
                     paid
@@ -371,7 +385,7 @@ export default async function SellerShippingDetailPage({
           <div className="rounded-2xl border bg-card p-5 shadow-sm">
             <div className="mb-4 flex items-center gap-2">
               <Truck className="size-4 text-primary" />
-              <h2 className="text-sm font-semibold">ডেলিভারি ও ট্র্যাকিং</h2>
+              <h2 className="text-sm font-semibold">{t("deliveryTracking")}</h2>
             </div>
             <div className="space-y-3 text-sm">
               <div className="flex items-center gap-2">
@@ -379,42 +393,42 @@ export default async function SellerShippingDetailPage({
                   {shipment ? courierLabel(shipment.partner, couriers).slice(0, 3).toUpperCase() : "—"}
                 </span>
                 <span className="font-medium">
-                  {shipment ? courierLabel(shipment.partner, couriers) : "কুরিয়ার নির্ধারিত হয়নি"}
+                  {shipment ? courierLabel(shipment.partner, couriers) : t("courierNotSet")}
                 </span>
                 {shipment && (
                   <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
-                    লাইভ
+                    {t("live")}
                   </span>
                 )}
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">ট্র্যাকিং নম্বর:</span>
+                <span className="text-muted-foreground">{t("trackingNumber")}</span>
                 <span className="font-mono">{shipment?.trackingCode ?? shipment?.parcelId ?? "-"}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">ডেলিভারি এলাকা:</span>
+                <span className="text-muted-foreground">{t("deliveryArea")}</span>
                 <span className="font-medium">{area}</span>
               </div>
               {shipment && (
                 <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">অবস্থা:</span>
+                  <span className="text-muted-foreground">{t("status")}</span>
                   <Badge variant="secondary">
-                    {SHIPMENT_STATUS_LABELS[shipment.status as ShipmentStatus] ?? shipment.status}
+                    {tShipment.has(shipment.status as ShipmentStatus) ? tShipment(shipment.status as ShipmentStatus) : shipment.status}
                   </Badge>
                 </div>
               )}
               <div className="flex flex-wrap gap-2 pt-1">
                 {shipment ? (
                   <Button asChild size="sm" variant="outline" className="rounded-full">
-                    <Link href={`/seller/shipping/track/${order.id}`}>ট্র্যাকিং দেখুন</Link>
+                    <Link href={`/seller/shipping/track/${order.id}`}>{t("viewTracking")}</Link>
                   </Button>
                 ) : (
                   <Button asChild size="sm" variant="outline" className="rounded-full">
-                    <Link href={`/seller/shipping?orderId=${order.id}`}>কুরিয়ারে পাঠান</Link>
+                    <Link href={`/seller/shipping?orderId=${order.id}`}>{t("sendToCourier")}</Link>
                   </Button>
                 )}
                 <Button asChild size="sm" variant="outline" className="rounded-full">
-                  <Link href={`/seller/shipping?orderId=${order.id}`}>কুরিয়ার সাপোর্ট</Link>
+                  <Link href={`/seller/shipping?orderId=${order.id}`}>{t("courierSupport")}</Link>
                 </Button>
               </div>
               {timeline.length > 0 && (
@@ -425,7 +439,7 @@ export default async function SellerShippingDetailPage({
                       className="flex items-center justify-between gap-3 text-muted-foreground"
                     >
                       <span>{entry.note}</span>
-                      <span className="shrink-0">{formatDate(entry.at)}</span>
+                      <span className="shrink-0">{formatDate(entry.at, dateLocale)}</span>
                     </li>
                   ))}
                 </ol>
@@ -440,16 +454,16 @@ export default async function SellerShippingDetailPage({
         <div className="rounded-2xl border bg-card p-5 shadow-sm">
           <div className="mb-3 flex items-center gap-2">
             <AlertCircle className="size-4 text-primary" />
-            <h2 className="text-sm font-semibold">অর্ডার নোট</h2>
+            <h2 className="text-sm font-semibold">{t("orderNote")}</h2>
           </div>
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900">
-            {sellerNote ?? customerNote ?? "কোনো নোট নেই।"}
-            <p className="mt-2 text-xs text-amber-700">অর্ডার সময়: {formatDate(order.createdAt)}</p>
+            {sellerNote ?? customerNote ?? t("noNote")}
+            <p className="mt-2 text-xs text-amber-700">{t("orderTime", { date: formatDate(order.createdAt, dateLocale) })}</p>
           </div>
         </div>
 
         <div className="rounded-2xl border bg-card p-5 shadow-sm">
-          <h2 className="mb-3 text-sm font-semibold">অ্যাকশন</h2>
+          <h2 className="mb-3 text-sm font-semibold">{t("actions")}</h2>
           {nextStatuses.length > 0 ? (
             <div className="flex flex-wrap gap-2">
               {nextStatuses.map((status) =>
@@ -458,7 +472,7 @@ export default async function SellerShippingDetailPage({
                 ) : (
                   <form key={status} action={updateOrderStatusAction.bind(null, order.id, status)}>
                     <Button type="submit" size="sm" variant="default" className="rounded-full px-5">
-                      {TRANSITION_LABELS[status] ?? status}
+                      {tAction.has(status) ? tAction(status) : status}
                     </Button>
                   </form>
                 )
@@ -466,7 +480,7 @@ export default async function SellerShippingDetailPage({
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
-              এই অর্ডারে এখন কোনো অ্যাকশন নেই।
+              {t("noActions")}
             </p>
           )}
           <div className="mt-3 flex flex-wrap gap-2">
@@ -476,12 +490,12 @@ export default async function SellerShippingDetailPage({
               order.status !== "REFUNDED" &&
               order.status !== "DELIVERED" && (
                 <Button asChild variant="outline" size="sm" className="rounded-full px-5">
-                  <Link href={`/seller/shipping?orderId=${order.id}`}>মেনেজ করুন</Link>
+                  <Link href={`/seller/shipping?orderId=${order.id}`}>{t("manage")}</Link>
                 </Button>
               )}
             {statusLabel && !cancelled && (
               <span className="flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs text-muted-foreground">
-                বর্তমান অবস্থা: {statusLabel}
+                {t("currentStatus", { status: statusLabel })}
               </span>
             )}
           </div>
@@ -491,11 +505,11 @@ export default async function SellerShippingDetailPage({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
         <span className="flex items-center gap-2">
           <CheckCircle2 className="size-4" />
-          এই অর্ডারের সব তথ্য সঠিকভাবে আপডেট করুন, যাতে কাস্টমার ও সাপোর্ট টিম সহজেই বুঝতে পারে।
+          {t("footerNote")}
         </span>
         <span className="flex items-center gap-1.5 rounded-full bg-white/70 px-2.5 py-1 text-xs font-medium text-emerald-700">
           <CheckCircle2 className="size-3.5" />
-          নিশ্চিত ও নিরীক্ষযোগ্য
+          {t("secured")}
         </span>
       </div>
     </div>

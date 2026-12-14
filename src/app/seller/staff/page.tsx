@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { resolveSellerProfile } from "@/lib/seller-context";
@@ -5,12 +6,16 @@ import { SellerStaffCreateForm } from "@/components/seller/seller-staff-create-f
 import { SellerStaffPermissionsForm } from "@/components/seller/seller-staff-permissions-form";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Staff Management" };
+export async function generateMetadata() {
+  const t = await getTranslations("SellerStaff");
+  return { title: t("title") };
+}
 
 export default async function SellerStaffPage() {
   // মালিক-নির্ভর: layout already guards seller profile; here we just load staff.
   // We resolve seller profile via auth in a minimal way by querying staffSellerId null users? Instead, load by current seller.
   // Simpler: load staff where staffSellerId matches the seller profile of the session user.
+  const t = await getTranslations("SellerStaff");
   const session = await auth();
   if (!session?.user?.id) {
     // layout handles redirect; fallback
@@ -28,19 +33,24 @@ export default async function SellerStaffPage() {
     });
     return (
       <div className="space-y-8">
-        <h1 className="text-2xl font-bold">স্টাফ ম্যানেজমেন্ট</h1>
-        <p className="text-sm text-muted-foreground">আপনি এই শপের স্টাফ — স্টাফ তালিকা দেখা যাচ্ছে (শুধু মালিক এডিট করতে পারবে)।</p>
+        <h1 className="text-2xl font-bold">{t("title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("staffNotice")}</p>
         <div className="space-y-4">
-          <h2 className="text-lg font-semibold">স্টাফ অ্যাকাউন্ট</h2>
+          <h2 className="text-lg font-semibold">{t("accounts")}</h2>
           {staffList.length === 0 ? (
-            <p className="text-sm text-muted-foreground">এখনো কোনো স্টাফ অ্যাকাউন্ট নেই</p>
+            <p className="text-sm text-muted-foreground">{t("noStaff")}</p>
           ) : (
             staffList.map((staff) => (
               <div key={staff.id} className="rounded-xl border p-4">
                 <p className="font-medium">{staff.name}</p>
                 <p className="text-xs text-muted-foreground">{staff.email}</p>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  পারমিশন: {Array.isArray(staff.permissions) && staff.permissions.length ? (staff.permissions as string[]).join(", ") : "কোনোটি নয়"}
+                  {t("permissions", {
+                    value:
+                      Array.isArray(staff.permissions) && staff.permissions.length
+                        ? (staff.permissions as string[]).join(", ")
+                        : t("none"),
+                  })}
                 </p>
               </div>
             ))
@@ -58,14 +68,14 @@ export default async function SellerStaffPage() {
 
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-bold">স্টাফ ম্যানেজমেন্ট</h1>
+      <h1 className="text-2xl font-bold">{t("title")}</h1>
 
       <SellerStaffCreateForm />
 
       <div className="space-y-4">
-        <h2 className="text-lg font-semibold">স্টাফ অ্যাকাউন্ট</h2>
+        <h2 className="text-lg font-semibold">{t("accounts")}</h2>
         {staffList.length === 0 ? (
-          <p className="text-sm text-muted-foreground">এখনো কোনো স্টাফ অ্যাকাউন্ট নেই</p>
+          <p className="text-sm text-muted-foreground">{t("noStaff")}</p>
         ) : (
           staffList.map((staff) => <SellerStaffPermissionsForm key={staff.id} staff={staff} />)
         )}

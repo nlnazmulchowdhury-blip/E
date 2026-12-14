@@ -1,7 +1,10 @@
 // সেলার ম CDT Marketing পেজের স্কেলেটন — ক্যাম্পেইন Creation, Performance কার্ড, এবং Campaign Table skeleton।
-export default function SellerMarketingLoading() {
+import { getTranslations } from "next-intl/server";
+
+export default async function SellerMarketingLoading() {
+  const t = await getTranslations("SellerCommon");
   return (
-    <div className="space-y-8 animate-pulse" role="status" aria-busy="true" aria-label="লোড হচ্ছে">
+    <div className="space-y-8 animate-pulse" role="status" aria-busy="true" aria-label={t("loading")}>
       <div className="mb-4 h-8 w-48 rounded-md bg-muted" />
 
       <div className="mb-6 flex items-center justify-between">

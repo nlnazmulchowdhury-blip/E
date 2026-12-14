@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { ShoppingCart } from "lucide-react";
 import { auth } from "@/auth";
 import { getCart } from "@/lib/data";
@@ -11,12 +12,16 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "কার্ট" };
+export async function generateMetadata() {
+  const t = await getTranslations("Cart");
+  return { title: t("title") };
+}
 
 export default async function CartPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
 
+  const t = await getTranslations("Cart");
   const items = await getCart(session.user.id);
   const subtotal = items.reduce((sum, item) => {
     const unitPrice =
@@ -30,12 +35,10 @@ export default async function CartPage() {
     return (
       <div className="mx-auto flex max-w-7xl flex-col items-center gap-4 px-4 py-20 text-center">
         <ShoppingCart className="size-16 text-muted-foreground" />
-        <h1 className="text-2xl font-bold">আপনার কার্ট খালি</h1>
-        <p className="text-sm text-muted-foreground">
-          পছন্দের প্রোডাক্ট কার্টে যোগ করে শপিং শুরু করুন
-        </p>
+        <h1 className="text-2xl font-bold">{t("empty")}</h1>
+        <p className="text-sm text-muted-foreground">{t("emptyHint")}</p>
         <Button asChild>
-          <Link href="/categories">শপিং শুরু করুন</Link>
+          <Link href="/categories">{t("startShopping")}</Link>
         </Button>
       </div>
     );
@@ -43,7 +46,7 @@ export default async function CartPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10">
-      <h1 className="mb-8 text-2xl font-bold">শপিং কার্ট</h1>
+      <h1 className="mb-8 text-2xl font-bold">{t("title")}</h1>
       <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
         <div className="space-y-4">
           {items.map((item) => {
@@ -80,9 +83,9 @@ export default async function CartPage() {
                     </Link>
                     {(item.color || item.size) && (
                       <p className="text-xs text-muted-foreground">
-                        {item.color ? `কালার: ${item.color}` : ""}
+                        {item.color ? t("color", { value: item.color }) : ""}
                         {item.color && item.size ? " • " : ""}
-                        {item.size ? `সাইজ: ${item.size}` : ""}
+                        {item.size ? t("size", { value: item.size }) : ""}
                       </p>
                     )}
                     <p className="mt-1 text-sm font-semibold text-price">
@@ -107,7 +110,7 @@ export default async function CartPage() {
                   </div>
                   {stock < item.quantity && (
                     <p className="text-xs text-destructive">
-                      স্টকে মাত্র {stock}টি আছে
+                      {t("onlyStock", { count: stock })}
                     </p>
                   )}
                 </div>
@@ -119,26 +122,26 @@ export default async function CartPage() {
         <div>
           <Card className="sticky top-32">
             <CardHeader>
-              <CardTitle>অর্ডার সামারি</CardTitle>
+              <CardTitle>{t("summary")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
               <div className="flex justify-between">
-                <span className="text-muted-foreground">সাবটোটাল</span>
+                <span className="text-muted-foreground">{t("subtotal")}</span>
                 <span className="font-medium">{formatBDT(subtotal)}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">ডেলিভারি চার্জ</span>
-                <span className="font-medium">চেকআউটে নির্ধারিত হবে</span>
+                <span className="text-muted-foreground">{t("deliveryCharge")}</span>
+                <span className="font-medium">{t("atCheckout")}</span>
               </div>
               <div className="flex justify-between border-t pt-3 text-base">
-                <span className="font-semibold">মোট</span>
+                <span className="font-semibold">{t("total")}</span>
                 <span className="font-bold text-price">{formatBDT(subtotal)}</span>
               </div>
               <Button asChild size="lg" className="w-full">
-                <Link href="/checkout">চেকআউট করুন</Link>
+                <Link href="/checkout">{t("checkout")}</Link>
               </Button>
               <Button asChild variant="ghost" className="w-full">
-                <Link href="/categories">আরও শপিং করুন</Link>
+                <Link href="/categories">{t("keepShopping")}</Link>
               </Button>
             </CardContent>
           </Card>

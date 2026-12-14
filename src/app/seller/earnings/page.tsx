@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faArrowsRotate,
@@ -10,39 +11,33 @@ import {
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { resolveSellerProfile } from "@/lib/seller-context";
-import { formatBDT, formatDate } from "@/lib/format";
+import { formatBDT, formatDate, dateLocaleFor } from "@/lib/format";
 import { WithdrawalForm } from "@/components/seller/withdrawal-form";
-import { EarningsDateFilter } from "@/components/seller/earnings-date-filter";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { readVerifiedHistory } from "@/lib/payment-otp";
 import { cn } from "cn";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "আয় ও ওয়ালেট" };
+export async function generateMetadata() {
+  const t = await getTranslations("SellerEarnings");
+  return { title: t("title") };
+}
 
 // ৳ চিহ্নটির রেখা পরের অঙ্কের গায়ে লেগে যায় — সরু স্পেস দিলে সংখ্যাটা পরিষ্কার দেখায়
 const money = (value: number) => formatBDT(value).replace("৳", "৳\u2009");
 
 const DAY_MS = 86_400_000;
 
-const WD_STATUS_LABELS: Record<string, string> = {
-  PENDING: "অনুমোদন অপেক্ষায়",
-  APPROVED: "অনুমোদিত",
-  PAID: "পরিশোধিত",
-  REJECTED: "বাতিল",
-};
 
-const METHOD_LABELS: Record<string, string> = {
-  BKASH: "বিকাশ",
-  NAGAD: "নগদ",
-  ROCKET: "রকেট",
-  UPAY: "উপায়",
-  BANK: "ব্যাংক",
-};
 
-const dayFmt = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short" });
-const dateFmt = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-const monthFmt = new Intl.DateTimeFormat("en-GB", { month: "short" });
+function dateFormatters(locale: string) {
+  return {
+    day: new Intl.DateTimeFormat(locale, { day: "2-digit", month: "short" }),
+    date: new Intl.DateTimeFormat(locale, { day: "2-digit", month: "short", year: "numeric" }),
+    month: new Intl.DateTimeFormat(locale, { month: "short" }),
+  };
+}
 
 type Row = { amount: number; createdAt: Date };
 type Point = { label: string; value: number };
@@ -62,7 +57,8 @@ function compactMoney(value: number) {
 }
 
 /** সময়সীমাকে কয়েকটি ভাগে ভাগ করে প্রতিটি ভাগের কমিশন যোগ করা হয় */
-function buildRangePoints(rows: Row[], start: Date, end: Date): Point[] {
+function buildRangePoints(rows: Row[], start: Date, end: Date, locale = "bn-BD"): Point[] {
+  const { day: dayFmt, month: monthFmt } = dateFormatters(locale);
   const dayCount = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / DAY_MS));
   const buckets: { start: number; end: number; label: string }[] = [];
 
@@ -116,37 +112,76 @@ function buildRangePoints(rows: Row[], start: Date, end: Date): Point[] {
   return buckets.map((bucket, index) => ({ label: bucket.label, value: values[index] }));
 }
 
-function IncomeChart({ points }: { points: Point[] }) {
+function buildSmoothPath(
+  points: Point[],
+  xAt: (index: number) => number,
+  yAt: (value: number) => number
+) {
+  const n = points.length;
+  if (n === 0) return "";
+  if (n === 1) return `M ${xAt(0).toFixed(2)} ${yAt(points[0].value).toFixed(2)}`;
+  let d = `M ${xAt(0).toFixed(2)} ${yAt(points[0].value).toFixed(2)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const x0 = xAt(Math.max(0, i - 1));
+    const y0 = yAt(points[Math.max(0, i - 1)].value);
+    const x1 = xAt(i);
+    const y1 = yAt(points[i].value);
+    const x2 = xAt(i + 1);
+    const y2 = yAt(points[i + 1].value);
+    const x3 = xAt(Math.min(n - 1, i + 2));
+    const y3 = yAt(points[Math.min(n - 1, i + 2)].value);
+    const cp1x = x1 + (x2 - x0) / 6;
+    const cp1y = y1 + (y2 - y0) / 6;
+    const cp2x = x2 - (x3 - x1) / 6;
+    const cp2y = y2 - (y3 - y1) / 6;
+    d += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+  }
+  return d;
+}
+
+function IncomeChart({
+  incomePoints,
+  withdrawalPoints,
+  label,
+}: {
+  incomePoints: Point[];
+  withdrawalPoints: Point[];
+  label: string;
+}) {
   const W = 760;
   const H = 280;
-  const pad = { top: 30, right: 20, bottom: 34, left: 58 };
+  const pad = { top: 18, right: 20, bottom: 34, left: 46 };
   const plotW = W - pad.left - pad.right;
   const plotH = H - pad.top - pad.bottom;
-  const max = niceMax(Math.max(0, ...points.map((point) => point.value)));
+  const points = incomePoints;
+  const maxRaw = Math.max(
+    0,
+    ...incomePoints.map((p) => p.value),
+    ...withdrawalPoints.map((p) => p.value)
+  );
+  const max = niceMax(maxRaw);
   const baseline = pad.top + plotH;
 
   const xAt = (index: number) =>
     pad.left + (points.length <= 1 ? plotW / 2 : (index * plotW) / (points.length - 1));
   const yAt = (value: number) => pad.top + (1 - value / max) * plotH;
 
-  const line = points
-    .map((point, index) => `${index === 0 ? "M" : "L"} ${xAt(index).toFixed(2)} ${yAt(point.value).toFixed(2)}`)
-    .join(" ");
-  const area = `${line} L ${xAt(points.length - 1).toFixed(2)} ${baseline} L ${xAt(0).toFixed(2)} ${baseline} Z`;
+  const incomeLine = buildSmoothPath(incomePoints, xAt, yAt);
+  const incomeArea = `${incomeLine} L ${xAt(incomePoints.length - 1).toFixed(2)} ${baseline} L ${xAt(0).toFixed(2)} ${baseline} Z`;
+  const withdrawalLine = buildSmoothPath(withdrawalPoints, xAt, yAt);
 
   const labelStep = Math.ceil(points.length / 7);
-  const lastIndex = points.length - 1;
-  const lastText = compactMoney(points[lastIndex].value);
-  const pillWidth = lastText.length * 8 + 18;
-  const pillX = Math.min(xAt(lastIndex) - pillWidth / 2, W - pad.right - pillWidth);
-  const pillY = Math.max(yAt(points[lastIndex].value) - 34, 4);
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="h-64 w-full" role="img" aria-label="আয়ের গ্রাফ">
-      <title>আয়ের গ্রাফ</title>
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-64 w-full" role="img" aria-label={label}>
+      <title>{label}</title>
       <defs>
         <linearGradient id="income-area-fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#f5a623" stopOpacity="0.32" />
+          <stop offset="0%" stopColor="#7c3aed" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#7c3aed" stopOpacity="0.02" />
+        </linearGradient>
+        <linearGradient id="withdrawal-area-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#f5a623" stopOpacity="0.22" />
           <stop offset="100%" stopColor="#f5a623" stopOpacity="0.02" />
         </linearGradient>
       </defs>
@@ -161,11 +196,11 @@ function IncomeChart({ points }: { points: Point[] }) {
               y1={y}
               y2={y}
               className="stroke-border"
-              strokeDasharray="3 6"
+              strokeDasharray="4 6"
               strokeWidth="1"
             />
             <text
-              x={pad.left - 10}
+              x={pad.left - 8}
               y={y + 3}
               textAnchor="end"
               className="fill-muted-foreground text-[10px]"
@@ -176,18 +211,28 @@ function IncomeChart({ points }: { points: Point[] }) {
         );
       })}
 
-      <path d={area} fill="url(#income-area-fill)" />
+      <path d={incomeArea} fill="url(#income-area-fill)" />
       <path
-        d={line}
+        d={incomeLine}
         fill="none"
-        stroke="#f5a623"
+        stroke="#7c3aed"
         strokeWidth="2.5"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
 
-      {points.map((point, index) => (
-        <g key={`${point.label}-${index}`}>
+      <path
+        d={withdrawalLine}
+        fill="none"
+        stroke="#f5a623"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeDasharray="6 4"
+      />
+
+      {incomePoints.map((point, index) => (
+        <g key={`i-${point.label}-${index}`}>
           {index % labelStep === 0 && (
             <text
               x={xAt(index)}
@@ -201,8 +246,8 @@ function IncomeChart({ points }: { points: Point[] }) {
           <circle
             cx={xAt(index)}
             cy={yAt(point.value)}
-            r="2.6"
-            fill="#f5a623"
+            r="3"
+            fill="#7c3aed"
             stroke="#ffffff"
             strokeWidth="1.2"
           >
@@ -210,20 +255,6 @@ function IncomeChart({ points }: { points: Point[] }) {
           </circle>
         </g>
       ))}
-
-      {points[lastIndex].value > 0 && (
-        <g>
-          <rect x={pillX} y={pillY} width={pillWidth} height="24" rx="12" fill="#f5a623" />
-          <text
-            x={pillX + pillWidth / 2}
-            y={pillY + 16}
-            textAnchor="middle"
-            className="fill-[#1a2b4a] text-[11px] font-bold"
-          >
-            {lastText}
-          </text>
-        </g>
-      )}
     </svg>
   );
 }
@@ -235,7 +266,7 @@ type Transaction = {
   meta: string;
   amount: number;
   credit: boolean;
-  status: string;
+  statusKey: string;
 };
 
 const isoDay = (date: Date) =>
@@ -255,6 +286,10 @@ export default async function SellerEarningsPage({
 }: {
   searchParams: Promise<{ all?: string; from?: string; to?: string }>;
 }) {
+  const t = await getTranslations("SellerEarnings");
+  const tWd = await getTranslations("WithdrawStatus");
+  const tMethod = await getTranslations("PaymentMethodName");
+  const dateLocale = dateLocaleFor(await getLocale());
   const session = await auth();
   if (!session?.user) redirect("/login");
 
@@ -347,12 +382,18 @@ export default async function SellerEarningsPage({
     createdAt: item.createdAt,
   }));
 
-  const points = buildRangePoints(rows, rangeStart, rangeEnd);
+  const points = buildRangePoints(rows, rangeStart, rangeEnd, dateLocale);
+  const { date: dateFmt } = dateFormatters(dateLocale);
   const inRange = (date: Date) => date >= rangeStart && date <= rangeEnd;
 
   const periodIncome = rows.reduce((sum, row) => sum + row.amount, 0);
   // টেবিলে কমিশন ও উত্তোলন দুটোই দেখানো হয় — গুনতেও দুটোই ধরা হয়
   const rangeWithdrawals = withdrawalList.filter((item) => inRange(item.requestedAt));
+  const withdrawalRows: Row[] = rangeWithdrawals.map((item) => ({
+    amount: Number(item.amount),
+    createdAt: item.requestedAt,
+  }));
+  const withdrawalPoints = buildRangePoints(withdrawalRows, rangeStart, rangeEnd, dateLocale);
   const transactionCount = rows.length + rangeWithdrawals.length;
 
   const balance = Number(profile.balance);
@@ -366,36 +407,37 @@ export default async function SellerEarningsPage({
 
   const stats = [
     {
-      label: "মোট আয়",
+      label: t("totalIncome"),
       value: money(periodIncome),
-      note: "অ্যাকাউন্ট খোলার পরের কমিশন",
+      note: t("totalIncomeNote"),
       icon: faBagShopping,
       tone: "border bg-card",
-      iconTone: "bg-primary/10 text-primary",
+      iconTone: "text-primary",
     },
     {
-      label: "ওয়ালেট ব্যালেন্স",
+      label: t("walletBalance"),
       value: money(balance),
-      note: "উত্তোলনযোগ্য টাকা",
+      note: t("walletBalanceNote"),
       icon: faWallet,
       tone: "border bg-card",
-      iconTone: "bg-primary/10 text-primary",
+      iconTone: "text-primary",
     },
     {
-      label: "উত্তোলন অনুরোধ",
+      label: t("withdrawRequests"),
       value: money(pendingWithdrawalTotal),
-      note: `পেন্ডিং (${pendingWithdrawals.length}টি)`,
+      note: t("pendingCount", { count: pendingWithdrawals.length }),
       icon: faArrowsRotate,
       tone: "border bg-card",
-      iconTone: "bg-primary/10 text-primary",
+      iconTone: "text-primary",
     },
     {
-      label: "মোট লেনদেন",
-      value: `${transactionCount}টি`,
-      note: "অ্যাকাউন্ট খোলার পর",
+      label: t("totalTransactions"),
+      value: t("transactionCount", { count: transactionCount }),
+      note: t("sinceAccount"),
       icon: faChartColumn,
+      useBarChartFill: true,
       tone: "border bg-card",
-      iconTone: "bg-primary/10 text-primary",
+      iconTone: "text-primary",
     },
   ];
 
@@ -404,21 +446,23 @@ export default async function SellerEarningsPage({
       id: `c-${item.id}`,
       date: item.createdAt,
         title: item.orderItem.title,
-        meta: `অর্ডার #${item.orderId.slice(-6).toUpperCase()}`,
+        meta: t("orderMeta", { id: item.orderId.slice(-6).toUpperCase() }),
         amount: Number(item.amount),
         credit: true,
-        status: item.status === "PAID" ? "পরিশোধিত" : "পেন্ডিং",
+        statusKey: item.status === "PAID" ? "PAID" : "PENDING",
       })),
     ...withdrawalList
       .filter((item) => inRange(item.requestedAt))
       .map((item) => ({
       id: `w-${item.id}`,
       date: item.requestedAt,
-      title: `উত্তোলন (${METHOD_LABELS[item.method] ?? item.method})`,
-      meta: `রিকোয়েস্ট #${item.id.slice(-6).toUpperCase()}`,
+      title: t("withdrawalTitle", {
+        method: tMethod.has(item.method) ? tMethod(item.method) : item.method,
+      }),
+      meta: t("requestMeta", { id: item.id.slice(-6).toUpperCase() }),
         amount: Number(item.amount),
         credit: false,
-        status: WD_STATUS_LABELS[item.status] ?? item.status,
+        statusKey: item.status,
       })),
   ].sort((a, b) => b.date.getTime() - a.date.getTime());
 
@@ -442,15 +486,17 @@ export default async function SellerEarningsPage({
       {/* হেডার */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#fbbf24] to-[#f59e0b] text-white shadow-sm">
-            <FontAwesomeIcon icon={faWallet} className="size-6" />
-          </span>
           <div>
-            <h1 className="text-2xl font-bold leading-tight">Income &amp; Wallet</h1>
-            <p className="text-xs text-muted-foreground">{rangeLabel}</p>
+            <h1 className="text-2xl font-bold leading-tight">{t("title")}</h1>
           </div>
         </div>
-        <EarningsDateFilter from={fromValue} to={toValue} minDate={minDay} maxDate={maxDay} />
+        <DateRangePicker
+          from={fromValue}
+          to={toValue}
+          basePath="/seller/earnings"
+          minDate={minDay}
+          maxDate={maxDay}
+        />
       </div>
 
       {/* স্ট্যাট টাইল */}
@@ -464,7 +510,21 @@ export default async function SellerEarningsPage({
                   stat.iconTone
                 )}
               >
-                <FontAwesomeIcon icon={stat.icon} className="size-5" />
+                {stat.useBarChartFill ? (
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="16"
+                    height="16"
+                    fill="currentColor"
+                    viewBox="0 0 16 16"
+                    className="size-5"
+                    aria-hidden="true"
+                  >
+                    <path d="M1 11a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1zm5-4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1zm5-5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1z" />
+                  </svg>
+                ) : (
+                  <FontAwesomeIcon icon={stat.icon} className="size-5" />
+                )}
               </span>
               <div className="min-w-0">
                 <p className="text-xs font-medium text-slate-600">{stat.label}</p>
@@ -482,19 +542,31 @@ export default async function SellerEarningsPage({
         <div className="space-y-6 lg:col-span-2">
           {/* আয়ের গ্রাফ */}
           <section className="rounded-2xl border bg-card p-5">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <FontAwesomeIcon icon={faChartColumn} className="size-4 text-[#f5a623]" />
-                <h2 className="whitespace-nowrap font-semibold">আয়ের গ্রাফ</h2>
+            <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-semibold">{t("incomeChart")}</h2>
               </div>
-              <span className="text-xs text-muted-foreground">{rangeLabel}</span>
             </div>
-            {periodIncome > 0 ? (
-              <IncomeChart points={points} />
+            <div className="mb-3 flex items-center justify-center gap-6 text-xs">
+              <span className="inline-flex items-center gap-2">
+                <span className="size-2.5 rounded-full bg-[#7c3aed]" />
+                {t("totalIncome")}
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <span className="size-2.5 rounded-full bg-[#f5a623]" />
+                {t("withdrawRequests")}
+              </span>
+            </div>
+            {periodIncome > 0 || withdrawalPoints.some((p) => p.value > 0) ? (
+              <IncomeChart
+                incomePoints={points}
+                withdrawalPoints={withdrawalPoints}
+                label={t("incomeChart")}
+              />
             ) : (
               <div className="flex h-64 flex-col items-center justify-center gap-2 rounded-xl bg-muted/40 text-sm text-muted-foreground">
                 <FontAwesomeIcon icon={faChartColumn} className="size-10 opacity-40" />
-                এই সময়ে কোনো আয় নেই
+                {t("noIncome")}
               </div>
             )}
           </section>
@@ -504,38 +576,38 @@ export default async function SellerEarningsPage({
             <div className="flex items-center justify-between gap-3 p-5 pb-3">
               <div className="flex items-center gap-2">
                 <FontAwesomeIcon icon={faArrowsRotate} className="size-4 text-muted-foreground" />
-                <h2 className="whitespace-nowrap font-semibold">সাম্প্রতিক লেনদেন</h2>
+                <h2 className="whitespace-nowrap font-semibold">{t("recentTransactions")}</h2>
               </div>
               {transactions.length > 8 && (
                 <Link
                   href={showAll ? listHref : showMoreHref}
                   className="text-xs font-medium text-[#2563eb] hover:underline"
                 >
-                  {showAll ? "কম দেখুন" : "সবকিছু দেখুন"} →
+                  {showAll ? t("showLess") : t("showAll")} →
                 </Link>
               )}
             </div>
 
             {visibleTransactions.length === 0 ? (
               <p className="px-5 pb-6 text-sm text-muted-foreground">
-                {fromValue ? "এই সময়ে কোনো লেনদেন নেই" : "এখনো কোনো লেনদেন হয়নি"}
+                {fromValue ? t("noTransactionsRange") : t("noTransactions")}
               </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[560px] text-sm">
                   <thead>
                     <tr className="border-y bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                      <th className="px-5 py-2 font-medium">তারিখ</th>
-                      <th className="px-3 py-2 font-medium">বিবরণ</th>
-                      <th className="px-3 py-2 text-right font-medium">পরিমাণ</th>
-                      <th className="px-5 py-2 text-right font-medium">স্ট্যাটাস</th>
+                      <th className="px-5 py-2 font-medium">{t("colDate")}</th>
+                      <th className="px-3 py-2 font-medium">{t("colDetail")}</th>
+                      <th className="px-3 py-2 text-right font-medium">{t("colAmount")}</th>
+                      <th className="px-5 py-2 text-right font-medium">{t("colStatus")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
                     {visibleTransactions.map((item) => (
                       <tr key={item.id}>
                         <td className="whitespace-nowrap px-5 py-3 text-xs text-muted-foreground">
-                          {formatDate(item.date)}
+                          {formatDate(item.date, dateLocale)}
                         </td>
                         <td className="px-3 py-3">
                           <p className="font-medium">{item.title}</p>
@@ -554,14 +626,14 @@ export default async function SellerEarningsPage({
                           <span
                             className={cn(
                               "inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium",
-                              item.status === "পরিশোধিত"
+                              item.statusKey === "PAID"
                                 ? "bg-emerald-50 text-emerald-700"
-                                : item.status === "বাতিল"
+                                : item.statusKey === "REJECTED"
                                   ? "bg-rose-50 text-rose-600"
                                   : "bg-amber-50 text-amber-700"
                             )}
                           >
-                            {item.status}
+                            {tWd.has(item.statusKey) ? tWd(item.statusKey) : item.statusKey}
                           </span>
                         </td>
                       </tr>
@@ -584,12 +656,12 @@ export default async function SellerEarningsPage({
                   <span className="flex size-9 items-center justify-center rounded-xl bg-white/10">
                     <FontAwesomeIcon icon={faWallet} className="size-4" />
                   </span>
-                  <p className="text-sm font-medium">ওয়ালেট ব্যালেন্স</p>
+                  <p className="text-sm font-medium">{t("walletBalance")}</p>
                 </div>
                 <p className="text-3xl font-bold leading-none tracking-tight tabular-nums">
                   {money(balance)}
                 </p>
-                <p className="mt-1 text-[11px] text-white/60">উপলব্ধ ব্যালেন্স</p>
+                <p className="mt-1 text-[11px] text-white/60">{t("availableBalance")}</p>
               </div>
             </div>
           </section>

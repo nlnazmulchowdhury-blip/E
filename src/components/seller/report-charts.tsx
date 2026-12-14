@@ -1,3 +1,7 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+
 export const CHART_COLORS = {
   primary: "#7c3aed",
   violet: "#a855f7",
@@ -284,6 +288,7 @@ export function DonutChart({
   centerValue: string;
   ariaLabel: string;
 }) {
+  const tReports = useTranslations("SellerReports");
   const visible = items.filter((item) => item.value > 0);
   const total = visible.reduce((sum, item) => sum + item.value, 0);
   const radius = 70;
@@ -336,7 +341,7 @@ export function DonutChart({
 
       <ul className="w-full min-w-0 space-y-2 text-xs">
         {items.length === 0 && (
-          <li className="text-muted-foreground">এই সময়ে কোনো তথ্য নেই</li>
+          <li className="text-muted-foreground">{tReports("noData")}</li>
         )}
         {items.map((item, index) => {
           const share = total > 0 ? (item.value / total) * 100 : 0;
@@ -367,10 +372,11 @@ export function HorizontalBars({
   color?: string;
   formatValue?: (value: number) => string;
 }) {
+  const tReports = useTranslations("SellerReports");
   const max = Math.max(1, ...items.map((item) => item.value));
 
   if (items.length === 0) {
-    return <p className="py-8 text-center text-sm text-muted-foreground">এই সময়ে কোনো তথ্য নেই</p>;
+    return <p className="py-8 text-center text-sm text-muted-foreground">{tReports("noData")}</p>;
   }
 
   return (

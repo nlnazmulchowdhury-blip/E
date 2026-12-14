@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { AlertCircle, ArrowRight, Check, ChevronDown, Send } from "lucide-react";
 import { requestWithdrawal, type SellerState } from "@/lib/actions/seller";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,7 @@ function DarkSelect({
   value,
   onChange,
   options,
-  placeholder = "— নির্বাচন করুন —",
+  placeholder,
 }: {
   id: string;
   name: string;
@@ -126,6 +127,8 @@ export function WithdrawalForm({
   bankName?: string | null;
   bankAccountNo?: string | null;
 }) {
+  const t = useTranslations("SellerWithdraw");
+  const tMethod = useTranslations("PaymentMethodName");
   const [state, formAction, pending] = useActionState<SellerState, FormData>(
     requestWithdrawal,
     {}
@@ -135,19 +138,19 @@ export function WithdrawalForm({
   const [account, setAccount] = useState("");
 
   const mobileMethods = [
-    { value: "BKASH", label: "বিকাশ", number: bkashNumber },
-    { value: "NAGAD", label: "নগদ", number: nagadNumber },
-    { value: "ROCKET", label: "রকেট", number: rocketNumber },
-    { value: "UPAY", label: "উপায়", number: upayNumber },
+    { value: "BKASH", label: tMethod("BKASH"), number: bkashNumber },
+    { value: "NAGAD", label: tMethod("NAGAD"), number: nagadNumber },
+    { value: "ROCKET", label: tMethod("ROCKET"), number: rocketNumber },
+    { value: "UPAY", label: tMethod("UPAY"), number: upayNumber },
   ];
 
   const methodOptions: Option[] = [
     ...mobileMethods.map((item) => ({ value: item.value, label: item.label })),
-    { value: "BANK", label: "ব্যাংক ট্রান্সফার" },
+    { value: "BANK", label: t("bankTransfer") },
   ];
 
   const selected = mobileMethods.find((item) => item.value === method);
-  const methodName = method === "BANK" ? "ব্যাংক" : (selected?.label ?? "");
+  const methodName = method === "BANK" ? tMethod("BANK") : (selected?.label ?? "");
 
   // পদ্ধতির সব সেভ করা নম্বর — একাধিক থাকলে যেকোনোটি বাছাই করা যায়
   const savedList = selected ? (numbers?.[selected.value as MobileMethod] ?? []) : [];
@@ -157,14 +160,14 @@ export function WithdrawalForm({
     : (numberOptions[0]?.value ?? "");
   const bankAccount =
     method === "BANK" && bankAccountNo
-      ? `${bankName ?? "ব্যাংক"} — ${bankAccountNo}`
+      ? `${bankName ?? tMethod("BANK")} — ${bankAccountNo}`
       : null;
 
   return (
     <form action={formAction} className="space-y-4">
       <div>
         <Label htmlFor="amount" className="text-xs font-medium text-white/70">
-          উত্তোলনের পরিমাণ <span className="text-[#fcb800]">*</span>
+          {t("amount")} <span className="text-[#fcb800]">*</span>
         </Label>
         <Input
           id="amount"
@@ -173,7 +176,7 @@ export function WithdrawalForm({
           min="100"
           max={balance}
           step="1"
-          placeholder="যেমন: 5000"
+          placeholder={t("amountPlaceholder")}
           value={amount}
           onChange={(event) => setAmount(event.target.value)}
           className="mt-1.5 border-white/15 bg-white/5 text-white placeholder:text-white/35 focus-visible:border-[#fcb800]/70 focus-visible:ring-[#fcb800]/20"
@@ -201,7 +204,7 @@ export function WithdrawalForm({
 
       <div>
         <Label htmlFor="method" className="text-xs font-medium text-white/70">
-          পেমেন্ট পদ্ধতি নির্বাচন করুন <span className="text-[#fcb800]">*</span>
+          {t("selectMethod")} <span className="text-[#fcb800]">*</span>
         </Label>
         <DarkSelect
           id="method"
@@ -212,6 +215,7 @@ export function WithdrawalForm({
             setAccount("");
           }}
           options={methodOptions}
+          placeholder={t("selectPlaceholder")}
         />
         {state.errors?.method && (
           <p className="mt-1 text-xs text-rose-300">{state.errors.method[0]}</p>
@@ -221,7 +225,7 @@ export function WithdrawalForm({
       {method && (
         <div>
           <Label className="text-xs font-medium text-white/70">
-            টাকা পাঠানোর নম্বর <span className="text-[#fcb800]">*</span>
+            {t("number")} <span className="text-[#fcb800]">*</span>
           </Label>
           {bankAccount ? (
             <div className="mt-1.5 flex h-9 items-center justify-between gap-2 rounded-md border border-white/15 bg-white/5 px-3 text-sm">
@@ -235,19 +239,22 @@ export function WithdrawalForm({
               value={chosenAccount}
               onChange={setAccount}
               options={numberOptions}
+              placeholder={t("selectPlaceholder")}
             />
           ) : (
             <div className="mt-1.5 flex items-start gap-2.5 rounded-lg border border-[#fcb800]/25 bg-[#fcb800]/10 p-3">
               <AlertCircle className="mt-0.5 size-4 shrink-0 text-[#fcb800]" />
               <div className="min-w-0 text-xs">
                 <p className="font-semibold text-white">
-                  {method === "BANK" ? "ব্যাংক তথ্য দেওয়া নেই" : `${methodName} নম্বর দেওয়া নেই`}
+                  {method === "BANK"
+                    ? t("noBankInfo")
+                    : t("noNumber", { method: methodName })}
                 </p>
                 <Link
                   href="/seller/payment-methods"
                   className="mt-1 inline-flex items-center gap-1 font-semibold text-[#fcb800] hover:underline"
                 >
-                  পেমেন্ট মেথডে যোগ করুন
+                  {t("addInPayment")}
                   <ArrowRight className="size-3" />
                 </Link>
               </div>
@@ -258,7 +265,7 @@ export function WithdrawalForm({
               href="/seller/payment-methods"
               className="mt-1 inline-block text-[11px] text-[#fcb800] hover:underline"
             >
-              নম্বর পরিবর্তন করুন
+              {t("changeNumber")}
             </Link>
           )}
         </div>
@@ -270,7 +277,7 @@ export function WithdrawalForm({
         className="w-full bg-[#fcb800] font-semibold text-[#1a2b4a] hover:bg-[#f5a623] disabled:bg-white/10 disabled:text-white/45 disabled:opacity-100"
       >
         <Send className="size-4" />
-        {pending ? "জমা হচ্ছে..." : "উত্তোলন অনুরোধ করুন"}
+        {pending ? t("submitting") : t("submit")}
       </Button>
 
       {state.message && !state.errors && (
@@ -280,7 +287,7 @@ export function WithdrawalForm({
       )}
       {balance <= 0 && (
         <p className="text-center text-[11px] text-white/50">
-          ব্যালেন্স না থাকায় এখন অনুরোধ করা যাবে না
+          {t("noBalance")}
         </p>
       )}
     </form>

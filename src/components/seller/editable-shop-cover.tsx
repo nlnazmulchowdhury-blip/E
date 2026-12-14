@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { Store, Upload, Loader2, Calendar, ShieldCheck, MapPin, RefreshCw, MessageCircle } from "lucide-react";
 import { uploadImageFile } from "@/components/shared/image-url-input";
@@ -37,6 +38,7 @@ export function EditableShopCover({
   followerCount?: number;
   joinedYear?: number | null;
 }) {
+  const t = useTranslations("SellerShopForm");
   const router = useRouter();
   const [logoUrl, setLogoUrl] = useState(shop.logoUrl);
   const [bannerUrl, setBannerUrl] = useState(shop.bannerUrl);
@@ -67,15 +69,15 @@ export function EditableShopCover({
 
       const res = await updateShopSettings({}, fd);
       if (res.errors) {
-        setError("সেভ ব্যর্থ হয়েছে");
+        setError(t("coverSaveFailed"));
         return;
       }
       setLogoUrl(nextLogo);
       setBannerUrl(nextBanner);
-      setMessage(res.message ?? "আপডেট হয়েছে");
+      setMessage(res.message ?? t("coverSaved"));
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "আপলোড ব্যর্থ হয়েছে");
+      setError(e instanceof Error ? e.message : t("coverUploadFailed"));
     } finally {
       setUploading(null);
     }
@@ -122,13 +124,13 @@ export function EditableShopCover({
       fd.set("bankAccountNo", shop.bankAccountNo ?? "");
       const res = await updateShopSettings({}, fd);
       if (res.errors) {
-        setError("সেভ ব্যর্থ হয়েছে");
+        setError(t("coverSaveFailed"));
         return;
       }
-      setMessage(res.message ?? "আপডেট হয়েছে");
+      setMessage(res.message ?? t("coverSaved"));
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "সেভ ব্যর্থ হয়েছে");
+      setError(e instanceof Error ? e.message : t("coverSaveFailed"));
     }
   }
 
@@ -150,7 +152,7 @@ export function EditableShopCover({
               ) : (
                 <span className="flex items-center gap-2 rounded-lg bg-white/90 px-3 py-1.5 text-sm font-medium text-foreground">
                   <Upload className="size-4" />
-                  কভার ফটো পরিবর্তন
+                  {t("coverChange")}
                 </span>
               )}
             </span>
@@ -168,7 +170,7 @@ export function EditableShopCover({
                 <span className="text-2xl font-bold text-primary/40">{shop.name}</span>
                 <p className="mt-2 flex items-center justify-center gap-2 text-sm font-medium text-primary">
                   <Upload className="size-4" />
-                  কভার ফটো যোগ করুন
+                  {t("coverAdd")}
                 </p>
               </div>
             )}
@@ -207,7 +209,7 @@ export function EditableShopCover({
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold">{shop.name}</h1>
               {verified && (
-                <svg viewBox="0 0 24 24" className="size-4" aria-label="ভেরিফাইড" role="img">
+                <svg viewBox="0 0 24 24" className="size-4" aria-label={t("verifiedBadge")} role="img">
                   {Array.from({ length: 12 }).map((_, i) => {
                     const a = (i * 30 * Math.PI) / 180;
                     const cx = Number((12 + 8.5 * Math.cos(a)).toFixed(4));
@@ -227,24 +229,24 @@ export function EditableShopCover({
               )}
             </div>
             <div className="mt-1.5 flex items-center gap-2">
-              <span className="text-sm font-semibold text-primary">{followerCount} Followers</span>
+              <span className="text-sm font-semibold text-primary">{t("followers", { count: followerCount })}</span>
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
               <span className="font-medium text-foreground">
-                {(weightedRating / 5 * 100).toFixed(0)}% Seller Ratings
+                {t("sellerRatings", { percent: ((weightedRating / 5) * 100).toFixed(0) })}
               </span>
-              {totalReviews > 0 && <span>{totalReviews} reviews</span>}
+              {totalReviews > 0 && <span>{t("reviewsCount", { count: totalReviews })}</span>}
             </div>
           </div>
           </div>
 
           <div className="flex shrink-0 gap-2">
             <Button type="button" variant="outline" size="sm">
-              Follow
+              {t("follow")}
             </Button>
             <Button type="button" size="sm">
               <MessageCircle className="size-4" />
-              Chat Now
+              {t("chatNow")}
             </Button>
           </div>
         </div>
@@ -254,20 +256,20 @@ export function EditableShopCover({
           {joinedYear && (
             <span className="flex items-center gap-1.5">
               <Calendar className="size-3.5" />
-              Joined {joinedYear}
+              {t("joined", { year: joinedYear })}
             </span>
           )}
           <span className="flex items-center gap-1.5">
             <ShieldCheck className="size-3.5" />
-            Response 95%
+            {t("responseRate", { percent: 95 })}
           </span>
           <span className="flex items-center gap-1.5">
             <MapPin className="size-3.5" />
-            Ships from {shop.address || "Dhaka"}
+            {t("shipsFrom", { place: shop.address || "Dhaka" })}
           </span>
           <span className="flex items-center gap-1.5">
             <RefreshCw className="size-3.5" />
-            7-day return
+            {t("returnDays", { days: 7 })}
           </span>
         </div>
       </div>
@@ -283,7 +285,7 @@ export function EditableShopCover({
           shape={cropTarget === "logo" ? "circle" : "rect"}
           targetWidth={cropTarget === "logo" ? 400 : 1200}
           targetHeight={cropTarget === "logo" ? 400 : 400}
-          title={cropTarget === "logo" ? "লোগো ক্রপ করুন" : "কভার ফটো ক্রপ করুন"}
+          title={cropTarget === "logo" ? t("cropLogo") : t("cropCover")}
           onSave={(url) => {
             handleCropSave(cropTarget, url);
             setCropTarget(null);

@@ -14,9 +14,7 @@ export type CampaignStatus =
 
 export type CampaignTypeOption = {
   value: CampaignType;
-  label: string;
-  description: string;
-  discountLabel: string | null;
+  discountKey: "flashPrice" | "percent" | "amount" | null;
   requiresProduct: boolean;
   isRequest: boolean;
 };
@@ -24,60 +22,38 @@ export type CampaignTypeOption = {
 export const CAMPAIGN_TYPES: CampaignTypeOption[] = [
   {
     value: "FLASH_SALE",
-    label: "Flash Sale",
-    description: "সীমিত সময়ের জন্য দ্রুত বিক্রি বাড়ান",
-    discountLabel: "ফ্ল্যাশ প্রাইস (৳)",
+    discountKey: "flashPrice",
     requiresProduct: true,
     isRequest: false,
   },
   {
     value: "PERCENTAGE_DISCOUNT",
-    label: "Percentage Discount",
-    description: "শতাংশ ছাড় দিয়ে অর্ডার বাড়ান",
-    discountLabel: "ছাড় (%)",
+    discountKey: "percent",
     requiresProduct: true,
     isRequest: false,
   },
   {
     value: "FIXED_AMOUNT_DISCOUNT",
-    label: "Fixed Amount Discount",
-    description: "নির্দিষ্ট টাকা ছাড় দিন",
-    discountLabel: "ছাড় (৳)",
+    discountKey: "amount",
     requiresProduct: true,
     isRequest: false,
   },
   {
     value: "FEATURED_PRODUCT_REQUEST",
-    label: "Featured Product Request",
-    description: "হোমপেজে প্রোডাক্ট ফিচার করার অনুরোধ",
-    discountLabel: null,
+    discountKey: null,
     requiresProduct: true,
     isRequest: true,
   },
   {
     value: "PROMOTIONAL_BANNER_REQUEST",
-    label: "Promotional Banner Request",
-    description: "সাইটে প্রোমোশনাল ব্যানার দেখানোর অনুরোধ",
-    discountLabel: null,
+    discountKey: null,
     requiresProduct: false,
     isRequest: true,
   },
 ];
 
-export const CAMPAIGN_STATUS_LABELS: Record<CampaignStatus, string> = {
-  SCHEDULED: "Scheduled",
-  ACTIVE: "Active",
-  COMPLETED: "Completed",
-  PENDING_APPROVAL: "Pending Approval",
-  REJECTED: "Rejected",
-};
-
 export function campaignTypeOption(type: CampaignType) {
   return CAMPAIGN_TYPES.find((option) => option.value === type) ?? CAMPAIGN_TYPES[0];
-}
-
-export function campaignTypeLabel(type: CampaignType) {
-  return campaignTypeOption(type).label;
 }
 
 export function resolveCampaignStatus(

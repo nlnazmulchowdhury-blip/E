@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useTranslations } from "next-intl";
 import {
   LayoutDashboard,
   Package,
@@ -23,27 +24,28 @@ import {
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
-  { href: "/seller/shop", label: "My Shop", icon: Store },
-  { href: "/seller", label: "Dashboard", icon: LayoutDashboard, exact: true },
-  { href: "/seller/products", label: "Products", icon: Package },
-  { href: "/seller/shipping", label: "Shipping", icon: Truck },
-  { href: "/seller/analytics", label: "Analytics", icon: BarChart3 },
-  { href: "/seller/earnings", label: "Income & Wallet", icon: Wallet },
-  { href: "/seller/payment-methods", label: "Payment Methods", icon: CreditCard },
-  { href: "/seller/customers", label: "Customers", icon: Users },
-  { href: "/seller/marketing", label: "Marketing & Promotion", icon: Megaphone },
-  { href: "/seller/coupons", label: "Coupons & Discounts", icon: Ticket },
-  { href: "/seller/reviews", label: "Reviews & Ratings", icon: Star },
-  { href: "/seller/staff", label: "Staff Management", icon: UserCog },
-  { href: "/seller/reports", label: "Reports", icon: FileText },
-  { href: "/seller/notifications", label: "Notifications", icon: Bell },
-  { href: "/seller/settings", label: "Settings", icon: Settings },
-  { href: "/seller/help", label: "Help & Support", icon: LifeBuoy },
-];
+  { href: "/seller/shop", key: "shop", icon: Store },
+  { href: "/seller", key: "dashboard", icon: LayoutDashboard, exact: true },
+  { href: "/seller/products", key: "products", icon: Package },
+  { href: "/seller/shipping", key: "shipping", icon: Truck },
+  { href: "/seller/analytics", key: "analytics", icon: BarChart3 },
+  { href: "/seller/earnings", key: "earnings", icon: Wallet },
+  { href: "/seller/payment-methods", key: "paymentMethods", icon: CreditCard },
+  { href: "/seller/customers", key: "customers", icon: Users },
+  { href: "/seller/marketing", key: "marketing", icon: Megaphone },
+  { href: "/seller/coupons", key: "coupons", icon: Ticket },
+  { href: "/seller/reviews", key: "reviews", icon: Star },
+  { href: "/seller/staff", key: "staff", icon: UserCog },
+  { href: "/seller/reports", key: "reports", icon: FileText },
+  { href: "/seller/notifications", key: "notifications", icon: Bell },
+  { href: "/seller/settings", key: "settings", icon: Settings },
+  { href: "/seller/help", key: "help", icon: LifeBuoy },
+] as const;
 
 // আইটেমের `exact` ফ্ল্যাগ আগে কেউ পড়ত না — তাই কোন পেজে আছেন বোঝা যেত না,
 // আর মোবাইলে সেলার প্যানেলের কোনো নেভিগেশনই ছিল না
 export function SellerNav({ variant }: { variant: "sidebar" | "mobile" }) {
+  const t = useTranslations("SellerNav");
   const pathname = usePathname();
 
   const isActive = (href: string, exact?: boolean) =>
@@ -52,9 +54,9 @@ export function SellerNav({ variant }: { variant: "sidebar" | "mobile" }) {
   if (variant === "mobile") {
     return (
       <div className="-mx-4 mb-5 overflow-x-auto px-4 md:hidden">
-        <nav className="flex w-max gap-1.5" aria-label="সেলার মেনু">
+        <nav className="flex w-max gap-1.5" aria-label={t("menu")}>
           {NAV_ITEMS.map((item) => {
-            const active = isActive(item.href, item.exact);
+            const active = isActive(item.href, "exact" in item && item.exact);
             return (
               <Link
                 key={item.href}
@@ -68,7 +70,7 @@ export function SellerNav({ variant }: { variant: "sidebar" | "mobile" }) {
                 )}
               >
                 <item.icon className="size-3.5" />
-                {item.label}
+                {t(item.key)}
               </Link>
             );
           })}
@@ -78,9 +80,9 @@ export function SellerNav({ variant }: { variant: "sidebar" | "mobile" }) {
   }
 
   return (
-    <nav className="sticky top-32 space-y-1" aria-label="সেলার মেনু">
+    <nav className="sticky top-32 space-y-1" aria-label={t("menu")}>
       {NAV_ITEMS.map((item) => {
-        const active = isActive(item.href, item.exact);
+        const active = isActive(item.href, "exact" in item && item.exact);
         return (
           <Link
             key={item.href}
@@ -94,7 +96,7 @@ export function SellerNav({ variant }: { variant: "sidebar" | "mobile" }) {
             )}
           >
             <item.icon className="size-4" />
-            {item.label}
+            {t(item.key)}
           </Link>
         );
       })}
@@ -102,7 +104,7 @@ export function SellerNav({ variant }: { variant: "sidebar" | "mobile" }) {
         href="/"
         className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-primary/5 hover:text-foreground"
       >
-        ← সাইটে ফিরুন
+        {t("backToSite")}
       </Link>
     </nav>
   );

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { getLocale, getTranslations } from "next-intl/server";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -15,17 +16,16 @@ import {
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { resolveSellerProfile } from "@/lib/seller-context";
-import { formatBDT, formatDate } from "@/lib/format";
+import { formatBDT, formatDate, dateLocaleFor } from "@/lib/format";
 import { getSellerShippingMeta } from "@/lib/seller-shipping";
 import {
   SHIPMENT_STATUSES,
-  SHIPMENT_STATUS_LABELS,
   courierLabel,
   isTerminalShipmentStatus,
   type ShipmentStatus,
 } from "@/lib/shipping";
 import { getDeliveryCouriers } from "@/lib/delivery-couriers";
-import { sellerNextStatuses, TRANSITION_LABELS } from "@/lib/order-status";
+import { sellerNextStatuses } from "@/lib/order-status";
 import { updateOrderStatusAction } from "@/lib/actions/orders";
 import { CancelOrderButton } from "@/components/seller/cancel-order-button";
 import {
@@ -47,7 +47,10 @@ import {
 } from "@/components/ui/table";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Shipping" };
+export async function generateMetadata() {
+  const t = await getTranslations("SellerShipping");
+  return { title: t("title") };
+}
 
 function statusVariant(status: string): "default" | "secondary" | "destructive" | "outline" {
   if (status === "DELIVERED") return "outline";
@@ -145,11 +148,17 @@ export default async function SellerShippingPage({
     currentPage * pageSize
   );
 
+  const t = await getTranslations("SellerShipping");
+  const tSeller = await getTranslations("Seller");
+  const tShipment = await getTranslations("ShipmentStatus");
+  const tAction = await getTranslations("OrderAction");
+  const dateLocale = dateLocaleFor(await getLocale());
+
   const statusFilters: { key: string; label: string; count: number }[] = [
-    { key: "all", label: "সব", count: dateFilteredShipments.length },
+    { key: "all", label: t("all"), count: dateFilteredShipments.length },
     ...SHIPMENT_STATUSES.map((status) => ({
       key: status,
-      label: SHIPMENT_STATUS_LABELS[status],
+      label: tShipment(status),
       count: dateFilteredShipments.filter((order) => order.shipment?.status === status).length,
     })),
   ];
@@ -187,18 +196,24 @@ export default async function SellerShippingPage({
     .slice(0, 40);
 
   const stats = [
-    { label: "সক্রিয় শিপমেন্ট", value: activeShipments.length, icon: Truck },
-    { label: "ট্রানজিটে", value: inTransit.length, icon: Clock3 },
-    { label: "ডেলিভারড", value: delivered.length, icon: CheckCircle2 },
-    { label: "ব্যর্থ ডেলিভারি", value: failed.length, icon: AlertTriangle },
-    { label: "মোট শিপিং খরচ", value: formatBDT(totalCost), icon: Wallet },
+    { label: t("statActive"), value: activeShipments.length, icon: Truck },
+    { label: t("statInTransit"), value: inTransit.length, icon: Clock3 },
+    { label: t("statDelivered"), value: delivered.length, icon: CheckCircle2 },
+    { label: t("statFailed"), value: failed.length, icon: AlertTriangle },
+    { label: t("statCost"), value: formatBDT(totalCost), icon: Wallet },
   ];
 
   return (
     <div className="space-y-6">
       <div className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-          <h1 className="text-2xl font-bold">Shipping</h1>
+          <h1 className="text-2xl font-bold">{t("title")}</h1>
+          <Button asChild size="sm" variant="outline">
+            <Link href="/seller/shipping/labels">
+              <Printer className="size-3.5" />
+              {t("bulkLabels")}
+            </Link>
+          </Button>
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             <ShippingStatusFilter
               options={statusFilters.map((filter) => ({
@@ -230,13 +245,11 @@ export default async function SellerShippingPage({
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Truck className="size-5 text-primary" />
-            <h2 className="font-semibold">Shipments</h2>
+            <h2 className="font-semibold">{t("shipments")}</h2>
           </div>
           <span className="text-xs text-muted-foreground">
-            {filteredShipments.length}টি শিপমেন্ট
-            {activeStatus
-              ? ` — ${SHIPMENT_STATUS_LABELS[activeStatus]}`
-              : ""}
+            {t("shipmentCount", { count: filteredShipments.length })}
+            {activeStatus ? ` — ${tShipment(activeStatus as ShipmentStatus)}` : ""}
           </span>
         </div>
 
@@ -257,10 +270,10 @@ export default async function SellerShippingPage({
             <p className="rounded-xl border bg-card px-4 py-10 text-center text-muted-foreground">
               <Truck className="mx-auto mb-2 size-8 opacity-40" />
               {shipments.length === 0
-                ? "এখনো কোনো শিপমেন্ট নেই"
+                ? t("emptyAll")
                 : dateFilteredShipments.length === 0
-                  ? "এই তারিখ পরিসরে কোনো শিপমেন্ট নেই"
-                  : "এই অবস্থায় কোনো শিপমেন্ট নেই"}
+                  ? t("emptyDate")
+                  : t("emptyStatus")}
             </p>
           )}
           {pagedShipments.map((order) => {
@@ -272,7 +285,7 @@ export default async function SellerShippingPage({
                   <div className="min-w-0 w-full space-y-1 lg:w-auto lg:max-w-60">
                     <p className="break-all font-medium">{order.orderNumber}</p>
                     <p className="break-words text-xs text-muted-foreground">
-                      {order.parent?.shippingName ?? order.user?.name ?? "কাস্টমার"}
+                      {order.parent?.shippingName ?? order.user?.name ?? tSeller("customer")}
                     </p>
                     {order.parent?.shippingAddress && (
                       <p className="flex items-start gap-1 text-[11px] text-muted-foreground">
@@ -284,11 +297,11 @@ export default async function SellerShippingPage({
 
                   <div className="grid min-w-0 flex-1 grid-cols-1 gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
                     <div className="min-w-0">
-                      <p className="text-[11px] text-muted-foreground">কুরিয়ার</p>
+                      <p className="text-[11px] text-muted-foreground">{t("courier")}</p>
                       <p className="truncate">{courierLabel(shipment.partner, couriers)}</p>
                     </div>
                     <div className="min-w-0">
-                      <p className="text-[11px] text-muted-foreground">ট্র্যাকিং নম্বর</p>
+                      <p className="text-[11px] text-muted-foreground">{t("trackingNumber")}</p>
                       {shipment.trackingCode ? (
                         <p className="break-all font-mono text-xs">{shipment.trackingCode}</p>
                       ) : (
@@ -296,20 +309,21 @@ export default async function SellerShippingPage({
                       )}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-[11px] text-muted-foreground">ডেলিভারি অবস্থা</p>
+                      <p className="text-[11px] text-muted-foreground">{t("deliveryStatus")}</p>
                       <Badge variant={statusVariant(shipment.status)}>
-                        {SHIPMENT_STATUS_LABELS[shipment.status as ShipmentStatus] ??
-                          shipment.status}
+                        {tShipment.has(shipment.status as ShipmentStatus)
+                          ? tShipment(shipment.status as ShipmentStatus)
+                          : shipment.status}
                       </Badge>
                       {shipmentMeta?.labelGeneratedAt && (
                         <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
                           <Printer className="size-3" />
-                          লেবেল তৈরি হয়েছে
+                          {t("labelCreated")}
                         </p>
                       )}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-[11px] text-muted-foreground">শিপিং খরচ</p>
+                      <p className="text-[11px] text-muted-foreground">{t("shippingCost")}</p>
                       <p className="font-semibold">{formatBDT(shipmentMeta?.cost ?? 0)}</p>
                     </div>
                   </div>
@@ -318,14 +332,14 @@ export default async function SellerShippingPage({
                     <Button asChild size="sm" variant="ghost">
                       <Link href={`/seller/shipping/track/${order.id}`}>
                         <MapPin className="size-3.5" />
-                        ট্র্যাকিং
+                        {t("tracking")}
                       </Link>
                     </Button>
 
                     <form action={generateShippingLabel.bind(null, order.id)}>
                       <Button type="submit" size="sm" variant="outline">
                         <Printer className="size-3.5" />
-                        লেবেল
+                        {t("label")}
                       </Button>
                     </form>
 
@@ -334,7 +348,7 @@ export default async function SellerShippingPage({
                       <form action={refreshShipmentTracking.bind(null, order.id)}>
                         <Button type="submit" size="sm" variant="outline">
                           <RefreshCw className="size-3.5" />
-                          কুরিয়ার আপডেট
+                          {t("refreshCourier")}
                         </Button>
                       </form>
                     )}
@@ -343,7 +357,7 @@ export default async function SellerShippingPage({
                     {sellerNextStatuses(order.status).includes("CONFIRMED") && (
                       <form action={updateOrderStatusAction.bind(null, order.id, "CONFIRMED")}>
                         <Button type="submit" size="sm" variant="default">
-                          {TRANSITION_LABELS.CONFIRMED}
+                          {tAction("CONFIRMED")}
                         </Button>
                       </form>
                     )}
@@ -360,7 +374,7 @@ export default async function SellerShippingPage({
                           name="partner"
                           defaultValue={shipment.partner ?? ""}
                           className="h-8 rounded-md border border-input bg-transparent px-2 text-xs"
-                          aria-label="ডেলিভারি প্লাটফর্ম"
+                          aria-label={t("courierPlatform")}
                         >
                           {shipment.partner &&
                             !activeCouriers.some(
@@ -377,19 +391,19 @@ export default async function SellerShippingPage({
                           ))}
                         </select>
                         <Button type="submit" size="sm" variant="outline">
-                          কুরিয়ার বদলান
+                          {t("changeCourier")}
                         </Button>
                       </form>
                     )}
 
                     {shipment.status === "RETURNED" && (
                       <p className="text-[11px] text-muted-foreground">
-                        প্যাকেজ ফেরত এসেছে। নতুন করে পাঠাতে হবে।
+                        {t("returnedNote")}
                       </p>
                     )}
 
                     <Button asChild variant="ghost" size="sm">
-                      <Link href={`/seller/shipping/${order.id}`}>ডিটেইল</Link>
+                      <Link href={`/seller/shipping/${order.id}`}>{t("detail")}</Link>
                     </Button>
                   </div>
                 </div>
@@ -412,7 +426,7 @@ export default async function SellerShippingPage({
                 }).toString()}`}
                 className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted"
               >
-                আগে
+                {t("previous")}
               </Link>
             )}
             <span className="text-sm text-muted-foreground">
@@ -430,7 +444,7 @@ export default async function SellerShippingPage({
                 }).toString()}`}
                 className="rounded-md border px-3 py-1.5 text-sm hover:bg-muted"
               >
-                পরে
+                {t("next")}
               </Link>
             )}
           </div>
@@ -440,22 +454,22 @@ export default async function SellerShippingPage({
       <section>
         <div className="mb-3 flex items-center gap-2">
           <History className="size-5 text-primary" />
-          <h2 className="font-semibold">Delivery History</h2>
+          <h2 className="font-semibold">{t("history")}</h2>
         </div>
 
         {history.length === 0 ? (
           <p className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
-            শিপমেন্ট তৈরি বা স্ট্যাটাস আপডেট করলে ডেলিভারি হিস্ট্রি এখানে দেখা যাবে
+            {t("historyEmpty")}
           </p>
         ) : (
           <div className="overflow-x-auto rounded-xl border bg-card">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Order</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Note</TableHead>
-                  <TableHead className="text-right">সময়</TableHead>
+                  <TableHead>{t("colOrder")}</TableHead>
+                  <TableHead>{t("colStatus")}</TableHead>
+                  <TableHead>{t("colNote")}</TableHead>
+                  <TableHead className="text-right">{t("colTime")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -464,15 +478,16 @@ export default async function SellerShippingPage({
                     <TableCell className="font-medium">{entry.orderNumber}</TableCell>
                     <TableCell>
                       <Badge variant={statusVariant(entry.status)}>
-                        {SHIPMENT_STATUS_LABELS[entry.status as ShipmentStatus] ??
-                          entry.status}
+                        {tShipment.has(entry.status as ShipmentStatus)
+                          ? tShipment(entry.status as ShipmentStatus)
+                          : entry.status}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       {entry.note || "—"}
                     </TableCell>
                     <TableCell className="text-right text-xs text-muted-foreground">
-                      {formatDate(entry.at)}
+                      {formatDate(entry.at, dateLocale)}
                     </TableCell>
                   </TableRow>
                 ))}
