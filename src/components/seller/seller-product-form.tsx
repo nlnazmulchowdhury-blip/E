@@ -127,9 +127,7 @@ export function SellerProductForm({
       values.title.trim().length < 3 ||
       !values.categoryId ||
       !values.price ||
-      !values.compareAtPrice ||
       !values.stock ||
-      !values.weight ||
       values.description.trim().length < 10 ||
       !values.imageUrls.trim();
     if (invalid) {
@@ -360,7 +358,7 @@ export function SellerProductForm({
             value={values.compareAtPrice}
             onChange={(e) => setValues((prev) => ({ ...prev, compareAtPrice: e.target.value }))}
             placeholder={t("comparePlaceholder")}
-            aria-invalid={!!state.errors?.compareAtPrice || (submitted && !values.compareAtPrice)}
+            aria-invalid={!!state.errors?.compareAtPrice}
           />
         </div>
         <div className="space-y-2">
@@ -395,7 +393,7 @@ export function SellerProductForm({
             value={values.weight}
             onChange={(e) => setValues((prev) => ({ ...prev, weight: e.target.value }))}
             placeholder={t("weightPlaceholder")}
-            aria-invalid={!!state.errors?.weight || (submitted && !values.weight)}
+            aria-invalid={!!state.errors?.weight}
           />
         </div>
       </div>

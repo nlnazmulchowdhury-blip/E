@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { formatBDT } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { uploadImageFile } from "@/lib/upload-image";
 
 export type ProductPreviewValues = {
   title: string;
@@ -113,20 +114,18 @@ export function ProductPreview({
     if (!files || files.length === 0) return;
     setUploading(true);
     setUploadError(null);
+    const urls: string[] = [];
     try {
-      const urls: string[] = [];
       for (const file of Array.from(files)) {
-        const fd = new FormData();
-        fd.append("file", file);
-        const res = await fetch("/api/upload", { method: "POST", body: fd });
-        const data = (await res.json()) as { url?: string; error?: string };
-        if (!res.ok || !data.url) throw new Error(data.error ?? t("uploadFailed"));
-        urls.push(data.url);
+        urls.push(await uploadImageFile(file, undefined, "products"));
       }
-      onChange({ imageUrls: [...values.imageUrls, ...urls] });
     } catch (e) {
       setUploadError(e instanceof Error ? e.message : t("uploadFailed"));
     } finally {
+      // আগের ছবিগুলো সফল হলে সেগুলো যেন হারিয়ে না যায়
+      if (urls.length > 0) {
+        onChange({ imageUrls: [...values.imageUrls, ...urls] });
+      }
       setUploading(false);
     }
   }

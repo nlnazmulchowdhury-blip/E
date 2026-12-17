@@ -2,6 +2,29 @@ import { prisma } from "@/lib/prisma";
 
 export type AnalyticsRange = "today" | "7d" | "30d" | "90d" | "12w" | "12m" | "5y" | "custom";
 
+export type AnalyticsGranularity = "daily" | "weekly" | "monthly" | "yearly";
+
+export const ANALYTICS_GRANULARITIES: { value: AnalyticsGranularity }[] = [
+  { value: "daily" },
+  { value: "weekly" },
+  { value: "monthly" },
+  { value: "yearly" },
+];
+
+/** রেঞ্জ অনুযায়ী ডিফল্ট বাকেট: ছোট রেঞ্জে দৈনিক, বড় রেঞ্জে সাপ্তাহিক/মাসিক/বার্ষিক */
+export function defaultGranularity(range: AnalyticsRange): AnalyticsGranularity {
+  if (range === "12w") return "weekly";
+  if (range === "12m") return "monthly";
+  if (range === "5y") return "yearly";
+  return "daily";
+}
+
+export function parseAnalyticsGranularity(value: string | undefined, range: AnalyticsRange): AnalyticsGranularity {
+  return ANALYTICS_GRANULARITIES.some((g) => g.value === value)
+    ? (value as AnalyticsGranularity)
+    : defaultGranularity(range);
+}
+
 export const ANALYTICS_RANGES: { value: AnalyticsRange }[] = [
   { value: "today" },
   { value: "7d" },
@@ -73,6 +96,7 @@ export type OrderStatusFull = {
 
 export type SellerAnalytics = {
   range: AnalyticsRange;
+  granularity: AnalyticsGranularity;
   rangeLabel: string;
   periodLabel: string;
   grossSales: number;
@@ -109,6 +133,18 @@ export type SellerAnalytics = {
   sellerEarnings: number;
   refundAmount: number;
   deliveryCharges: number;
+  // Earnings / wallet analytics
+  netEarnings: number;
+  prevEarnings: number;
+  withdrawableBalance: number;
+  pendingWithdrawals: number;
+  prevProductsSold: number;
+  orderCompletionRate: number;
+  repeatCustomers: number;
+  repeatPurchaseRate: number;
+  revenueProducts: BestSellingProduct[];
+  lowProducts: BestSellingProduct[];
+  courierDelivery: { partner: string; total: number; delivered: number; successRate: number }[];
   // Seller analytics
   totalSellers: number;
   activeSellers: number;
@@ -303,20 +339,106 @@ function buildCustomBuckets(from: string, to: string, locale = "bn-BD"): Bucket[
   return buckets;
 }
 
+function buildGranularityBuckets(
+  start: Date,
+  end: Date,
+  granularity: AnalyticsGranularity,
+  locale: string,
+  fallback: Bucket[]
+): Bucket[] {
+  if (granularity === "daily") {
+    // এক দিনের কম সময় (Today) — আগের ৪ ঘণ্টার বাকেটই রাখা হয়
+    const spanDays = Math.ceil((end.getTime() - start.getTime()) / DAY_MS);
+    if (spanDays <= 1) return fallback;
+    const buckets: Bucket[] = [];
+    let cursor = start;
+    while (cursor < end) {
+      const next = addDays(cursor, 1);
+      buckets.push({
+        start: cursor,
+        end: next > end ? end : next,
+        label: bdFormat(cursor, { day: "numeric", month: "short" }, locale),
+      });
+      cursor = next;
+    }
+    return buckets.length ? buckets : fallback;
+  }
+
+  if (granularity === "weekly") {
+    const buckets: Bucket[] = [];
+    let cursor = start;
+    while (cursor < end) {
+      const next = addDays(cursor, 7);
+      buckets.push({
+        start: cursor,
+        end: next > end ? end : next,
+        label: bdFormat(cursor, { day: "numeric", month: "short" }, locale),
+      });
+      cursor = next;
+    }
+    return buckets.length ? buckets : fallback;
+  }
+
+  if (granularity === "monthly") {
+    const s = new Date(start.getTime() + BD_OFFSET_MS);
+    let year = s.getUTCFullYear();
+    let month = s.getUTCMonth();
+    const buckets: Bucket[] = [];
+    while (true) {
+      const bucketStart = bdStartOfDay(year, month, 1);
+      if (bucketStart >= end) break;
+      let nextYear = year;
+      let nextMonth = month + 1;
+      if (nextMonth > 11) {
+        nextMonth = 0;
+        nextYear += 1;
+      }
+      const bucketEnd = bdStartOfDay(nextYear, nextMonth, 1);
+      buckets.push({
+        start: bucketStart,
+        end: bucketEnd > end ? end : bucketEnd,
+        label: bdFormat(bucketStart, { month: "short", year: "2-digit" }, locale),
+      });
+      year = nextYear;
+      month = nextMonth;
+    }
+    return buckets.length ? buckets : fallback;
+  }
+
+  // yearly
+  const s = new Date(start.getTime() + BD_OFFSET_MS);
+  const firstYear = s.getUTCFullYear();
+  const e = new Date(end.getTime() - 1 + BD_OFFSET_MS);
+  const lastYear = e.getUTCFullYear();
+  const buckets: Bucket[] = [];
+  for (let year = firstYear; year <= lastYear; year++) {
+    const bucketStart = new Date(Date.UTC(year, 0, 1) - BD_OFFSET_MS);
+    const bucketEnd = new Date(Date.UTC(year + 1, 0, 1) - BD_OFFSET_MS);
+    buckets.push({
+      start: bucketStart < start ? start : bucketStart,
+      end: bucketEnd > end ? end : bucketEnd,
+      label: String(year),
+    });
+  }
+  return buckets.length ? buckets : fallback;
+}
+
 export async function getSellerAnalytics(
   sellerId: string,
   range: AnalyticsRange,
   locale = "bn-BD",
   rangeLabel = "",
   customFrom?: string,
-  customTo?: string
+  customTo?: string,
+  granularity: AnalyticsGranularity = defaultGranularity(range)
 ): Promise<SellerAnalytics> {
-  const buckets =
+  const rangeBuckets =
     range === "custom" && customFrom && customTo
       ? buildCustomBuckets(customFrom, customTo, locale)
       : buildBuckets(range, locale);
-  const start = buckets[0].start;
-  const end = buckets[buckets.length - 1].end;
+  const start = rangeBuckets[0].start;
+  const end = rangeBuckets[rangeBuckets.length - 1].end;
+  const buckets = buildGranularityBuckets(start, end, granularity, locale, rangeBuckets);
 
   const orders = await prisma.order.findMany({
     where: {
@@ -365,6 +487,7 @@ export async function getSellerAnalytics(
   const productMap = new Map<string, BestSellingProduct>();
   const categoryMap = new Map<string, { revenue: number; quantity: number }>();
   const customerIds = new Set<string>();
+  const customerOrderCounts = new Map<string, number>();
   const cancelledOrderRows: typeof orders = [];
   const orderStatus: OrderStatusBreakdown = {
     pending: 0,
@@ -428,6 +551,7 @@ export async function getSellerAnalytics(
     if (salesOrder) {
       netSales += subtotal;
       customerIds.add(order.userId);
+      customerOrderCounts.set(order.userId, (customerOrderCounts.get(order.userId) ?? 0) + 1);
       if (index >= 0) series[index].sales += subtotal;
     }
 
@@ -550,12 +674,20 @@ export async function getSellerAnalytics(
       parentId: { not: null },
       createdAt: { gte: prevStart, lt: prevEnd },
     },
-    select: { subtotal: true, status: true, userId: true, createdAt: true },
+    select: {
+      subtotal: true,
+      status: true,
+      userId: true,
+      createdAt: true,
+      items: { select: { quantity: true } },
+    },
   });
   let prevGrossSales = 0;
   let prevNetSales = 0;
+  let prevDeliveredRevenue = 0;
   let prevDeliveredOrders = 0;
   let prevSalesOrderCount = 0;
+  let prevProductsSold = 0;
   const prevCustomerIds = new Set<string>();
   const previousSales = Array.from({ length: buckets.length }, () => 0);
   for (const o of prevOrders) {
@@ -565,24 +697,35 @@ export async function getSellerAnalytics(
       prevNetSales += subtotal;
       prevSalesOrderCount += 1;
       prevCustomerIds.add(o.userId);
+      prevProductsSold += o.items.reduce((sum, item) => sum + item.quantity, 0);
     }
-    if (o.status === "DELIVERED") prevDeliveredOrders += 1;
-    const rel = o.createdAt.getTime() - prevStart.getTime();
-    const idx = Math.floor((rel / durationMs) * buckets.length);
-    if (idx >= 0 && idx < buckets.length) previousSales[idx] += subtotal;
+    if (o.status === "DELIVERED") {
+      prevDeliveredOrders += 1;
+      prevDeliveredRevenue += subtotal;
+    }
+    // আগের সময়ের অর্ডারকে বর্তমান সময়ে সরিয়ে একই বাকেটে বসানো হয়
+    const shifted = new Date(o.createdAt.getTime() + durationMs);
+    const idx = bucketIndex(shifted, buckets);
+    if (idx >= 0) previousSales[idx] += subtotal;
   }
-  const prevAOV = prevSalesOrderCount > 0 ? prevNetSales / prevSalesOrderCount : 0;
-
-  // new vs returning customers
+  // new vs returning customers — এই দোকানে আগে অর্ডার আছে কিনা দেখে ঠিক করা হয় (শুধু নিজের sellerId)
   const customerUserIds = [...customerIds];
-  const customerUsers = customerUserIds.length
-    ? await prisma.user.findMany({
-        where: { id: { in: customerUserIds } },
-        select: { id: true, createdAt: true },
+  const priorCustomerRows = customerUserIds.length
+    ? await prisma.order.findMany({
+        where: {
+          sellerId,
+          parentId: { not: null },
+          userId: { in: customerUserIds },
+          createdAt: { lt: start },
+          status: { notIn: ["CANCELLED", "REFUNDED", "RETURNED"] },
+        },
+        select: { userId: true },
+        distinct: ["userId"],
       })
     : [];
-  const newCustomers = customerUsers.filter((u) => u.createdAt >= start && u.createdAt < end).length;
-  const returningCustomers = customers - newCustomers;
+  const priorCustomerIds = new Set(priorCustomerRows.map((row) => row.userId));
+  const returningCustomers = customerUserIds.filter((id) => priorCustomerIds.has(id)).length;
+  const newCustomers = customers - returningCustomers;
   const customerGrowth =
     prevCustomerIds.size === 0
       ? customers > 0
@@ -592,31 +735,81 @@ export async function getSellerAnalytics(
   const retention = customers > 0 ? (returningCustomers / customers) * 100 : 0;
 
   // ---- commission / delivery / return analytics (seller scope) ----
-  const [sellerProfileRow, commissionAgg, shipmentStatusGroups, courierGroups, returnRows] =
-    await Promise.all([
-      prisma.sellerProfile.findUnique({
-        where: { id: sellerId },
-        select: { status: true, shop: { select: { name: true } } },
-      }),
-      prisma.commission.aggregate({
-        where: { sellerId, createdAt: { gte: start, lt: end } },
-        _sum: { amount: true },
-      }),
-      prisma.shipment.groupBy({
-        by: ["status"],
-        where: { order: { sellerId }, createdAt: { gte: start, lt: end } },
-        _count: { _all: true },
-      }),
-      prisma.shipment.groupBy({
-        by: ["partner"],
-        where: { order: { sellerId }, createdAt: { gte: start, lt: end } },
-        _count: { _all: true },
-      }),
-      prisma.returnRequest.findMany({
-        where: { order: { sellerId, parentId: { not: null } }, createdAt: { gte: start, lt: end } },
-        select: { status: true, refundAmount: true },
-      }),
-    ]);
+  const [
+    sellerProfileRow,
+    commissionAgg,
+    prevCommissionAgg,
+    prevRefundAgg,
+    shipmentStatusGroups,
+    courierGroups,
+    courierStatusGroups,
+    returnRows,
+    pendingWithdrawalRows,
+    sellerProducts,
+  ] = await Promise.all([
+    prisma.sellerProfile.findUnique({
+      where: { id: sellerId },
+      select: { status: true, balance: true, shop: { select: { name: true } } },
+    }),
+    // শুধু ডেলিভারড (PAID) কমিশন — ওয়ালেট লেজারে যা সত্যিই কাটা হয়েছে
+    prisma.commission.aggregate({
+      where: {
+        sellerId,
+        status: "PAID",
+        order: { createdAt: { gte: start, lt: end } },
+      },
+      _sum: { amount: true },
+    }),
+    prisma.commission.aggregate({
+      where: {
+        sellerId,
+        status: "PAID",
+        order: { createdAt: { gte: prevStart, lt: prevEnd } },
+      },
+      _sum: { amount: true },
+    }),
+    prisma.returnRequest.aggregate({
+      where: {
+        order: { sellerId, parentId: { not: null } },
+        status: "REFUNDED",
+        createdAt: { gte: prevStart, lt: prevEnd },
+      },
+      _sum: { refundAmount: true },
+    }),
+    prisma.shipment.groupBy({
+      by: ["status"],
+      where: { order: { sellerId }, createdAt: { gte: start, lt: end } },
+      _count: { _all: true },
+    }),
+    prisma.shipment.groupBy({
+      by: ["partner"],
+      where: { order: { sellerId }, createdAt: { gte: start, lt: end } },
+      _count: { _all: true },
+    }),
+    prisma.shipment.groupBy({
+      by: ["partner", "status"],
+      where: { order: { sellerId }, createdAt: { gte: start, lt: end } },
+      _count: { _all: true },
+    }),
+    prisma.returnRequest.findMany({
+      where: { order: { sellerId, parentId: { not: null } }, createdAt: { gte: start, lt: end } },
+      select: { status: true, refundAmount: true },
+    }),
+    prisma.withdrawal.findMany({
+      where: { sellerId, status: { in: ["PENDING", "APPROVED"] } },
+      select: { amount: true },
+    }),
+    prisma.product.findMany({
+      where: { sellerId, deletedAt: null },
+      select: {
+        id: true,
+        title: true,
+        price: true,
+        images: { orderBy: { position: "asc" }, take: 1, select: { url: true } },
+        inventory: { select: { stock: true } },
+      },
+    }),
+  ]);
 
   const platformCommission = Number(commissionAgg._sum?.amount ?? 0);
   const shopName = sellerProfileRow?.shop?.name ?? "";
@@ -634,6 +827,63 @@ export async function getSellerAnalytics(
   const courierPerformance = (courierGroups as { partner: string | null; _count: { _all: number } }[]).map(
     (c) => ({ partner: c.partner ?? "অন্যান্য", count: c._count._all })
   );
+
+  // কুরিয়ারভিত্তিক ডেলিভারি সফলতার হার
+  const courierDeliveryMap = new Map<string, { total: number; delivered: number }>();
+  for (const row of courierStatusGroups as { partner: string | null; status: string; _count: { _all: number } }[]) {
+    const partner = row.partner ?? "অন্যান্য";
+    const entry = courierDeliveryMap.get(partner) ?? { total: 0, delivered: 0 };
+    entry.total += row._count._all;
+    if (row.status === "DELIVERED") entry.delivered += row._count._all;
+    courierDeliveryMap.set(partner, entry);
+  }
+  const courierDelivery = [...courierDeliveryMap.entries()]
+    .map(([partner, value]) => ({
+      partner,
+      total: value.total,
+      delivered: value.delivered,
+      successRate: value.total > 0 ? (value.delivered / value.total) * 100 : 0,
+    }))
+    .sort((a, b) => b.total - a.total);
+
+  // ---- wallet ও earning reconciliation ----
+  const prevCommission = Number(prevCommissionAgg._sum?.amount ?? 0);
+  const prevRefundTotal = Number(prevRefundAgg._sum?.refundAmount ?? 0);
+  // ওয়ালেট নিয়ম: ডেলিভারি হলে subtotal − কমিশন ক্রেডিট হয়। রিটার্ন/রিফান্ড হওয়া অর্ডার
+  // DELIVERED নয়, তাই deliveredRevenue থেকেই বাদ আছে — আবার রিফান্ড বাদ দিলে ডাবল কাউন্ট হতো।
+  const netEarnings = Math.max(0, deliveredRevenue - platformCommission);
+  const prevEarnings = Math.max(0, prevDeliveredRevenue - prevCommission);
+  const prevNetSalesAdjusted = Math.max(0, prevNetSales - prevRefundTotal);
+  const prevAOV = prevSalesOrderCount > 0 ? prevNetSalesAdjusted / prevSalesOrderCount : 0;
+  const withdrawableBalance = Number(sellerProfileRow?.balance ?? 0);
+  const pendingWithdrawals = pendingWithdrawalRows.reduce((sum, row) => sum + Number(row.amount), 0);
+
+  // ---- new vs returning customers / repeat purchase ----
+  let repeatCustomers = 0;
+  for (const count of customerOrderCounts.values()) {
+    if (count > 1) repeatCustomers += 1;
+  }
+  const repeatPurchaseRate = customers > 0 ? (repeatCustomers / customers) * 100 : 0;
+  const orderCompletionRate = orders.length > 0 ? (deliveredOrders / orders.length) * 100 : 0;
+
+  // ---- product analytics: highest revenue ও low performing ----
+  const productList = [...productMap.values()];
+  const revenueProducts = [...productList].sort((a, b) => b.revenue - a.revenue || b.quantity - a.quantity).slice(0, 10);
+  const lowProducts: BestSellingProduct[] = sellerProducts
+    .map((product) => {
+      const sold = productMap.get(product.id);
+      return {
+        productId: product.id,
+        title: product.title,
+        imageUrl: product.images[0]?.url ?? null,
+        price: Number(product.price),
+        quantity: sold?.quantity ?? 0,
+        revenue: sold?.revenue ?? 0,
+        inStock: product.inventory.some((row) => row.stock > 0),
+      };
+    })
+    .sort((a, b) => a.revenue - b.revenue || a.quantity - b.quantity)
+    .slice(0, 5);
 
   const returnTotal = returnRows.length;
   const returnApproved = returnRows.filter((r) => r.status === "APPROVED" || r.status === "REFUNDED").length;
@@ -653,6 +903,7 @@ export async function getSellerAnalytics(
 
   return {
     range,
+    granularity,
     rangeLabel,
     periodLabel,
     grossSales,
@@ -672,7 +923,7 @@ export async function getSellerAnalytics(
     orderStatus,
     orderStatusBreakdown,
     prevGrossSales,
-    prevNetSales,
+    prevNetSales: prevNetSalesAdjusted,
     prevOrders: prevOrders.length,
     prevDeliveredOrders,
     prevCustomers: prevCustomerIds.size,
@@ -688,6 +939,17 @@ export async function getSellerAnalytics(
     sellerEarnings: Math.max(0, deliveredRevenue - platformCommission),
     refundAmount: refundTotal,
     deliveryCharges,
+    netEarnings,
+    prevEarnings,
+    withdrawableBalance,
+    pendingWithdrawals,
+    prevProductsSold,
+    orderCompletionRate,
+    repeatCustomers,
+    repeatPurchaseRate,
+    revenueProducts,
+    lowProducts,
+    courierDelivery,
     totalSellers: sellerProfileRow ? 1 : 0,
     activeSellers: sellerActive,
     pendingApprovals: sellerPending,

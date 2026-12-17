@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Upload, X, ZoomIn, ZoomOut, Check, Loader2 } from "lucide-react";
-import { uploadImageFile } from "@/lib/upload-image";
+import { uploadImageFile, type UploadPurpose } from "@/lib/upload-image";
 import { Button } from "@/components/ui/button";
 
 type Props = {
@@ -13,6 +13,8 @@ type Props = {
   title: string;
   /** সরাসরি একটি ফাইল দিলে মডাল খোলার সাথে সাথেই সেটি লোড হয়ে যায় */
   initialFile?: File | null;
+  /** Cloudinary ফোল্ডারের ধরন — প্রোডাক্ট, শপ নাকি ব্যানার */
+  purpose?: UploadPurpose;
   onSave: (url: string) => void;
   onClose: () => void;
 };
@@ -24,6 +26,7 @@ export function ImageCropModal({
   targetHeight,
   title,
   initialFile = null,
+  purpose = "products",
   onSave,
   onClose,
 }: Props) {
@@ -34,6 +37,7 @@ export function ImageCropModal({
   const dragStart = useRef({ x: 0, y: 0, ox: 0, oy: 0 });
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const objectUrlRef = useRef<string | null>(null);
 
   // crop frame size
   const W = 300;
@@ -46,12 +50,21 @@ export function ImageCropModal({
   const cropTop = PAD;
 
   function handleFile(file: File) {
+    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+    setError(null);
     const url = URL.createObjectURL(file);
+    objectUrlRef.current = url;
     const image = new Image();
     image.onload = () => {
       setImg(image);
       setZoom(1);
       setOffset({ x: 0, y: 0 });
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      objectUrlRef.current = null;
+      setImg(null);
+      setError("ছবিটি পড়া যায়নি — অন্য ছবি বাছুন");
     };
     image.src = url;
   }
@@ -61,6 +74,13 @@ export function ImageCropModal({
     if (initialFile) handleFile(initialFile);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialFile]);
+
+  // মডাল বন্ধ হলে অস্থায়ী ছবির URL ছেড়ে দাও
+  useEffect(() => {
+    return () => {
+      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+    };
+  }, []);
 
   const baseScale = img ? Math.max(W / img.naturalWidth, H / img.naturalHeight) : 1;
   // পুরো ছবি ফ্রেমে ঢোকানোর মাপ — ১ এর নিচেও স্লাইডার নামানো যাবে, তাই ছবি ছোটও করা যায়
@@ -128,7 +148,7 @@ export function ImageCropModal({
         canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("crop failed"))), "image/jpeg", 0.92);
       });
       const file = new File([blob], "cropped.jpg", { type: "image/jpeg" });
-      const url = await uploadImageFile(file);
+      const url = await uploadImageFile(file, undefined, purpose);
       onSave(url);
     } catch (e) {
       setError(e instanceof Error ? e.message : "সেভ ব্যর্থ হয়েছে");
@@ -148,7 +168,15 @@ export function ImageCropModal({
         </div>
 
         {!img ? (
-          <label className="flex h-40 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed bg-muted/30">
+          <label
+            className="flex h-40 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed bg-muted/30"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              const f = e.dataTransfer.files?.[0];
+              if (f) handleFile(f);
+            }}
+          >
             <Upload className="size-6 text-muted-foreground" />
             <span className="mt-2 text-sm text-muted-foreground">ছবি বাছুন (বা এখানে ড্র্যাগ করুন)</span>
             <input

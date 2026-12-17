@@ -298,7 +298,7 @@ export function DonutChart({
   let offset = 0;
 
   return (
-    <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
+    <div className="flex flex-col items-center gap-4 xl:flex-row xl:items-center">
       <div className="relative shrink-0">
         <svg viewBox="0 0 200 200" className="size-44" role="img" aria-label={ariaLabel}>
           <title>{ariaLabel}</title>

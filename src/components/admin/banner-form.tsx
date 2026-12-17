@@ -137,6 +137,7 @@ export function BannerForm({
         name="imageUrl"
         single
         hideLabel
+        purpose="banners"
         crop={{ aspect: 2.5, targetWidth: 1500, targetHeight: 600, title: "ব্যানার ক্রপ করুন" }}
         placeholder="ছবির লিংক"
         value={values.imageUrl}

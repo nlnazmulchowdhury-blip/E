@@ -42,6 +42,7 @@ export default async function SellerShopPage() {
       <EditableShopCover
         shop={{
           name: profile.shop.name,
+          username: profile.shop.username,
           description: profile.shop.description,
           address: profile.shop.address,
           logoUrl: profile.shop.logoUrl,

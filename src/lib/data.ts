@@ -306,21 +306,43 @@ export async function getNotifications(userId: string) {
   });
 }
 
-export async function getShopBySlug(slug: string) {
-  return prisma.shop.findUnique({
-    where: { slug },
+const SHOP_BY_SLUG_INCLUDE = {
+  sellerProfile: {
     include: {
-      sellerProfile: {
-        include: {
-          _count: {
-            select: { products: { where: { status: "APPROVED", deletedAt: null } } },
-          },
-        },
-      },
       _count: {
-        select: { followers: true },
+        select: { products: { where: { status: "APPROVED", deletedAt: null } } },
       },
     },
+  },
+  _count: {
+    select: { followers: true },
+  },
+} as const;
+
+export async function getShopBySlug(slug: string) {
+  let raw = (slug ?? "").trim();
+  try {
+    raw = decodeURIComponent(raw);
+  } catch {
+    // encoded না হলে যেমন আছে তেমনই
+  }
+  const trimmed = raw;
+  if (trimmed.startsWith("@")) {
+    const username = trimmed.slice(1).trim();
+    if (!username) return null;
+    return prisma.shop.findUnique({
+      where: { username },
+      include: SHOP_BY_SLUG_INCLUDE,
+    });
+  }
+  const bySlug = await prisma.shop.findUnique({
+    where: { slug: trimmed },
+    include: SHOP_BY_SLUG_INCLUDE,
+  });
+  if (bySlug) return bySlug;
+  return prisma.shop.findUnique({
+    where: { username: trimmed },
+    include: SHOP_BY_SLUG_INCLUDE,
   });
 }
 

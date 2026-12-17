@@ -16,13 +16,21 @@ type SuggestProduct = {
 };
 type SuggestCategory = { id: string; name: string; slug: string };
 type SuggestQuery = { query: string; count: number };
+type SuggestShop = {
+  id: string;
+  name: string;
+  username: string | null;
+  slug: string;
+  logoUrl: string | null;
+};
 type Suggestions = {
   products: SuggestProduct[];
   categories: SuggestCategory[];
   queries: SuggestQuery[];
+  shops: SuggestShop[];
 };
 
-const EMPTY: Suggestions = { products: [], categories: [], queries: [] };
+const EMPTY: Suggestions = { products: [], categories: [], queries: [], shops: [] };
 
 export function SearchAutocomplete({
   placeholder,
@@ -88,10 +96,12 @@ export function SearchAutocomplete({
   const productOffset = 0;
   const categoryOffset = data.products.length;
   const queryOffset = categoryOffset + data.categories.length;
+  const shopOffset = queryOffset + data.queries.length;
   const options: string[] = [
     ...data.products.map((p) => `/products/${p.slug}`),
     ...data.categories.map((c) => `/categories/${c.slug}`),
     ...data.queries.map((q) => `/search?q=${encodeURIComponent(q.query)}`),
+    ...data.shops.map((s) => (s.username ? `/@${s.username}` : `/shops/${s.slug}`)),
   ];
 
   function go(href: string) {
@@ -132,7 +142,8 @@ export function SearchAutocomplete({
   const hasResults =
     data.products.length > 0 ||
     data.categories.length > 0 ||
-    data.queries.length > 0;
+    data.queries.length > 0 ||
+    data.shops.length > 0;
   const showDropdown = open && (value.trim().length > 0 || hasResults);
 
   return (
@@ -229,6 +240,43 @@ export function SearchAutocomplete({
                     <span className="shrink-0 text-sm font-semibold text-amber-600">
                       ৳{product.price.toLocaleString("en-US")}
                     </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {data.shops.length > 0 && (
+            <div className="border-t py-1">
+              <p className="px-4 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                শপ
+              </p>
+              {data.shops.map((shop, index) => {
+                const optionIndex = shopOffset + index;
+                return (
+                  <button
+                    key={shop.id}
+                    type="button"
+                    id={`${listId}-option-${optionIndex}`}
+                    role="option"
+                    aria-selected={active === optionIndex}
+                    onMouseEnter={() => setActive(optionIndex)}
+                    onClick={() => go(shop.username ? `/@${shop.username}` : `/shops/${shop.slug}`)}
+                    className={cn(
+                      "flex w-full cursor-pointer items-center gap-3 px-4 py-2 text-left transition-colors",
+                      active === optionIndex ? "bg-muted" : "hover:bg-muted/60"
+                    )}
+                  >
+                    <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-muted text-xs font-bold text-primary">
+                      {shop.logoUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={shop.logoUrl} alt="" className="size-full object-cover" />
+                      ) : (
+                        shop.name.charAt(0)
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-sm">{shop.name}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">@{shop.username}</span>
                   </button>
                 );
               })}

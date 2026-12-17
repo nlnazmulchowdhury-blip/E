@@ -13,11 +13,19 @@ export type SuggestProduct = {
 export type SuggestCategory = { id: string; name: string; slug: string };
 
 export type SuggestQuery = { query: string; count: number };
+export type SuggestShop = {
+  id: string;
+  name: string;
+  username: string | null;
+  slug: string;
+  logoUrl: string | null;
+};
 
 export type SearchSuggestions = {
   products: SuggestProduct[];
   categories: SuggestCategory[];
   queries: SuggestQuery[];
+  shops: SuggestShop[];
 };
 
 // এখনো কোনো সার্চ লগ না থাকলে (নতুন ইনস্টল) এই তালিকা দেখানো হয়,
@@ -42,7 +50,8 @@ async function loadSuggestions(
   term: string,
   limit: number
 ): Promise<SearchSuggestions> {
-  const [productRows, categoryRows, popularRows] = await Promise.all([
+  const shopTerm = term.startsWith("@") ? term.slice(1).trim() : "";
+  const [productRows, categoryRows, popularRows, shopRows] = await Promise.all([
     prisma.product.findMany({
       where: {
         status: "APPROVED",
@@ -75,6 +84,16 @@ async function loadSuggestions(
       ORDER BY "count" DESC, MAX("createdAt") DESC
       LIMIT ${Math.max(3, limit)}
     `),
+    shopTerm
+      ? prisma.shop.findMany({
+          where: {
+            username: { contains: shopTerm, mode: "insensitive" as const },
+            sellerProfile: { status: "APPROVED", deletedAt: null },
+          },
+          select: { id: true, name: true, username: true, slug: true, logoUrl: true },
+          take: limit,
+        })
+      : Promise.resolve([]),
   ]);
 
   const products: SuggestProduct[] = productRows.map((p) => ({
@@ -94,7 +113,7 @@ async function loadSuggestions(
           .slice(0, limit)
           .map((query) => ({ query, count: 0 }));
 
-  return { products, categories: categoryRows, queries };
+  return { products, categories: categoryRows, queries, shops: shopRows };
 }
 
 /**
@@ -111,6 +130,6 @@ export async function getSearchSuggestions(
       loadSuggestions(term, limit)
     );
   } catch {
-    return { products: [], categories: [], queries: [] };
+    return { products: [], categories: [], queries: [], shops: [] };
   }
 }

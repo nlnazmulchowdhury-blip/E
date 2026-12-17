@@ -167,6 +167,7 @@ model Shop {
   sellerProfile   SellerProfile @relation(fields: [sellerProfileId], references: [id], onDelete: Cascade)
   name            String        @unique
   slug            String        @unique
+  username        String?       @unique
   logoUrl         String?
   bannerUrl       String?
   description     String?
@@ -583,7 +584,7 @@ model Banner {
   @@index([isActive])
 }
 
-// আপলোড করা ছবি — IMGBB কী না থাকলে ডেটাবেসেই সংরক্ষিত হয়, /api/images/[id] দিয়ে সার্ভ হয়
+// পুরোনো আপলোড করা ছবি — Cloudinary-তে মাইগ্রেটের আগ পর্যন্ত /api/images/[id] দিয়ে সার্ভ হয়
 model MediaAsset {
   id        String   @id @default(cuid())
   mimeType  String

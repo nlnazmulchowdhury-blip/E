@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { resolveSellerProfile } from "@/lib/seller-context";
 import { ShopSettingsForm } from "@/components/seller/shop-settings-form";
+import { ensureShopUsername } from "@/lib/shop-username";
 
 export const dynamic = "force-dynamic";
 
@@ -22,12 +23,16 @@ export default async function SellerSettingsPage() {
     redirect("/access-denied");
   }
 
+  // ইউজারনেম বাধ্যতামূলক — পুরোনো শপে না থাকলে র‍্যান্ডম ইউজারনেম বানিয়ে সেভ করি
+  const username = await ensureShopUsername(profile.shop);
+
   return (
     <div>
       <h1 className="mb-2 text-2xl font-bold">{t("title")}</h1>
       <ShopSettingsForm
         shop={{
           name: profile.shop.name,
+          username,
           description: profile.shop.description,
           address: profile.shop.address,
           logoUrl: profile.shop.logoUrl,

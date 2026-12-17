@@ -75,6 +75,7 @@ describe("applyForSeller", () => {
     expect(data.shop.create).toEqual({
       name: "ঢাকা ফ্যাশন হাউজ",
       slug: "ঢাকা-ফ্যাশন-হাউজ",
+      username: expect.stringMatching(/^seller_[a-f0-9]{8}$/),
       description: "প্রিমিয়াম পোশাকের অনলাইন শপ, সারা দেশে ডেলিভারি দিই।",
       address: null,
     });
@@ -174,7 +175,7 @@ describe("applyForSeller", () => {
     mocks.prisma.sellerProfile.findUnique.mockResolvedValue({
       id: "sp-1",
       status: "REJECTED",
-      shop: { id: "shop-1", name: "পুরনো শপ" },
+      shop: { id: "shop-1", name: "পুরনো শপ", username: "old_shop" },
     });
     const result = await applyForSeller({}, validForm());
 
@@ -197,6 +198,7 @@ describe("applyForSeller", () => {
       data: {
         name: "ঢাকা ফ্যাশন হাউজ",
         slug: "ঢাকা-ফ্যাশন-হাউজ",
+        username: "old_shop",
         description: "প্রিমিয়াম পোশাকের অনলাইন শপ, সারা দেশে ডেলিভারি দিই।",
         address: null,
       },
@@ -220,6 +222,7 @@ describe("updateShopSettings", () => {
   function settingsForm() {
     const fd = new FormData();
     fd.set("shopName", "ঢাকা ফ্যাশন হাউজ নতুন");
+    fd.set("username", "dhaka_fashion");
     fd.set("description", "প্রিমিয়াম পোশাকের অনলাইন শপ, সারা দেশে ডেলিভারি দিই।");
     fd.set("logoUrl", "https://example.com/logo.png");
     fd.set("bannerUrl", "");
@@ -239,6 +242,7 @@ describe("updateShopSettings", () => {
       data: {
         name: "ঢাকা ফ্যাশন হাউজ নতুন",
         slug: "ঢাকা-ফ্যাশন-হাউজ-নতুন",
+        username: "dhaka_fashion",
         description: "প্রিমিয়াম পোশাকের অনলাইন শপ, সারা দেশে ডেলিভারি দিই।",
         address: null,
         logoUrl: "https://example.com/logo.png",

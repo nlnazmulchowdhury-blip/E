@@ -37,7 +37,7 @@ This app is built for Cloudflare with [OpenNext](https://opennext.js.org/cloudfl
 - Deploy: `npx wrangler deploy`, or `npm run deploy` (build + deploy)
 - Preview locally: `npm run preview` (runs the Worker in Wrangler)
 
-Prisma talks to Postgres over TCP through `@prisma/adapter-pg`, so `DATABASE_URL` must be reachable from Cloudflare's network (Neon, Supabase, Prisma Postgres, or a Cloudflare Hyperdrive connection string). Set `DATABASE_URL`, `AUTH_SECRET`, `AUTH_TRUST_HOST=true` and optionally `IMGBB_API_KEY` as Worker variables/secrets.
+Prisma talks to Postgres over TCP through `@prisma/adapter-pg`, so `DATABASE_URL` must be reachable from Cloudflare's network (Neon, Supabase, Prisma Postgres, or a Cloudflare Hyperdrive connection string). Set `DATABASE_URL`, `AUTH_SECRET`, `AUTH_TRUST_HOST=true` and `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` as Worker variables/secrets.
 
 Run `npx prisma migrate deploy` (or `npx prisma db push`) against that database before the first deploy. For local Worker previews, put the values in `.dev.vars`.
 

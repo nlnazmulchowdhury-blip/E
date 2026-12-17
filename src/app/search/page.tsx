@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { SearchX } from "lucide-react";
-import { getCategories, searchProducts } from "@/lib/data";
+import { getCategories, getShopBySlug, searchProducts } from "@/lib/data";
 import { prisma } from "@/lib/prisma";
 import { SearchAutocomplete } from "@/components/search/search-autocomplete";
 import { ProductCard } from "@/components/product/product-card";
@@ -44,6 +45,10 @@ export default async function SearchPage({
   }>;
 }) {
   const sp = await searchParams;
+  if (sp.q?.trim().startsWith("@")) {
+    const shop = await getShopBySlug(sp.q.trim());
+    if (shop?.username) redirect(`/@${shop.username}`);
+  }
   const page = Math.max(1, parseInt(sp.page ?? "1", 10) || 1);
   const filters = {
     q: sp.q,

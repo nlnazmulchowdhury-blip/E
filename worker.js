@@ -16,7 +16,7 @@
 import * as Sentry from "@sentry/nextjs/cloudflare";
 import openNext from "./.open-next/worker.js";
 
-const PUBLIC_PATH = /^\/(?:$|categories(?:\/|$)|products\/|shops\/|search|become-seller|become-admin)/;
+const PUBLIC_PATH = /^\/(?:$|@|categories(?:\/|$)|products\/|shops\/|search|become-seller|become-admin)/;
 const EDGE_MAX_AGE = 120;
 
 function isPublicGet(request, url) {

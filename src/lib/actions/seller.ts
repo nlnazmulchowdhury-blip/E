@@ -5,7 +5,8 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { resolveSellerProfile } from "@/lib/seller-context";
-import { sellerApplicationSchema, productSchema, withdrawalSchema } from "@/lib/validation";
+import { sellerApplicationSchema, shopUsernameSchema, productSchema, withdrawalSchema } from "@/lib/validation";
+import { generateUniqueShopUsername, isValidShopUsername, normalizeShopUsername } from "@/lib/shop-username";
 import { slugify, formatBDT } from "@/lib/format";
 import { clearPaymentOtp, consumePaymentOtp, createPaymentOtp, PAYMENT_METHODS, readVerifiedHistory, removeSavedNumber, replaceSavedNumber, type PaymentMethod } from "@/lib/payment-otp";
 
@@ -98,7 +99,9 @@ export async function applyForSeller(
   const address = d.address || null;
 
   if (existing) {
-    // REJECTED আবেদন — আবার আবেদন করলে প্রোফাইল ও শপ আপডেট হয়
+    // REJECTED আবেদন — আবার আবেদন করলে প্রোফাইল ও শপ আপডেট হয়।
+    // পুরোনো শপে ইউজারনেম না থাকলে র‍্যান্ডম ইউজারনেম তৈরি হয়, থাকলে অক্ষত থাকে।
+    const username = existing.shop?.username || (await generateUniqueShopUsername());
     await prisma.$transaction([
       prisma.sellerProfile.update({
         where: { userId },
@@ -106,15 +109,17 @@ export async function applyForSeller(
       }),
       prisma.shop.update({
         where: { sellerProfileId: existing.id },
-        data: { name: d.shopName, slug, description: d.description, address },
+        data: { name: d.shopName, slug, username, description: d.description, address },
       }),
     ]);
   } else {
+    // নতুন সেলারের শপে ইউজারনেম বাধ্যতামূলক — ডিফল্ট হিসেবে র‍্যান্ডম ইউজারনেম দিই
+    const username = await generateUniqueShopUsername();
     await prisma.sellerProfile.create({
       data: {
         userId,
         ...bankData,
-        shop: { create: { name: d.shopName, slug, description: d.description, address } },
+        shop: { create: { name: d.shopName, slug, username, description: d.description, address } },
       },
     });
   }
@@ -209,6 +214,19 @@ export async function updateSellerVerificationInfo(
   return { message: "তথ্য সেভ হয়েছে — অ্যাডমিন যাচাই করে অনুমোদন দেবেন" };
 }
 
+export async function checkShopUsernameAvailability(
+  username: string
+): Promise<{ available: boolean | null }> {
+  const session = await auth();
+  if (!session?.user?.id) return { available: null };
+  const profile = await resolveSellerProfile(session);
+  const trimmed = normalizeShopUsername(username);
+  if (!isValidShopUsername(trimmed)) return { available: null };
+  const existing = await prisma.shop.findUnique({ where: { username: trimmed } });
+  const available = !existing || existing.id === profile?.shop?.id;
+  return { available };
+}
+
 export async function updateShopSettings(
   _prevState: SellerState,
   formData: FormData
@@ -223,8 +241,9 @@ export async function updateShopSettings(
     bankAccountName: true,
     bankAccountNo: true,
     bkashNumber: true,
-  }).safeParse({
+  }).extend({ username: shopUsernameSchema }).safeParse({
     shopName: formData.get("shopName"),
+    username: formData.get("username") || "",
     description: formData.get("description"),
     address: formData.get("address") || "",
     bankName: formData.get("bankName") || "",
@@ -244,9 +263,16 @@ export async function updateShopSettings(
     return { errors: { shopName: ["এই নামে শপ আগে থেকেই আছে — অন্য নাম দিন"] } };
   }
 
+  const username = normalizeShopUsername(d.username);
+  const usernameTaken = await prisma.shop.findUnique({ where: { username } });
+  if (usernameTaken && usernameTaken.id !== shop.id) {
+    return { errors: { username: ["এই ইউজারনেম আগে থেকেই ব্যবহৃত হয়েছে — অন্য ইউজারনেম দিন"] } };
+  }
+
   const shopData: Record<string, unknown> = {
     name: d.shopName,
     slug,
+    username,
     description: d.description,
     address: d.address || null,
   };

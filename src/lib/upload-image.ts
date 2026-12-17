@@ -1,13 +1,57 @@
 // পিসি থেকে ছবি আপলোড করে তার URL ফেরত দেয় — একাধিক জায়গায় দরকার হয়
+export type UploadPurpose = "products" | "shops" | "banners";
+
+const ALLOWED_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
+const MAX_SIZE = 5 * 1024 * 1024;
+const EXTENSION_TYPES: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+};
+
+// কিছু ব্রাউজারে .webp ফাইলের MIME খালি/অন্য কিছু আসে — এক্সটেনশন দেখেও ধরার চেষ্টা করি
+export function resolveImageType(file: File) {
+  const type = file.type.toLowerCase();
+  if (ALLOWED_TYPES.has(type)) return type;
+  const ext = file.name.toLowerCase().split(".").pop() ?? "";
+  return EXTENSION_TYPES[ext] ?? type;
+}
+
+function validateImageFile(file: File): string | null {
+  if (!ALLOWED_TYPES.has(resolveImageType(file))) {
+    return "শুধু JPG/PNG/WebP/GIF ছবি আপলোড করা যাবে";
+  }
+  if (file.size > MAX_SIZE) {
+    return "ছবি সর্বোচ্চ ৫MB হতে পারবে";
+  }
+  if (file.size === 0) {
+    return "ছবির ফাইল খালি";
+  }
+  return null;
+}
+
 export function uploadImageFile(
   file: File,
-  onProgress?: (percent: number) => void
+  onProgress?: (percent: number) => void,
+  purpose?: UploadPurpose
 ): Promise<string> {
+  const invalid = validateImageFile(file);
+  if (invalid) return Promise.reject(new Error(invalid));
+
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     const fd = new FormData();
     fd.append("file", file);
+    if (purpose) fd.append("purpose", purpose);
     xhr.open("POST", "/api/upload");
+    xhr.timeout = 60_000;
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable && onProgress) {
         onProgress(Math.round((e.loaded / e.total) * 100));
@@ -26,6 +70,7 @@ export function uploadImageFile(
       }
     };
     xhr.onerror = () => reject(new Error("আপলোড ব্যর্থ হয়েছে"));
+    xhr.ontimeout = () => reject(new Error("আপলোড সময় পার হয়েছে, আবার চেষ্টা করুন"));
     xhr.send(fd);
   });
 }

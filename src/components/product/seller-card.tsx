@@ -16,7 +16,7 @@ export async function SellerCard({
   title,
   slug,
 }: {
-  shop: { name: string; slug: string } | null;
+  shop: { name: string; slug: string; username?: string | null } | null;
   title: string;
   slug: string;
 }) {
@@ -63,7 +63,7 @@ export async function SellerCard({
 
       <div className="mt-4 border-t pt-3 text-center">
         <Link
-          href={`/shops/${shop.slug}`}
+          href={shop.username ? `/@${shop.username}` : `/shops/${shop.slug}`}
           className="text-sm font-semibold text-primary hover:underline"
         >
           শপ ভিজিট করুন

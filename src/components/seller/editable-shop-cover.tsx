@@ -11,6 +11,7 @@ import { ImageCropModal } from "@/components/shared/image-crop-modal";
 
 type Shop = {
   name: string;
+  username: string | null;
   description: string | null;
   address: string | null;
   logoUrl: string | null;
@@ -208,6 +209,9 @@ export function EditableShopCover({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-bold">{shop.name}</h1>
+              {shop.username && (
+                <span className="text-sm font-medium text-muted-foreground">@{shop.username}</span>
+              )}
               {verified && (
                 <svg viewBox="0 0 24 24" className="size-4" aria-label={t("verifiedBadge")} role="img">
                   {Array.from({ length: 12 }).map((_, i) => {
@@ -281,6 +285,7 @@ export function EditableShopCover({
 
       {cropTarget && (
         <ImageCropModal
+          purpose="shops"
           aspect={cropTarget === "logo" ? 1 : 3}
           shape={cropTarget === "logo" ? "circle" : "rect"}
           targetWidth={cropTarget === "logo" ? 400 : 1200}

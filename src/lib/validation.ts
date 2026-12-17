@@ -86,8 +86,24 @@ export const productSchema = z
     path: ["flashSalePrice"],
   });
 
+export const shopUsernameSchema = z
+  .string()
+  .trim()
+  .min(1, "ইউজারনেম দিন")
+  .max(30, "ইউজারনেম সর্বোচ্চ ৩০ অক্ষর হতে পারবে")
+  .regex(
+    /^[A-Za-z0-9._-]+$/,
+    "ইউজারনেমে স্পেস বা অবৈধ অক্ষর দেওয়া যাবে না — শুধু ইংরেজি অক্ষর, সংখ্যা, _ . - দিন"
+  );
+
 export const sellerApplicationSchema = z.object({
   shopName: z.string().min(3, "শপের নাম দিন (কমপক্ষে ৩ অক্ষর)").trim(),
+  username: z
+    .string()
+    .trim()
+    .max(30, "ইউজারনেম সর্বোচ্চ ৩০ অক্ষর হতে পারবে")
+    .optional()
+    .or(z.literal("")),
   description: z
     .string()
     .min(20, "শপের বিবরণ দিন (কমপক্ষে ২০ অক্ষর)")

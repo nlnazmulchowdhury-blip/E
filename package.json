@@ -13,10 +13,14 @@
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "ai:start": "node backend/src/server.js",
     "ai:train": "node backend/src/train.js",
+    "ai:camelrun:verify": "node scripts/camelrun-verify.ts",
     "db:push": "prisma db push",
-    "db:seed": "node prisma/seed.js"
+    "db:seed": "node prisma/seed.js",
+    "images:migrate-cloudinary": "node --env-file=.env scripts/migrate-media-to-cloudinary.mjs",
+    "images:organize-cloudinary": "node --env-file=.env scripts/organize-cloudinary-folders.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.21.0",
     "@fortawesome/fontawesome-svg-core": "^7.3.1",
     "@fortawesome/free-solid-svg-icons": "^7.3.1",
     "@fortawesome/react-fontawesome": "^3.5.0",
@@ -49,7 +53,7 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
-    "@opennextjs/cloudflare": "^1.20.18",
+    "@opennextjs/cloudflare": "^1.21.0",
     "@tailwindcss/postcss": "^4.3.3",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
@@ -66,7 +70,7 @@
     "typescript": "^5",
     "vite": "^6",
     "vitest": "^5.1.0",
-    "wrangler": "^4.166.0"
+    "wrangler": "4.148.0"
   },
   "prisma": {
     "seed": "node prisma/seed.js"

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
-import { uploadImageFile } from "@/lib/upload-image";
+import { uploadImageFile, type UploadPurpose } from "@/lib/upload-image";
 import { ImageCropModal } from "@/components/shared/image-crop-modal";
 
 export { uploadImageFile };
@@ -30,6 +30,7 @@ export function ImageUrlInput({
   hideLabel = false,
   uploadOnly = false,
   crop,
+  purpose = "products",
 }: {
   id: string;
   name: string;
@@ -48,6 +49,8 @@ export function ImageUrlInput({
   uploadOnly?: boolean;
   /** ফাইল বাছার সাথে সাথে ক্রপ করে নেওয়ার সেটিং */
   crop?: { aspect: number; targetWidth: number; targetHeight: number; title: string };
+  /** Cloudinary ফোল্ডারের ধরন — প্রোডাক্ট, শপ নাকি ব্যানার */
+  purpose?: UploadPurpose;
 }) {
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
@@ -80,7 +83,7 @@ export function ImageUrlInput({
     setUploadProgress(0);
     setUploadError(null);
     try {
-      const url = await uploadImageFile(file, (pct) => setUploadProgress(pct));
+      const url = await uploadImageFile(file, (pct) => setUploadProgress(pct), purpose);
       applyUrl(url);
     } catch (e) {
       setUploadError(e instanceof Error ? e.message : t("uploadFailed"));
@@ -104,7 +107,7 @@ export function ImageUrlInput({
     <input
       ref={fileRef}
       type="file"
-      accept="image/jpeg,image/png,image/webp,image/gif"
+      accept="image/jpeg,image/png,image/webp,image/gif,.jpg,.jpeg,.png,.webp,.gif"
       className={
         "hidden"
       }
@@ -256,6 +259,7 @@ export function ImageUrlInput({
       {crop && cropFile && (
         <ImageCropModal
           initialFile={cropFile}
+          purpose={purpose}
           aspect={crop.aspect}
           targetWidth={crop.targetWidth}
           targetHeight={crop.targetHeight}
