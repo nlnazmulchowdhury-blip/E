@@ -3,13 +3,15 @@ import Link from "next/link";
 import { Zap, Megaphone } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import {
-  getCategories,
+  getCategoryTree,
   getFlashSaleProducts,
+  getNewArrivals,
   getActiveBanners,
   getHeroCollageImages,
 } from "@/lib/data";
 import { getSiteSettings, getBannerIntervalSeconds, SITE_SETTING_KEYS } from "@/lib/site-settings";
 import { ProductCard } from "@/components/product/product-card";
+import { CategoryBrowser } from "@/components/home/category-browser";
 import { HeroSlider } from "@/components/home/hero-slider";
 import { ForYouGrid } from "@/components/home/for-you-grid";
 import { getForYouPage } from "@/lib/for-you";
@@ -63,11 +65,13 @@ function CatalogSkeleton() {
 // ইউজার প্রথমে যা দেখে — ঘোষণা বার + হিরো। শুধু হালকা কুয়েরিগুলো এখানে,
 // তাই নামের নিচের প্রোডাক্ট সেকশনের জন্য অপেক্ষা না করেই এটা আঁকা হয়ে যায়।
 async function HomeHero() {
-  const [banners, settings, heroImages, bannerInterval] = await Promise.all([
+  const [banners, settings, heroImages, bannerInterval, tree, newArrivals] = await Promise.all([
     getActiveBanners(),
     getSiteSettings([SITE_SETTING_KEYS.announcement]),
     getHeroCollageImages(),
     getBannerIntervalSeconds(),
+    getCategoryTree(),
+    getNewArrivals(),
   ]);
 
   const announcement =
@@ -82,6 +86,18 @@ async function HomeHero() {
       linkUrl: b.linkUrl,
     }));
 
+  const childrenOf = tree.tree.childrenOf;
+  const rootCats = tree.all
+    .filter((c) => !c.parentId)
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((c) => ({
+      ...c,
+      children: (childrenOf.get(c.id) ?? []).map((ch) => ({
+        ...ch,
+        children: childrenOf.get(ch.id) ?? [],
+      })),
+    }));
+
   return (
     <>
       {announcement && (
@@ -93,6 +109,11 @@ async function HomeHero() {
         </div>
       )}
 
+      <CategoryBrowser
+        categories={rootCats as any}
+        products={newArrivals.map((p) => ({ id: p.id, title: p.title, images: p.images })) as any}
+      />
+
       <HeroSlider images={heroImages} banners={heroBanners} intervalSeconds={bannerInterval} />
     </>
   );
@@ -101,9 +122,8 @@ async function HomeHero() {
 // স্ক্রল করে নিচে গেলে যেসব সেকশন আসে — এগুলো আলাদা স্ট্রিমে পাঠাই।
 async function HomeCatalog() {
   const t = await getTranslations("Home");
-  const [categories, flashSale, banners, settings] =
+  const [flashSale, banners, settings] =
     await Promise.all([
-      getCategories(),
       getFlashSaleProducts(),
       getActiveBanners(),
       // চারটি আলাদা সেটিং কুয়েরির বদলে একটাই কুয়েরি
@@ -116,6 +136,8 @@ async function HomeCatalog() {
 
   const stripBanners = banners.filter((b) => b.position === "STRIP");
   const promoBanners = banners.filter((b) => b.position === "PROMO");
+
+
 
   return (
     <>
@@ -172,31 +194,6 @@ async function HomeCatalog() {
           </div>
         </section>
       )}
-
-      {/* Categories */}
-      <section className="mx-auto max-w-7xl px-4 py-10">
-        <div className="mb-6 flex items-center justify-between">
-          <h2 className="text-xl font-bold md:text-2xl">{t("categories")}</h2>
-          <Button asChild variant="link">
-            <Link href="/categories">{t("seeAll")}</Link>
-          </Button>
-        </div>
-        <div className="grid grid-cols-3 gap-4 sm:grid-cols-6">
-          {categories.map((c) => (
-            <Link
-              key={c.id}
-              href={`/categories/${c.slug}`}
-              className="flex flex-col items-center gap-2 rounded-xl border bg-card p-4 text-center transition-colors hover:border-primary hover:bg-primary/5"
-            >
-              <span className="text-3xl">{categoryIcons[c.slug] ?? "🛍️"}</span>
-              <span className="text-xs font-medium md:text-sm">{c.name}</span>
-              <span className="text-[10px] text-muted-foreground">
-                {t("productsCount", { count: c._count.products })}
-              </span>
-            </Link>
-          ))}
-        </div>
-      </section>
 
       {/* Flash sale */}
       {showFlashSale !== false && flashSale.length > 0 && (

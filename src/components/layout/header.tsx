@@ -3,7 +3,7 @@ import { Heart, User, Bell } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { signOut } from "@/auth";
 import { getSession } from "@/lib/session";
-import { getCart, getCategories, getUnreadNotificationCount } from "@/lib/data";
+import { getCart, getUnreadNotificationCount } from "@/lib/data";
 import { prisma } from "@/lib/prisma";
 import { toCartDrawerItems } from "@/lib/cart-view";
 import { Button } from "@/components/ui/button";
@@ -102,10 +102,9 @@ export async function Header() {
   const userId = session?.user?.id;
   // হেডার প্রতিটি পেজে রেন্ডার হয় — তাই কুয়েরিগুলো একসাথে (parallel) চালাই,
   // নাহলে লগইন থাকা ইউজারের প্রতি পেজেই ৪টি কুয়েরি একটার পর একটা ঘোরে।
-  const [cartItemRows, unreadNotifications, categories] = await Promise.all([
+  const [cartItemRows, unreadNotifications] = await Promise.all([
     userId ? getCart(userId) : Promise.resolve([] as Awaited<ReturnType<typeof getCart>>),
     userId ? getUnreadNotificationCount(userId) : Promise.resolve(0),
-    getCategories(),
   ]);
   const cartItems = toCartDrawerItems(cartItemRows);
   // আলাদা কাউন্ট কুয়েরি না করে কার্ট আইটেন থেকেই হিসাব —
@@ -158,19 +157,6 @@ export async function Header() {
           <AccountMenu />
         </div>
       </div>
-
-      <nav className="hidden border-t md:block">
-        <div className="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-4">
-          <Button asChild variant="ghost" size="sm" className="shrink-0">
-            <Link href="/categories">{t("allCategories")}</Link>
-          </Button>
-          {categories.slice(0, 8).map((c) => (
-            <Button asChild key={c.id} variant="ghost" size="sm" className="shrink-0">
-              <Link href={`/categories/${c.slug}`}>{c.name}</Link>
-            </Button>
-          ))}
-        </div>
-      </nav>
 
       <CartDrawer items={cartItems} />
     </header>
