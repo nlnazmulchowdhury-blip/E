@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { checkRateLimit, clientIp, rateLimitResponse } from "@/lib/rate-limit";
 import { prisma } from "@/lib/prisma";
 import {
+  cloudinaryPublicIdFromUrl,
+  deleteFromCloudinary,
   isCloudinaryConfigured,
   uploadToCloudinary,
 } from "@/lib/cloudinary";
@@ -29,7 +32,7 @@ function resolveImageType(file: File) {
   return EXTENSION_TYPES[ext] ?? type;
 }
 const UPLOAD_FAILED = "ছবি আপলোড ব্যর্থ হয়েছে, আবার চেষ্টা করুন";
-const PURPOSES = new Set(["products", "shops", "banners"]);
+const PURPOSES = new Set(["products", "shops", "banners", "payments"]);
 
 // ফোল্ডারের নামে নিরাপদ অক্ষর রাখি — স্লাগ/আইডিতে অন্য কিছু থাকলে বদলে যায়
 function safeSegment(value: string) {
@@ -44,6 +47,8 @@ function safeSegment(value: string) {
 // সেলারের ছবি temobay/sellers/<username>/<purpose> ফোল্ডারে (ইউজারনেম না থাকলে শপ স্লাগ),
 // অ্যাডমিনের ছবি temobay/admin/<purpose>-এ
 export async function POST(req: Request) {
+  const rl = await checkRateLimit(`upload:${clientIp(req)}`, 30, 60_000);
+  if (!rl.ok) return rateLimitResponse(rl.resetAt);
   const session = await auth();
   const user = session?.user;
   const role = user?.role;
@@ -135,5 +140,92 @@ export async function POST(req: Request) {
   } catch (e) {
     console.error("[upload] Cloudinary ব্যর্থ:", e);
     return NextResponse.json({ error: UPLOAD_FAILED }, { status: 502 });
+  }
+}
+
+// Cloudinary থেকে ছবি ডিলিট — শুধু নিজের অনুমোদিত ফোল্ডারের ছবি মোছা যায়
+// (অ্যাডমিন: temobay/admin/..., সেলার/স্টাফ: নিজের temobay/sellers/<owner>/...)
+export async function DELETE(req: Request) {
+  const rl = await checkRateLimit(`upload-delete:${clientIp(req)}`, 30, 60_000);
+  if (!rl.ok) return rateLimitResponse(rl.resetAt);
+  const session = await auth();
+  const user = session?.user;
+  const role = user?.role;
+  const userId = user?.id;
+  const staffSellerId = user?.staffSellerId;
+
+  const profile = staffSellerId
+    ? await prisma.sellerProfile.findUnique({
+        where: { id: staffSellerId },
+        select: {
+          id: true,
+          status: true,
+          shop: { select: { slug: true, username: true } },
+        },
+      })
+    : userId
+      ? await prisma.sellerProfile.findUnique({
+          where: { userId },
+          select: {
+            id: true,
+            status: true,
+            shop: { select: { slug: true, username: true } },
+          },
+        })
+      : null;
+
+  let allowed = role === "ADMIN" || role === "STAFF" || role === "SELLER";
+  if (!allowed && userId) {
+    allowed = profile?.status === "APPROVED";
+  }
+  if (!allowed) {
+    return NextResponse.json({ error: "অনুমতি নেই" }, { status: 403 });
+  }
+
+  if (!isCloudinaryConfigured()) {
+    return NextResponse.json(
+      { error: "Cloudinary কনফিগার করা হয়নি" },
+      { status: 503 }
+    );
+  }
+
+  let body: { url?: unknown };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "রিকোয়েস্ট পড়া যায়নি" }, { status: 400 });
+  }
+  const url = typeof body.url === "string" ? body.url.trim() : "";
+  const publicId = url ? cloudinaryPublicIdFromUrl(url) : null;
+  if (!publicId) {
+    return NextResponse.json(
+      { error: "এই ছবিটি Cloudinary-র নয়" },
+      { status: 400 }
+    );
+  }
+
+  const isAdmin = role === "ADMIN" || (role === "STAFF" && !staffSellerId);
+  if (isAdmin) {
+    if (!publicId.startsWith("temobay/")) {
+      return NextResponse.json({ error: "অনুমতি নেই" }, { status: 403 });
+    }
+  } else {
+    const owner =
+      profile?.shop?.username || profile?.shop?.slug || profile?.id || userId || "unknown";
+    const prefix = `temobay/sellers/${safeSegment(owner)}/`;
+    if (!publicId.startsWith(prefix)) {
+      return NextResponse.json({ error: "অনুমতি নেই" }, { status: 403 });
+    }
+  }
+
+  try {
+    await deleteFromCloudinary(publicId);
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    console.error("[upload] Cloudinary ডিলিট ব্যর্থ:", e);
+    return NextResponse.json(
+      { error: "ছবি ডিলিট ব্যর্থ হয়েছে, আবার চেষ্টা করুন" },
+      { status: 502 }
+    );
   }
 }

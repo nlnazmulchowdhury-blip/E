@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   revalidatePath: vi.fn(),
   prisma: {
     order: { findUnique: vi.fn(), findFirst: vi.fn() },
-    sellerProfile: { findUnique: vi.fn() },
+    sellerProfile: { findUnique: vi.fn(), findFirst: vi.fn() },
     $transaction: vi.fn(),
   },
 }));

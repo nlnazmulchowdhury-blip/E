@@ -3,6 +3,22 @@ import { NextResponse } from "next/server";
 
 export const authConfig = {
   session: { strategy: "jwt" },
+  logger: {
+    // পুরোনো/অমিল সিক্রেটের কুকি ডিক্রিপ্ট ব্যর্থ হলে JWTSessionError আসে।
+    // এটা ব্যবহারকারীর জন্য ক্ষতিকর নয় (অতিথি হিসেবে চলে), তাই লগ নয়েজ এড়াতে উপেক্ষা করি।
+    error(error) {
+      const message = String((error as { message?: unknown })?.message ?? error ?? "");
+      const name = String((error as { name?: unknown })?.name ?? "");
+      if (name === "JWTSessionError" || /no matching decryption secret/i.test(message)) {
+        return;
+      }
+      console.error("[auth][error]", error);
+    },
+    warn(code) {
+      console.warn("[auth][warn]", code);
+    },
+    debug() {},
+  },
   // অ্যাপ-নির্দিষ্ট কুকি নাম — localhost-এর অন্য NextAuth অ্যাপের
   // authjs.session-token কুকির সাথে সংঘর্ষ (JWTSessionError) এড়াতে
   cookies: {

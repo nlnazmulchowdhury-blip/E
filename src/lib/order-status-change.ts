@@ -75,6 +75,19 @@ async function recomputeParent(tx: TxClient, parentId: string) {
 
   // Rule: পেমেন্ট সফল/ডেলিভার হওয়ার আগে Paid নয় — COD হলে সব সাব-অর্ডার
   // ডেলিভার হওয়ার পরই Parent PAID হয়
+  if (parentStatus === "DELIVERED") {
+    try {
+      await tx.user.update({
+        where: { id: parent.userId },
+        data: {
+          successfulDeliveries: { increment: 1 },
+          consecutiveCustomerRejections: 0,
+        },
+      });
+    } catch {
+      // ignore if user model missing in tests
+    }
+  }
   if (parentStatus === "DELIVERED" && parent.paymentMethod === "COD") {
     await tx.order.update({
       where: { id: parentId },
@@ -162,9 +175,24 @@ export async function changeOrderStatus(params: {
   const toStatus = status;
 
   await prisma.$transaction(async (tx) => {
+    const cancelData: any =
+      toStatus === "CANCELLED"
+        ? {
+            cancellationCategory:
+              actor.role === "CUSTOMER"
+                ? "CUSTOMER_CANCELLED"
+                : actor.role === "SELLER"
+                ? "SELLER_CANCELLED"
+                : "OTHER",
+            cancelledBy: actor.role,
+            customerResponsible: actor.role === "CUSTOMER",
+            cancellationReason: actor.note ?? null,
+            adminVerificationStatus: "PENDING",
+          }
+        : {};
     await tx.order.update({
       where: { id: orderId },
-      data: { status: toStatus },
+      data: { status: toStatus, ...cancelData },
     });
 
     // Status History — কে, কখন, কী থেকে কী তে

@@ -81,7 +81,9 @@ export function BannerForm({
 
   // লাইভ ভ্যালু প্যারেন্টকে জানানোর জন্য ref (identity বদলে লুপ এড়াতে)
   const onLiveChangeRef = useRef(onLiveChange);
-  onLiveChangeRef.current = onLiveChange;
+  useEffect(() => {
+    onLiveChangeRef.current = onLiveChange;
+  });
   useEffect(() => {
     onLiveChangeRef.current?.(values, []);
   }, [values]);

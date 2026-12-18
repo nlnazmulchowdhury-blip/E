@@ -27,22 +27,11 @@ type Address = {
   isDefault: boolean;
 };
 
-export function CheckoutForm({ addresses }: { addresses: Address[] }) {
+export function CheckoutForm({ addresses, codBlocked = false, advanceRequired = false }: { addresses: Address[]; codBlocked?: boolean; advanceRequired?: boolean }) {
   const t = useTranslations("Checkout");
   const PAYMENT_METHODS = [
-    { value: "COD", label: t("cod"), available: true, logo: null, icon: Banknote },
-    { value: "BKASH", label: "bKash", available: false, logo: "/logos/bkash.webp" },
-    { value: "NAGAD", label: "Nagad", available: false, logo: "/logos/nagad.svg" },
-    { value: "ROCKET", label: "Rocket", available: false, logo: "/logos/rocket.webp" },
-    { value: "UPAY", label: "UPay", available: false, logo: "/logos/upay.webp" },
-    {
-      value: "SSLCOMMERZ",
-      label: `SSLCommerz (${t("card")})`,
-      available: false,
-      logo: null,
-      icon: CreditCard,
-    },
-    { value: "BANK", label: "Bank", available: false, logo: null, icon: Building2 },
+    { value: "COD", label: t("cod"), available: !codBlocked && !advanceRequired, logo: null, icon: Banknote },
+    { value: "EPS", label: "EPS", available: true, logo: null, icon: CreditCard },
   ];
   const [orderState, orderAction, orderPending] = useActionState<CheckoutState, FormData>(
     placeOrder,
@@ -322,6 +311,18 @@ export function CheckoutForm({ addresses }: { addresses: Address[] }) {
       <form action={orderAction} id="checkout-form" className="space-y-6">
         <section className="rounded-xl border bg-card p-5">
           <h2 className="mb-4 font-semibold">{t("payment")}</h2>
+          {(codBlocked || advanceRequired) && (
+            <p className="mb-3 text-sm text-destructive">
+              {advanceRequired
+                ? "এই অর্ডারটি নিশ্চিত করতে ডেলিভারি চার্জ অগ্রিম পরিশোধ করতে হবে।"
+                : "আপনি দুইবার অর্ডার বাতিল করেছেন, তাই ক্যাশ অন ডেলিভারি বন্ধ। EPS-এ ডেলিভারি চার্জ অগ্রিম পরিশোধ করে অর্ডার করুন।"}
+            </p>
+          )}
+          {!codBlocked && !advanceRequired && (
+            <p className="mb-3 text-sm text-emerald-600">
+              আপনি পণ্য হাতে পেয়ে ক্যাশ অন ডেলিভারিতে মূল্য পরিশোধ করতে পারবেন।
+            </p>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             {PAYMENT_METHODS.map((m) => (
               <label
@@ -334,7 +335,7 @@ export function CheckoutForm({ addresses }: { addresses: Address[] }) {
                   type="radio"
                   name="paymentMethod"
                   value={m.value}
-                  defaultChecked={m.value === "COD"}
+                  defaultChecked={m.value === (codBlocked || advanceRequired ? "EPS" : "COD")}
                   disabled={!m.available}
                   className="mt-1"
                 />

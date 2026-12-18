@@ -4,6 +4,7 @@ import Credentials from "next-auth/providers/credentials";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { verifyPassword } from "@/lib/password";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { authConfig } from "@/auth.config";
 
 const credentialsSchema = z.object({
@@ -59,6 +60,9 @@ const _nextAuth = NextAuth({
         // ইমেইল সবসময় ছোট হাতের অক্ষরে সংরক্ষিত — লগইনেও একইভাবে নরমালাইজ করি
         const email = parsed.data.email.trim().toLowerCase();
         const { password } = parsed.data;
+
+        const rl = await checkRateLimit(`login:${email}`, 5, 15 * 60 * 1000);
+        if (!rl.ok) return null;
         const user = await prisma.user.findUnique({ where: { email } });
         if (!user) return null;
 

@@ -176,7 +176,7 @@ function NumberVerifier({
   const [celebrate, setCelebrate] = useState(false);
   const [pending, startTransition] = useTransition();
   const boxes = useRef<Array<HTMLInputElement | null>>([]);
-  const sentTo = useRef("");
+  const [sentTo, setSentTo] = useState("");
 
   const isVerified = verifiedFor !== null && verifiedFor === value;
   const numberOk = mobileRe.test(value);
@@ -202,7 +202,7 @@ function NumberVerifier({
       setMessage(result.message ?? null);
       if (result.devCode) setDevCode(result.devCode);
       if (result.ok) {
-        sentTo.current = value;
+        setSentTo(value);
         setDigits(Array(OTP_LENGTH).fill(""));
         setEditing(false);
         setStage("sent");
@@ -423,7 +423,7 @@ function NumberVerifier({
           </button>
           <p className="text-lg font-bold">{t("otpVerify")}</p>
           <p className="mt-1.5 text-xs text-muted-foreground">
-            {t("otpSentTo", { number: sentTo.current, length: OTP_LENGTH })}
+            {t("otpSentTo", { number: sentTo, length: OTP_LENGTH })}
           </p>
 
           <div className="mt-5 flex justify-center gap-3">

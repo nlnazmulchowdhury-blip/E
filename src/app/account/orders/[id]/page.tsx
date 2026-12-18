@@ -27,6 +27,9 @@ import {
   type OrderStatus,
 } from "@/lib/order-status";
 import { CancelOrderButton } from "@/components/orders/cancel-order-button";
+import { PaymentSuccessCleaner } from "@/components/orders/payment-success-cleaner";
+import { BackButtonGuard } from "@/components/orders/back-button-guard";
+import { getPaymentLogos } from "@/lib/site-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -208,6 +211,18 @@ export default async function OrderDetailPage({
   const order = await getOrderById(session.user.id, id);
   if (!order) notFound();
 
+  // পেমেন্ট মেথডের লোগো (অ্যাডমিন প্যানেল থেকে আপলোড করা); অগ্রিম+COD হলে দুটিরই লোগো
+  const paymentLogos = await getPaymentLogos();
+  const methodLogos = (
+    order.paymentMethod
+      ? order.advanceRequired
+        ? [order.paymentMethod, "COD"]
+        : [order.paymentMethod]
+      : []
+  )
+    .map((key) => paymentLogos[key])
+    .filter((url): url is string => Boolean(url));
+
   const items = order.subOrders.flatMap((sub) => sub.items);
   const sellers = order.subOrders
     .map((sub) => sub.seller)
@@ -270,6 +285,8 @@ export default async function OrderDetailPage({
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
+      <PaymentSuccessCleaner />
+      <BackButtonGuard />
       {placed === "1" && (
         <div className="mb-5 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
           অর্ডার সফলভাবে সম্পন্ন হয়েছে! অর্ডার নম্বর: {order.orderNumber}
@@ -608,7 +625,21 @@ export default async function OrderDetailPage({
               <div className="flex items-center justify-between gap-3 py-3">
                 <dt className="text-muted-foreground">পেমেন্ট মেথড</dt>
                 <dd className="flex items-center gap-1.5 font-medium">
-                  <Banknote className="size-3.5 text-muted-foreground" />
+                  {methodLogos.length > 0 ? (
+                    <span className="flex shrink-0 items-center gap-1">
+                      {methodLogos.map((url) => (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          key={url}
+                          src={url}
+                          alt=""
+                          className="h-4 w-auto max-w-12 rounded-sm object-contain"
+                        />
+                      ))}
+                    </span>
+                  ) : (
+                    <Banknote className="size-3.5 text-muted-foreground" />
+                  )}
                   {order.paymentMethod
                     ? (PAYMENT_METHOD_LABELS[order.paymentMethod] ?? order.paymentMethod)
                     : "—"}

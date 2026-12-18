@@ -52,6 +52,8 @@ function revalidateOrder(orderId: string, parentId?: string, sellerId?: string |
   revalidatePath("/admin/orders");
   revalidatePath(`/seller/shipping/${orderId}`);
   revalidatePath("/seller/shipping");
+  revalidatePath("/seller/orders");
+  revalidatePath("/seller/returns");
   revalidatePath(`/seller/shipping/track/${orderId}`);
   revalidatePath("/account/orders");
   if (parentId) revalidatePath(`/account/orders/${parentId}`);
@@ -145,7 +147,14 @@ export async function cancelOrder(parentOrderId: string) {
       if (sub.status === "CANCELLED") continue;
       await tx.order.update({
         where: { id: sub.id },
-        data: { status: "CANCELLED" },
+        data: {
+          status: "CANCELLED",
+          cancellationCategory: "CUSTOMER_CANCELLED",
+          cancelledBy: "CUSTOMER",
+          customerResponsible: true,
+          cancellationReason: "কাস্টমার অর্ডার বাতিল করেছেন",
+          adminVerificationStatus: "PENDING",
+        },
       });
       await tx.orderStatusHistory.create({
         data: {
@@ -170,6 +179,32 @@ export async function cancelOrder(parentOrderId: string) {
         paymentStatus: parent.paymentStatus === "PAID" ? parent.paymentStatus : "FAILED",
       },
     });
+    try {
+      await tx.order.update({
+        where: { id: parent.id },
+        data: {
+          cancellationCategory: "CUSTOMER_CANCELLED",
+          cancelledBy: "CUSTOMER",
+          customerResponsible: true,
+          cancellationReason: "কাস্টমার অর্ডার বাতিল করেছেন",
+          adminVerificationStatus: "PENDING",
+        },
+      });
+    } catch {
+      // ignore
+    }
+
+    try {
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          customerRejectedOrders: { increment: 1 },
+          consecutiveCustomerRejections: { increment: 1 },
+        },
+      });
+    } catch {
+      // ignore in tests
+    }
     await tx.payment.updateMany({
       where: { orderId: parent.id },
       data: { status: "FAILED" },

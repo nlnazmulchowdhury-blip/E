@@ -1,13 +1,17 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimit, clientIp, rateLimitResponse } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 // ডেটাবেসে রাখা আপলোড করা ছবি সার্ভ করে (পাবলিক, দীর্ঘ ক্যাশ)
+
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const rl = await checkRateLimit(`image:${clientIp(req)}`, 120, 60_000);
+  if (!rl.ok) return rateLimitResponse(rl.resetAt);
   const { id } = await params;
 
   const asset = await prisma.mediaAsset.findUnique({

@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
       deleteMany: vi.fn(),
     },
     inventory: { findFirst: vi.fn(), update: vi.fn() },
-    productImage: { deleteMany: vi.fn(), createMany: vi.fn() },
+    productImage: { findMany: vi.fn(), deleteMany: vi.fn(), createMany: vi.fn() },
     auditLog: { create: vi.fn() },
   },
 }));
@@ -58,6 +58,7 @@ beforeEach(() => {
   mocks.auth.mockResolvedValue({ user: { id: "admin-1", role: "ADMIN" } });
   mocks.prisma.category.findUnique.mockResolvedValue({ id: "cat-1", slug: "fashion" });
   mocks.prisma.product.findUnique.mockResolvedValue(EXISTING);
+  mocks.prisma.productImage.findMany.mockResolvedValue([]);
   mocks.prisma.product.findFirst.mockResolvedValue(null);
   mocks.prisma.product.update.mockResolvedValue({ id: "p-1" });
   mocks.prisma.inventory.findFirst.mockResolvedValue({ id: "inv-1", stock: 50 });

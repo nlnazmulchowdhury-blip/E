@@ -3,7 +3,13 @@ import { auth } from "@/auth";
 import { syncAllProductsToGorse, isGorseEnabled } from "@/lib/gorse";
 import { prisma } from "@/lib/prisma";
 
-export async function POST() {
+import { checkRateLimit, clientIp, rateLimitResponse } from "@/lib/rate-limit";
+
+export async function POST(request?: Request) {
+  if (request) {
+    const rl = await checkRateLimit(`gorse:${clientIp(request)}`, 10, 60_000);
+    if (!rl.ok) return rateLimitResponse(rl.resetAt);
+  }
   const session = await auth();
   if (session?.user?.role !== "ADMIN") {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });

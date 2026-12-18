@@ -6,7 +6,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { invalidateCache } from "@/lib/cache";
 import { hashPassword } from "@/lib/password";
-import { categorySchema, productSchema, couponSchema, bannerSchema, siteSettingsSchema, staffSchema, staffPermissionsSchema } from "@/lib/validation";
+import { categorySchema, productSchema, couponSchema, bannerSchema, siteSettingsSchema, paymentSetupSchema, staffSchema, staffPermissionsSchema } from "@/lib/validation";
 import { slugify, formatBDT } from "@/lib/format";
 import { stockOf } from "@/lib/inventory";
 import { COMMISSION_SETTING_KEY, SITE_SETTING_KEYS } from "@/lib/site-settings";
@@ -17,6 +17,7 @@ import {
 } from "@/lib/delivery-couriers";
 import { type DeliveryCourier } from "@/lib/shipping";
 import { syncProductToGorse } from "@/lib/gorse";
+import { deleteCloudinaryImagesByUrl } from "@/lib/cloudinary";
 import { updateOrderStatus } from "@/lib/actions/orders";
 import { type OrderStatus } from "@/lib/order-status";
 import { requireAdminOrStaff } from "@/lib/permissions";
@@ -555,6 +556,16 @@ export async function updateProduct(
     });
   }
 
+  // প্রোডাক্ট থেকে সরানো ছবিগুলোর Cloudinary ফাইল মুছে দিই
+  const oldImages = await prisma.productImage.findMany({
+    where: { productId: id },
+    select: { url: true },
+  });
+  const nextImageSet = new Set(imageUrls);
+  await deleteCloudinaryImagesByUrl(
+    oldImages.map((img) => img.url).filter((url) => !nextImageSet.has(url))
+  );
+
   await prisma.productImage.deleteMany({ where: { productId: id } });
   await prisma.productImage.createMany({
     data: imageUrls.map((url, i) => ({ url, position: i, productId: id })),
@@ -1016,6 +1027,10 @@ export async function updateBanner(
     where: { id },
     data: bannerData(parsed.data, !!parsed.data.isActive),
   });
+  // ব্যানারের ছবি বদলালে আগের Cloudinary ছবিটি মুছে দিই
+  if (existing.imageUrl && existing.imageUrl !== parsed.data.imageUrl) {
+    await deleteCloudinaryImagesByUrl([existing.imageUrl]);
+  }
   await logAudit(adminId, "UPDATE", "BANNER", id, {
     position: parsed.data.position,
     title: parsed.data.title || null,
@@ -1052,6 +1067,7 @@ export async function deleteBanner(id: string) {
 
   // ব্যানারের কোনো অর্ডার/আর্থিক রেকর্ড থাকে না — হার্ড ডিলিট নিরাপদ
   await prisma.banner.delete({ where: { id } });
+  await deleteCloudinaryImagesByUrl([existing.imageUrl]);
   await logAudit(adminId, "DELETE", "BANNER", id, { title: existing.title });
 
   invalidateCache("banners");
@@ -1078,6 +1094,16 @@ export async function saveSiteSettings(
     showFlashSale: formData.get("showFlashSale") || undefined,
     showNewArrivals: formData.get("showNewArrivals") || undefined,
     showBestRated: formData.get("showBestRated") || undefined,
+    footerTagline: formData.get("footerTagline") || "",
+    footerHotline: formData.get("footerHotline") || "",
+    footerEmail: formData.get("footerEmail") || "",
+    footerAddress: formData.get("footerAddress") || "",
+    footerPaymentMethods: formData.get("footerPaymentMethods") || "",
+    footerCopyright: formData.get("footerCopyright") || "",
+    footerShowQuickLinks: formData.get("footerShowQuickLinks") || undefined,
+    footerShowCustomerService: formData.get("footerShowCustomerService") || undefined,
+    footerShowContact: formData.get("footerShowContact") || undefined,
+    footerShowPaymentMethods: formData.get("footerShowPaymentMethods") || undefined,
     paymentBkash: formData.get("paymentBkash") || undefined,
     paymentNagad: formData.get("paymentNagad") || undefined,
     paymentRocket: formData.get("paymentRocket") || undefined,
@@ -1100,6 +1126,16 @@ export async function saveSiteSettings(
     [SITE_SETTING_KEYS.showFlashSale, !!d.showFlashSale],
     [SITE_SETTING_KEYS.showNewArrivals, !!d.showNewArrivals],
     [SITE_SETTING_KEYS.showBestRated, !!d.showBestRated],
+    [SITE_SETTING_KEYS.footerTagline, d.footerTagline || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.footerHotline, d.footerHotline || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.footerEmail, d.footerEmail || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.footerAddress, d.footerAddress || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.footerPaymentMethods, d.footerPaymentMethods || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.footerCopyright, d.footerCopyright || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.footerShowQuickLinks, !!d.footerShowQuickLinks],
+    [SITE_SETTING_KEYS.footerShowCustomerService, !!d.footerShowCustomerService],
+    [SITE_SETTING_KEYS.footerShowContact, !!d.footerShowContact],
+    [SITE_SETTING_KEYS.footerShowPaymentMethods, !!d.footerShowPaymentMethods],
     [SITE_SETTING_KEYS.paymentBkash, !!d.paymentBkash],
     [SITE_SETTING_KEYS.paymentNagad, !!d.paymentNagad],
     [SITE_SETTING_KEYS.paymentRocket, !!d.paymentRocket],
@@ -1124,6 +1160,114 @@ export async function saveSiteSettings(
   revalidatePath("/admin/settings");
   revalidatePath("/");
   return { message: "সেটিংস সেভ হয়েছে" };
+}
+
+// ===== পেমেন্ট সেটআপ (প্ল্যাটফর্মের বিকাশ/নগদ/রকেট/উপায়/ব্যাংক বিবরণ) =====
+
+export async function savePaymentSetup(
+  _prevState: AdminState,
+  formData: FormData
+): Promise<AdminState> {
+  const adminId = await requireAdmin("settings");
+
+  const parsed = paymentSetupSchema.safeParse({
+    bkashNumber: formData.get("bkashNumber") || "",
+    nagadNumber: formData.get("nagadNumber") || "",
+    rocketNumber: formData.get("rocketNumber") || "",
+    upayNumber: formData.get("upayNumber") || "",
+    bankName: formData.get("bankName") || "",
+    bankAccountName: formData.get("bankAccountName") || "",
+    bankAccountNo: formData.get("bankAccountNo") || "",
+    epsMerchantId: formData.get("epsMerchantId") || "",
+    epsStoreId: formData.get("epsStoreId") || "",
+    epsUsername: formData.get("epsUsername") || "",
+    epsPassword: formData.get("epsPassword") || "",
+    epsHashKey: formData.get("epsHashKey") || "",
+    epsBaseUrl: formData.get("epsBaseUrl") || "",
+    epsLogo: formData.get("epsLogo") || "",
+    codLogo: formData.get("codLogo") || "",
+    bkashLogo: formData.get("bkashLogo") || "",
+    nagadLogo: formData.get("nagadLogo") || "",
+  });
+
+  if (!parsed.success) {
+    return { errors: parsed.error.flatten().fieldErrors, message: "ফর্মে ভুল আছে" };
+  }
+
+  const d = parsed.data;
+
+  // আগের লোগোগুলো মনে রাখি — বদলালে বা সরালে পুরোনো Cloudinary ছবি মুছে দেব
+  const oldLogoRows = await prisma.siteSetting.findMany({
+    where: {
+      key: {
+        in: [
+          SITE_SETTING_KEYS.paymentLogoEps,
+          SITE_SETTING_KEYS.paymentLogoCod,
+          SITE_SETTING_KEYS.paymentLogoBkash,
+          SITE_SETTING_KEYS.paymentLogoNagad,
+        ],
+      },
+    },
+  });
+  const oldLogos = new Map(
+    oldLogoRows.map((row) => [
+      row.key,
+      typeof row.value === "string" ? row.value : "",
+    ])
+  );
+
+  const entries: [string, Prisma.InputJsonValue | Prisma.JsonNullValueInput][] = [
+    [SITE_SETTING_KEYS.paymentBkashNumber, d.bkashNumber || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.paymentNagadNumber, d.nagadNumber || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.paymentRocketNumber, d.rocketNumber || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.paymentUpayNumber, d.upayNumber || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.paymentBankName, d.bankName || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.paymentBankAccountName, d.bankAccountName || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.paymentBankAccountNo, d.bankAccountNo || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.paymentEpsMerchantId, d.epsMerchantId || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.paymentEpsStoreId, d.epsStoreId || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.paymentEpsUsername, d.epsUsername || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.paymentEpsPassword, d.epsPassword || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.paymentEpsHashKey, d.epsHashKey || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.paymentEpsBaseUrl, d.epsBaseUrl || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.paymentLogoEps, d.epsLogo || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.paymentLogoCod, d.codLogo || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.paymentLogoBkash, d.bkashLogo || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.paymentLogoNagad, d.nagadLogo || Prisma.JsonNull],
+  ];
+
+  await prisma.$transaction(
+    entries.map(([key, value]) =>
+      prisma.siteSetting.upsert({
+        where: { key },
+        update: { value },
+        create: { key, value },
+      })
+    )
+  );
+
+  // সরানো বা বদলানো লোগোর পুরোনো Cloudinary ছবি মুছে দিই
+  const nextLogos: [string, string][] = [
+    [SITE_SETTING_KEYS.paymentLogoEps, d.epsLogo ?? ""],
+    [SITE_SETTING_KEYS.paymentLogoCod, d.codLogo ?? ""],
+    [SITE_SETTING_KEYS.paymentLogoBkash, d.bkashLogo ?? ""],
+    [SITE_SETTING_KEYS.paymentLogoNagad, d.nagadLogo ?? ""],
+  ];
+  const removedLogos = nextLogos
+    .map(([key, next]) => {
+      const old = oldLogos.get(key) ?? "";
+      return old && old !== next ? old : null;
+    })
+    .filter((url): url is string => !!url);
+  await deleteCloudinaryImagesByUrl(removedLogos);
+  await logAudit(adminId, "UPDATE", "SETTING", undefined, {
+    keys: entries.map(([key]) => key),
+  });
+
+  invalidateCache("site-settings");
+  revalidatePath("/admin/payment-setup");
+  revalidatePath("/");
+  return { message: "পেমেন্ট সেটআপ সেভ হয়েছে" };
 }
 
 // ব্যানার স্লাইডার কত সেকেন্ড পর পর বদলাবে

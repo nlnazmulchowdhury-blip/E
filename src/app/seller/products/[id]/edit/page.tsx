@@ -43,7 +43,10 @@ export default async function SellerEditProductPage({
   });
   if (!product) notFound();
 
-  const categories = await prisma.category.findMany({ orderBy: { name: "asc" } });
+  const categories = await prisma.category.findMany({
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    select: { id: true, name: true, slug: true, parentId: true, sortOrder: true },
+  });
 
   const optionImages = (product.optionImages ?? {}) as {
     colors?: Record<string, string>;

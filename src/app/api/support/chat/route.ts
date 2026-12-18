@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { checkRateLimit, clientIp, rateLimitResponse } from "@/lib/rate-limit";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { getSiteSettings, SITE_SETTING_KEYS } from "@/lib/site-settings";
@@ -52,6 +53,8 @@ const MAX_MESSAGES = 20;
 const MAX_INPUT_CHARS = 2000;
 
 export async function POST(req: Request) {
+  const rl = await checkRateLimit(`support:${clientIp(req)}`, 20, 60_000);
+  if (!rl.ok) return rateLimitResponse(rl.resetAt);
   let body: { messages?: ChatMessage[] };
   try {
     body = await req.json();

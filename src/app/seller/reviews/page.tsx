@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import {
@@ -138,7 +139,7 @@ export default async function SellerReviewsPage({
         <div className="mb-3 rounded-xl border bg-card p-3">
           <p className="mb-2 text-xs font-medium text-muted-foreground">{t("starFilter")}</p>
           <div className="flex flex-wrap gap-2">
-            <a
+            <Link
               href="/seller/reviews"
               className={cn(
                 "rounded-full border px-3 py-1.5 text-sm font-medium transition-colors",
@@ -148,9 +149,9 @@ export default async function SellerReviewsPage({
               )}
             >
               {t("all")}
-            </a>
+            </Link>
             {[5, 4, 3, 2, 1].map((rating) => (
-              <a
+              <Link
                 key={rating}
                 href={`/seller/reviews?rating=${rating}`}
                 className={cn(
@@ -161,7 +162,7 @@ export default async function SellerReviewsPage({
                 )}
               >
                 {rating} <Star className="size-3 fill-current" />
-              </a>
+              </Link>
             ))}
           </div>
         </div>

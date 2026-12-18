@@ -1,28 +1,27 @@
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { FlatCompat } from "@eslint/eslintrc";
+import { defineConfig, globalIgnores } from "eslint/config";
+import nextVitals from "eslint-config-next/core-web-vitals";
+import nextTs from "eslint-config-next/typescript";
 
-const baseDirectory = path.dirname(fileURLToPath(import.meta.url));
-// eslint-config-next@15 এখনো eslintrc ফরম্যাটে আছে, তাই FlatCompat দিয়ে লোড করা হয়।
-const compat = new FlatCompat({ baseDirectory });
-
-const eslintConfig = [
-  ...compat.extends("next/core-web-vitals", "next/typescript"),
-  // Prisma-র seed স্ক্রিপ্ট Node-এর CommonJS — require অনুমোদিত
+export default defineConfig([
+  ...nextVitals,
+  ...nextTs,
+  // Prisma seed ও AI backend Node-এর CommonJS — require অনুমোদিত
   {
-    files: ["prisma/**/*.js"],
+    files: ["prisma/**/*.js", "backend/**/*.js"],
     rules: { "@typescript-eslint/no-require-imports": "off" },
   },
-  {
-    ignores: [
-      ".next/**",
-      ".open-next/**",
-      ".wrangler/**",
-      "out/**",
-      "build/**",
-      "next-env.d.ts",
-    ],
-  },
-];
-
-export default eslintConfig;
+  globalIgnores([
+    ".next/**",
+    ".open-next/**",
+    ".wrangler/**",
+    ".tmp/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts",
+    // এই ফোল্ডারগুলো এই অ্যাপের কোড নয় — লিন্ট করার দরকার নেই
+    "freebuff-sites-build/**",
+    "freefall/**",
+    "standalone-ai-saas/**",
+    "worker.js",
+  ]),
+]);

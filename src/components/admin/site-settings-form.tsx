@@ -22,6 +22,16 @@ export type SiteSettingsDefaults = {
   paymentRocket: boolean;
   paymentUpay: boolean;
   paymentBank: boolean;
+  footerTagline: string;
+  footerHotline: string;
+  footerEmail: string;
+  footerAddress: string;
+  footerPaymentMethods: string;
+  footerCopyright: string;
+  footerShowQuickLinks: boolean;
+  footerShowCustomerService: boolean;
+  footerShowContact: boolean;
+  footerShowPaymentMethods: boolean;
 };
 
 export function SiteSettingsForm({ defaults }: { defaults: SiteSettingsDefaults }) {
@@ -123,6 +133,76 @@ export function SiteSettingsForm({ defaults }: { defaults: SiteSettingsDefaults 
           <label className="flex cursor-pointer items-center gap-2 text-sm">
             <Checkbox name="paymentBank" className="size-4" defaultChecked={defaults.paymentBank} />
             Bank
+          </label>
+        </div>
+      </div>
+
+      <div className="rounded-xl border bg-card p-4">
+        <p className="mb-3 text-sm font-semibold">ফুটার কন্টেন্ট</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="footerTagline">ফুটার ট্যাগলাইন</Label>
+            <Input id="footerTagline" name="footerTagline" defaultValue={defaults.footerTagline} placeholder="বাংলাদেশের বিশ্বস্ত অনলাইন শপিং প্ল্যাটফর্ম" />
+            {state.errors?.footerTagline && (
+              <p className="mt-1 text-xs text-destructive">{state.errors.footerTagline[0]}</p>
+            )}
+          </div>
+          <div>
+            <Label htmlFor="footerHotline">হটলাইন</Label>
+            <Input id="footerHotline" name="footerHotline" defaultValue={defaults.footerHotline} placeholder="09612-000000" />
+            {state.errors?.footerHotline && (
+              <p className="mt-1 text-xs text-destructive">{state.errors.footerHotline[0]}</p>
+            )}
+          </div>
+          <div>
+            <Label htmlFor="footerEmail">সাপোর্ট ইমেইল</Label>
+            <Input id="footerEmail" name="footerEmail" defaultValue={defaults.footerEmail} placeholder="support@temobay.com" />
+            {state.errors?.footerEmail && (
+              <p className="mt-1 text-xs text-destructive">{state.errors.footerEmail[0]}</p>
+            )}
+          </div>
+          <div>
+            <Label htmlFor="footerAddress">ঠিকানা</Label>
+            <Input id="footerAddress" name="footerAddress" defaultValue={defaults.footerAddress} placeholder="ঢাকা, বাংলাদেশ" />
+            {state.errors?.footerAddress && (
+              <p className="mt-1 text-xs text-destructive">{state.errors.footerAddress[0]}</p>
+            )}
+          </div>
+          <div>
+            <Label htmlFor="footerPaymentMethods">পেমেন্ট মেথড লেবেল</Label>
+            <Input id="footerPaymentMethods" name="footerPaymentMethods" defaultValue={defaults.footerPaymentMethods} placeholder="EPS • ক্যাশ অন ডেলিভারি" />
+            {state.errors?.footerPaymentMethods && (
+              <p className="mt-1 text-xs text-destructive">{state.errors.footerPaymentMethods[0]}</p>
+            )}
+          </div>
+          <div>
+            <Label htmlFor="footerCopyright">কপিরাইট লাইন</Label>
+            <Input id="footerCopyright" name="footerCopyright" defaultValue={defaults.footerCopyright} placeholder="সর্বস্বত্ব সংরক্ষিত" />
+            {state.errors?.footerCopyright && (
+              <p className="mt-1 text-xs text-destructive">{state.errors.footerCopyright[0]}</p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="rounded-xl border bg-card p-4">
+        <p className="mb-3 text-sm font-semibold">ফুটার সেকশন দেখান/লুকান</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <Checkbox name="footerShowQuickLinks" className="size-4" defaultChecked={defaults.footerShowQuickLinks} />
+            কুইক লিংক দেখান
+          </label>
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <Checkbox name="footerShowCustomerService" className="size-4" defaultChecked={defaults.footerShowCustomerService} />
+            কাস্টমার সার্ভিস দেখান
+          </label>
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <Checkbox name="footerShowContact" className="size-4" defaultChecked={defaults.footerShowContact} />
+            যোগাযোগ দেখান
+          </label>
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <Checkbox name="footerShowPaymentMethods" className="size-4" defaultChecked={defaults.footerShowPaymentMethods} />
+            পেমেন্ট মেথড লেবেল দেখান
           </label>
         </div>
       </div>

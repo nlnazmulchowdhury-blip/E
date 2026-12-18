@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import type { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
@@ -9,6 +10,7 @@ import { sellerApplicationSchema, shopUsernameSchema, productSchema, withdrawalS
 import { generateUniqueShopUsername, isValidShopUsername, normalizeShopUsername } from "@/lib/shop-username";
 import { slugify, formatBDT } from "@/lib/format";
 import { clearPaymentOtp, consumePaymentOtp, createPaymentOtp, PAYMENT_METHODS, readVerifiedHistory, removeSavedNumber, replaceSavedNumber, type PaymentMethod } from "@/lib/payment-otp";
+import { deleteCloudinaryImagesByUrl } from "@/lib/cloudinary";
 
 import { sendOtpSms, sendOtpWhatsApp } from "@/lib/sms";
 
@@ -283,10 +285,24 @@ export async function updateShopSettings(
     shopData.bannerUrl = (formData.get("bannerUrl") as string)?.trim() || null;
   }
 
+  // লোগো/কভার বদলালে বা সরালে পুরোনো Cloudinary ছবি মুছে দিই
+  const oldShopImages: string[] = [];
+  const nextLogo = typeof shopData.logoUrl === "string" ? shopData.logoUrl : null;
+  if (formData.has("logoUrl") && shop.logoUrl && shop.logoUrl !== nextLogo) {
+    oldShopImages.push(shop.logoUrl);
+  }
+  const nextBanner = typeof shopData.bannerUrl === "string" ? shopData.bannerUrl : null;
+  if (formData.has("bannerUrl") && shop.bannerUrl && shop.bannerUrl !== nextBanner) {
+    oldShopImages.push(shop.bannerUrl);
+  }
+
   await prisma.shop.update({
     where: { id: shop.id },
     data: shopData,
   });
+  if (oldShopImages.length > 0) {
+    await deleteCloudinaryImagesByUrl(oldShopImages);
+  }
 
   const profileData: Record<string, unknown> = {};
   if (formData.has("bankName")) profileData.bankName = d.bankName || null;
@@ -574,8 +590,12 @@ function parseOptionImages(
   };
 }
 
-function parseProductForm(formData: FormData) {
-  return productSchema.safeParse({
+type ParsedProduct =
+  | { ok: true; data: z.infer<typeof productSchema> }
+  | { ok: false; errors: Record<string, string[]> };
+
+function parseProductForm(formData: FormData): ParsedProduct {
+  const parsed = productSchema.safeParse({
     title: formData.get("title"),
     description: formData.get("description"),
     price: formData.get("price"),
@@ -586,6 +606,14 @@ function parseProductForm(formData: FormData) {
     imageUrls: formData.get("imageUrls"),
     status: "PENDING",
   });
+  if (!parsed.success) {
+    return { ok: false, errors: parsed.error.flatten().fieldErrors };
+  }
+  // সেলারের ফর্মে "আগের দাম" আবশ্যক — খালি রাখা যাবে না
+  if (typeof parsed.data.compareAtPrice !== "number") {
+    return { ok: false, errors: { compareAtPrice: ["আগের দাম দিন"] } };
+  }
+  return { ok: true, data: parsed.data };
 }
 
 async function uniqueProductSlug(title: string) {
@@ -603,8 +631,8 @@ export async function createSellerProduct(
   const { profile } = await requireSeller();
 
   const parsed = parseProductForm(formData);
-  if (!parsed.success) {
-    return { errors: parsed.error.flatten().fieldErrors, message: "ফর্মে ভুল আছে" };
+  if (!parsed.ok) {
+    return { errors: parsed.errors, message: "ফর্মে ভুল আছে" };
   }
 
   const d = parsed.data;
@@ -664,8 +692,8 @@ export async function updateSellerProduct(
   }
 
   const parsed = parseProductForm(formData);
-  if (!parsed.success) {
-    return { errors: parsed.error.flatten().fieldErrors, message: "ফর্মে ভুল আছে" };
+  if (!parsed.ok) {
+    return { errors: parsed.errors, message: "ফর্মে ভুল আছে" };
   }
 
   const d = parsed.data;
@@ -713,6 +741,16 @@ export async function updateSellerProduct(
       data: { stock: d.stock },
     });
   }
+
+  // প্রোডাক্ট থেকে সরানো ছবিগুলোর Cloudinary ফাইল মুছে দিই
+  const oldImages = await prisma.productImage.findMany({
+    where: { productId },
+    select: { url: true },
+  });
+  const nextImageSet = new Set(imageUrls);
+  await deleteCloudinaryImagesByUrl(
+    oldImages.map((img) => img.url).filter((url) => !nextImageSet.has(url))
+  );
 
   await prisma.productImage.deleteMany({ where: { productId } });
   await prisma.productImage.createMany({

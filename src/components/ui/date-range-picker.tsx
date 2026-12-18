@@ -35,12 +35,6 @@ export function DateRangePicker({ from, to, status, orderId, q, basePath, minDat
   const minDateObj = minDate ? new Date(minDate + "T00:00:00") : undefined;
   const maxDateObj = maxDate ? new Date(maxDate + "T00:00:00") : undefined;
 
-  useEffect(() => {
-    const updateMonths = () => setMonths(window.innerWidth < 640 ? 1 : 2);
-    updateMonths();
-    window.addEventListener("resize", updateMonths);
-    return () => window.removeEventListener("resize", updateMonths);
-  }, []);
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [months, setMonths] = useState(2);
@@ -53,6 +47,13 @@ export function DateRangePicker({ from, to, status, orderId, q, basePath, minDat
     }
     return undefined;
   });
+
+  useEffect(() => {
+    const updateMonths = () => setMonths(window.innerWidth < 640 ? 1 : 2);
+    updateMonths();
+    window.addEventListener("resize", updateMonths);
+    return () => window.removeEventListener("resize", updateMonths);
+  }, []);
 
   function pushParams(nextFrom?: string, nextTo?: string) {
     const params = new URLSearchParams();

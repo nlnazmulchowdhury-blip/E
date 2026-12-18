@@ -25,7 +25,11 @@ export default async function SellerNewProductPage() {
   const profile = await resolveSellerProfile(session);
   if (!profile || profile.status !== "APPROVED") redirect("/access-denied");
 
-  const categories = await prisma.category.findMany({ orderBy: { name: "asc" } });
+  // পূর্ণ শ্রেণিবিন্যাস (রুট + উপ-শ্রেণি) — পিকার ধাপে ধাপে দেখায়
+  const categories = await prisma.category.findMany({
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    select: { id: true, name: true, slug: true, parentId: true, sortOrder: true },
+  });
 
   return (
     <div className="max-w-2xl">

@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimit, clientIp, rateLimitResponse } from "@/lib/rate-limit";
 import { syncShipmentTracking } from "@/lib/courier-sync";
 
 const EVENTS_KEY = "courier.webhook.events";
@@ -51,6 +52,8 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ provider: string }> }
 ) {
+  const rl = await checkRateLimit(`webhook:${clientIp(request)}`, 100, 60_000);
+  if (!rl.ok) return rateLimitResponse(rl.resetAt);
   const { provider } = await params;
   const id = provider.toUpperCase();
   const secret = webhookSecret(id);
@@ -77,6 +80,18 @@ export async function POST(
     body = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
   } catch {
     return NextResponse.json({ ok: false, error: "JSON পড়া যায়নি" }, { status: 400 });
+  }
+
+  // Replay protection: if provider sends a timestamp, reject stale/future events.
+  const eventTimeRaw = readString(body, ["timestamp", "event_time", "time", "created_at", "createdAt"]);
+  if (eventTimeRaw) {
+    const ts = Date.parse(eventTimeRaw);
+    if (!Number.isNaN(ts)) {
+      const age = Math.abs(Date.now() - ts);
+      if (age > 5 * 60 * 1000) {
+        return NextResponse.json({ ok: false, error: "ইভেন্টের সময় অবৈধ" }, { status: 400 });
+      }
+    }
   }
 
   const trackingId = readString(body, [

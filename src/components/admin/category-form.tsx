@@ -7,13 +7,34 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-type ParentOption = { id: string; name: string };
+type ParentOption = { id: string; name: string; parentId?: string | null };
 
 export function CategoryForm({ parentOptions }: { parentOptions: ParentOption[] }) {
   const [state, formAction, pending] = useActionState<AdminState, FormData>(
     createCategory,
     {}
   );
+
+  // গাছে সর্বোচ্চ ৩ স্তর: রুট › সাব-ক্যাটাগরি; লেভেল-৩ ক্যাটাগরির আর নিচে সন্তান বসানো যাবে না
+  const byId = new Map(parentOptions.map((c) => [c.id, c]));
+  const depthOf = (c: ParentOption): number => {
+    let depth = 1;
+    let cur: ParentOption | undefined = c;
+    const seen = new Set<string>([c.id]);
+    while (cur?.parentId && byId.has(cur.parentId) && !seen.has(cur.parentId)) {
+      seen.add(cur.parentId);
+      cur = byId.get(cur.parentId);
+      depth++;
+    }
+    return depth;
+  };
+  const sortedParents = parentOptions
+    .filter((c) => !c.name.includes("→") && depthOf(c) < 3)
+    .map((c) => ({
+      ...c,
+      label: c.parentId && byId.has(c.parentId) ? `${byId.get(c.parentId)!.name} › ${c.name}` : c.name,
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label, "bn"));
 
   return (
     <form action={formAction} className="space-y-4">
@@ -37,13 +58,11 @@ export function CategoryForm({ parentOptions }: { parentOptions: ParentOption[] 
           defaultValue=""
         >
           <option value="">— কোনোটি না —</option>
-          {parentOptions
-            .filter((c) => !c.name.includes("→"))
-            .map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
+          {sortedParents.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.label}
+            </option>
+          ))}
         </select>
       </div>
       <Button type="submit" disabled={pending}>

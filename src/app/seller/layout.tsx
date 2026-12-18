@@ -57,6 +57,8 @@ export default async function SellerLayout({
     <div className="mx-auto max-w-7xl px-4 py-8">
       {adminViewedSellerId && <AdminSellerViewBar shopName={profile.shop.name} />}
       <SellerNav variant="mobile" />
+      {/* ফোনে মেনু-বার ফিক্সড থাকায় কনটেন্ট যেন তার নিচে শুরু হয় */}
+      <div aria-hidden className="h-12 md:hidden" />
       <div className="flex gap-8">
         <aside className="hidden w-56 shrink-0 md:block">
           <div className="mb-4 flex items-center gap-3 rounded-xl border bg-card p-3">

@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { ChatWidget } from "@/components/support/chat-widget";
 import { Header } from "@/components/layout/header";
 import { Footer } from "@/components/layout/footer";
+import { getSiteSetting, SITE_SETTING_KEYS } from "@/lib/site-settings";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { config } from "@fortawesome/fontawesome-svg-core";
 import "@fortawesome/fontawesome-svg-core/styles.css";
@@ -45,6 +46,20 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
 
+  const [tagline, hotline, email, address, paymentMethods, copyright, showQuickLinks, showCustomerService, showContact, showPaymentMethods] =
+    await Promise.all([
+      getSiteSetting<string>(SITE_SETTING_KEYS.footerTagline),
+      getSiteSetting<string>(SITE_SETTING_KEYS.footerHotline),
+      getSiteSetting<string>(SITE_SETTING_KEYS.footerEmail),
+      getSiteSetting<string>(SITE_SETTING_KEYS.footerAddress),
+      getSiteSetting<string>(SITE_SETTING_KEYS.footerPaymentMethods),
+      getSiteSetting<string>(SITE_SETTING_KEYS.footerCopyright),
+      getSiteSetting<boolean>(SITE_SETTING_KEYS.footerShowQuickLinks),
+      getSiteSetting<boolean>(SITE_SETTING_KEYS.footerShowCustomerService),
+      getSiteSetting<boolean>(SITE_SETTING_KEYS.footerShowContact),
+      getSiteSetting<boolean>(SITE_SETTING_KEYS.footerShowPaymentMethods),
+    ]);
+
   return (
     <html
       lang={locale}
@@ -55,7 +70,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <NextIntlClientProvider>
           <Header />
           <main className="flex-1">{children}</main>
-          <Footer />
+          <Footer
+            settings={{
+              tagline: tagline ?? undefined,
+              hotline: hotline ?? undefined,
+              email: email ?? undefined,
+              address: address ?? undefined,
+              paymentMethods: paymentMethods ?? undefined,
+              copyright: copyright ?? undefined,
+              showQuickLinks: showQuickLinks ?? undefined,
+              showCustomerService: showCustomerService ?? undefined,
+              showContact: showContact ?? undefined,
+              showPaymentMethods: showPaymentMethods ?? undefined,
+            }}
+          />
           {/* মোবাইল বটম-নেভের জন্য জায়গা */}
           <div className="h-16 md:hidden" aria-hidden="true" />
           <MobileNav />

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { prisma } from "@/lib/prisma";
-import { getProductsByCategory } from "@/lib/data";
+import { getCategoryTree, getProductsByCategory } from "@/lib/data";
+import { categoryPath } from "@/lib/category-tree";
 import { ProductCard } from "@/components/product/product-card";
 import {
   Pagination,
@@ -25,8 +25,13 @@ export default async function CategoryPage({
   const { page: pageParam } = await searchParams;
   const page = Math.max(1, parseInt(pageParam ?? "1", 10) || 1);
 
-  const category = await prisma.category.findUnique({ where: { slug } });
+  const { all, tree } = await getCategoryTree();
+  const category = all.find((c) => c.slug === slug);
   if (!category) notFound();
+
+  // পথ (Electronics › মোবাইল এবং ট্যাবলেট › স্মার্ট ফোন) ও সাব-ক্যাটাগরির চিপ
+  const path = categoryPath(tree, category.id);
+  const children = tree.childrenOf.get(category.id) ?? [];
 
   const { products, total, pages } = await getProductsByCategory(slug, page);
 
@@ -36,14 +41,38 @@ export default async function CategoryPage({
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10">
-      <nav className="mb-4 text-sm text-muted-foreground">
+      <nav className="mb-4 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground">
         <Link href="/categories" className="hover:text-foreground">
           ক্যাটাগরি
         </Link>
-        {" / "}
-        <span className="text-foreground">{category.name}</span>
+        {path.map((node, i) => (
+          <span key={node.id} className="flex items-center gap-1.5">
+            <span aria-hidden>/</span>
+            {i === path.length - 1 ? (
+              <span className="text-foreground">{node.name}</span>
+            ) : (
+              <Link href={`/categories/${node.slug}`} className="hover:text-foreground">
+                {node.name}
+              </Link>
+            )}
+          </span>
+        ))}
       </nav>
       <h1 className="mb-1 text-2xl font-bold">{category.name}</h1>
+
+      {children.length > 0 && (
+        <div className="mb-6 flex flex-wrap gap-2">
+          {children.map((child) => (
+            <Link
+              key={child.id}
+              href={`/categories/${child.slug}`}
+              className="rounded-full border bg-card px-3.5 py-1.5 text-sm text-foreground transition hover:border-primary hover:text-primary"
+            >
+              {child.name}
+            </Link>
+          ))}
+        </div>
+      )}
 
       {products.length === 0 ? (
         <div className="rounded-xl border bg-card p-12 text-center text-muted-foreground">

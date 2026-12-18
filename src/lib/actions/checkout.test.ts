@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
     address: { findFirst: vi.fn() },
     cartItem: { findMany: vi.fn() },
     coupon: { findUnique: vi.fn(), update: vi.fn() },
+    order: { count: vi.fn() },
     $transaction: vi.fn(),
   },
 }));
@@ -24,6 +25,16 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
+vi.mock("@/lib/actions/payment", () => ({
+  initiateBkashPayment: vi.fn(async () => {
+    const { redirect } = await import("next/navigation");
+    redirect("/gateway");
+  }),
+  initiateEpsPayment: vi.fn(async () => {
+    const { redirect } = await import("next/navigation");
+    redirect("/gateway");
+  }),
+}));
 
 function makeTx() {
   return {
@@ -63,7 +74,7 @@ function checkoutForm(overrides: Record<string, string> = {}) {
   const fd = new FormData();
   fd.set("addressId", "addr-1");
   fd.set("deliveryMethod", "STANDARD");
-  fd.set("paymentMethod", "COD");
+  fd.set("paymentMethod", "BKASH");
   fd.set("couponCode", "");
   fd.set("note", "");
   for (const [k, v] of Object.entries(overrides)) fd.set(k, v);
@@ -135,6 +146,7 @@ beforeEach(() => {
     thana: "Dhanmondi",
     addressLine: "House 12, Road 5",
   });
+  mocks.prisma.order.count.mockResolvedValue(0);
 });
 
 describe("placeOrder — Parent + Sub-orders", () => {
@@ -208,9 +220,9 @@ describe("placeOrder — Parent + Sub-orders", () => {
     expect(tx.payment.create).toHaveBeenCalledWith({
       data: {
         orderId: "parent-1",
-        method: "COD",
+        method: "BKASH",
         status: "PENDING",
-        amount: 4243,
+        amount: 60,
       },
     });
     expect(tx.transaction.create).toHaveBeenCalledTimes(1);
@@ -219,7 +231,7 @@ describe("placeOrder — Parent + Sub-orders", () => {
     expect(tx.inventory.updateMany).toHaveBeenCalledTimes(3);
     expect(tx.cartItem.deleteMany).toHaveBeenCalledWith({ where: { userId: "user-1" } });
 
-    expect(mocks.redirect).toHaveBeenCalledWith("/account/orders/parent-1?placed=1");
+    expect(mocks.redirect).toHaveBeenCalledWith("/gateway");
   });
 
   it("পর্যাপ্ত স্টক না থাকলে অর্ডার হয় না, মেসেজ ফেরত দেয়", async () => {

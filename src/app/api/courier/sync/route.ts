@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
+import { checkRateLimit, clientIp, rateLimitResponse } from "@/lib/rate-limit";
 import { syncActiveShipments } from "@/lib/courier-sync";
 
 // কুরিয়ার পোলিং: Cron বা বাইরের শিডিউলার এই endpoint ডাকে।
 // Authorization: Bearer <COURIER_SYNC_SECRET>
 export async function GET(request: Request) {
+  const rl = await checkRateLimit(`courier-sync:${clientIp(request)}`, 10, 60_000);
+  if (!rl.ok) return rateLimitResponse(rl.resetAt);
   const secret = process.env.COURIER_SYNC_SECRET ?? process.env.CRON_SECRET ?? "";
   if (!secret) {
     return NextResponse.json(

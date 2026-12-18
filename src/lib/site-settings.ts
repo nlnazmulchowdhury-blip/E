@@ -19,12 +19,47 @@ export const SITE_SETTING_KEYS = {
   showNewArrivals: "homepage.showNewArrivals",
   showBestRated: "homepage.showBestRated",
   bannerInterval: "homepage.bannerInterval",
+  // ফুটার কন্টেন্ট
+  footerTagline: "footer.tagline",
+  footerHotline: "footer.hotline",
+  footerEmail: "footer.email",
+  footerAddress: "footer.address",
+  footerPaymentMethods: "footer.paymentMethods",
+  footerCopyright: "footer.copyright",
+  footerShowQuickLinks: "footer.showQuickLinks",
+  footerShowCustomerService: "footer.showCustomerService",
+  footerShowContact: "footer.showContact",
+  footerShowPaymentMethods: "footer.showPaymentMethods",
   paymentBkash: "payment.method.bkash",
   paymentNagad: "payment.method.nagad",
   paymentRocket: "payment.method.rocket",
   paymentUpay: "payment.method.upay",
   paymentBank: "payment.method.bank",
+  paymentBkashNumber: "payment.setup.bkashNumber",
+  paymentNagadNumber: "payment.setup.nagadNumber",
+  paymentRocketNumber: "payment.setup.rocketNumber",
+  paymentUpayNumber: "payment.setup.upayNumber",
+  paymentBankName: "payment.setup.bankName",
+  paymentBankAccountName: "payment.setup.bankAccountName",
+  paymentBankAccountNo: "payment.setup.bankAccountNo",
+  paymentEpsMerchantId: "payment.setup.epsMerchantId",
+  paymentEpsStoreId: "payment.setup.epsStoreId",
+  paymentEpsUsername: "payment.setup.epsUsername",
+  paymentEpsPassword: "payment.setup.epsPassword",
+  paymentEpsHashKey: "payment.setup.epsHashKey",
+  paymentEpsBaseUrl: "payment.setup.epsBaseUrl",
+  paymentLogoEps: "payment.logo.eps",
+  paymentLogoCod: "payment.logo.cod",
+  paymentLogoBkash: "payment.logo.bkash",
+  paymentLogoNagad: "payment.logo.nagad",
 } as const;
+
+export const PAYMENT_LOGO_KEYS: Record<string, string> = {
+  EPS: SITE_SETTING_KEYS.paymentLogoEps,
+  COD: SITE_SETTING_KEYS.paymentLogoCod,
+  BKASH: SITE_SETTING_KEYS.paymentLogoBkash,
+  NAGAD: SITE_SETTING_KEYS.paymentLogoNagad,
+};
 
 const KNOWN_KEYS: string[] = [...Object.values(SITE_SETTING_KEYS), COMMISSION_SETTING_KEY];
 const SETTINGS_CACHE_KEY = "site-settings";
@@ -55,6 +90,19 @@ export async function getSiteSettings(keys: readonly string[]): Promise<Record<s
   }
   const all = await settingsSnapshot();
   return Object.fromEntries(keys.map((key) => [key, all[key]]));
+}
+
+// পেমেন্ট মেথড অনুযায়ী অ্যাডমিন-আপলোড করা লোগোর URL
+// (যে মেথডের লোগো সেট করা নেই সেটি null)
+export async function getPaymentLogos(): Promise<Record<string, string | null>> {
+  const methods = Object.keys(PAYMENT_LOGO_KEYS);
+  const values = await getSiteSettings(methods.map((m) => PAYMENT_LOGO_KEYS[m]));
+  return Object.fromEntries(
+    methods.map((m) => {
+      const value = values[PAYMENT_LOGO_KEYS[m]];
+      return [m, typeof value === "string" && value ? value : null];
+    })
+  );
 }
 
 export async function getBannerIntervalSeconds(): Promise<number> {

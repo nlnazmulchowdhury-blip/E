@@ -1,5 +1,5 @@
 // পিসি থেকে ছবি আপলোড করে তার URL ফেরত দেয় — একাধিক জায়গায় দরকার হয়
-export type UploadPurpose = "products" | "shops" | "banners";
+export type UploadPurpose = "products" | "shops" | "banners" | "payments";
 
 const ALLOWED_TYPES = new Set([
   "image/jpeg",
@@ -73,4 +73,19 @@ export function uploadImageFile(
     xhr.ontimeout = () => reject(new Error("আপলোড সময় পার হয়েছে, আবার চেষ্টা করুন"));
     xhr.send(fd);
   });
+}
+
+// Cloudinary থেকে ছবি মোছে (ব্রাউজার থেকে সরাসরি ডিলিট করার জন্য)
+export async function deleteImageByUrl(url: string): Promise<boolean> {
+  if (!url || !url.includes("res.cloudinary.com")) return false;
+  try {
+    const res = await fetch("/api/upload", {
+      method: "DELETE",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ url }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }

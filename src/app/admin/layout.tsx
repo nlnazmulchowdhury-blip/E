@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LayoutDashboard, FolderTree, Package, ShoppingBag, Users, Store, Banknote, Ticket, Percent, RotateCcw, History, BarChart3, Image, Images, Settings, ShieldCheck, Truck } from "lucide-react";
+import { LayoutDashboard, FolderTree, Package, ShoppingBag, Users, Store, Banknote, Ticket, Percent, RotateCcw, History, BarChart3, Image, Images, Settings, ShieldCheck, Truck, CreditCard } from "lucide-react";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
 import { hasPermission } from "@/lib/permissions";
@@ -30,6 +30,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/banners", label: "ব্যানার", icon: Image, perm: "banners", exact: true },
   { href: "/admin/banners/all", label: "সব ব্যানার", icon: Images, perm: "banners" },
   { href: "/admin/settings", label: "সেটিংস", icon: Settings, perm: "settings" },
+  { href: "/admin/payment-setup", label: "পেমেন্ট সেটআপ", icon: CreditCard, perm: "settings" },
   { href: "/admin/staff", label: "স্টাফ", icon: ShieldCheck, adminOnly: true },
   { href: "/admin/audit-logs", label: "অডিট লগ", icon: History, adminOnly: true },
   { href: "/admin/reports", label: "রিপোর্ট", icon: BarChart3, perm: "reports" },

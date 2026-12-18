@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { cn } from "@/lib/utils";
 import { Upload, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -31,6 +32,7 @@ export function ImageUrlInput({
   uploadOnly = false,
   crop,
   purpose = "products",
+  invalid = false,
 }: {
   id: string;
   name: string;
@@ -51,6 +53,8 @@ export function ImageUrlInput({
   crop?: { aspect: number; targetWidth: number; targetHeight: number; title: string };
   /** Cloudinary ফোল্ডারের ধরন — প্রোডাক্ট, শপ নাকি ব্যানার */
   purpose?: UploadPurpose;
+  /** খালি/অসম্পূর্ণ হলে চারপাশে লাল রিং দেখাবে */
+  invalid?: boolean;
 }) {
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
@@ -121,7 +125,12 @@ export function ImageUrlInput({
 
   return (
     <div>
-      <div className="mb-1.5 flex items-center justify-between gap-3">
+      <div
+        className={cn(
+          "mb-1.5 flex items-center justify-between gap-3 rounded-xl border border-transparent p-1 transition-colors",
+          invalid && uploadOnly && "border-destructive ring-3 ring-destructive/20"
+        )}
+      >
         {!hideLabel && !uploadOnly && (
           <Label htmlFor={id}>{single ? t("imageLink") : t("imageLinks")}</Label>
         )}
@@ -157,7 +166,10 @@ export function ImageUrlInput({
 
       {bigPicker && (
         <div
-          className="mb-2 rounded-xl border border-dashed bg-muted/30 p-3"
+          className={cn(
+            "mb-2 rounded-xl border border-dashed bg-muted/30 p-3 transition-colors",
+            invalid && "border-destructive ring-3 ring-destructive/20"
+          )}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();

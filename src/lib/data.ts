@@ -1,19 +1,39 @@
 import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { CACHE_TTL, cached } from "@/lib/cache";
+import { buildCategoryTree, descendantIds } from "@/lib/category-tree";
 
 const IMAGES = { images: { orderBy: { position: "asc" as const } } };
 const INVENTORY = { inventory: true };
 
 // হেডার, মোবাইল নেভ, হোম, সার্চ — সবাই একই ক্যাটাগরি লিস্ট চায়। Workers-এ
 // প্রতিটি কুয়েরির জন্য নতুন কানেকশন লাগে, তাই কয়েক সেকেন্ডের জন্য ক্যাশ করি।
+// ক্যাটাগরি এখন ৩-স্তরের গাছ; নেভিগেশন/হোম/সার্চ-ফিল্টারে শুধু রুট ক্যাটাগরি দেখাই।
 export async function getCategories() {
-  return cached("categories", CACHE_TTL, () =>
+  const { all } = await getCategoryTree();
+  return all.filter((c) => !c.parentId).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** সব ক্যাটাগরি (৩ স্তরের গাছ) + ডেসেন্ড্যান্ট হিসাবের হেল্পার — সার্ভার-সাইড ক্যাশড */
+export async function getCategoryTree() {
+  const all = await cached("category-tree", CACHE_TTL, () =>
     prisma.category.findMany({
       include: { _count: { select: { products: { where: { status: "APPROVED", deletedAt: null } } } } },
-      orderBy: { name: "asc" },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     })
   );
+  return { all, tree: buildCategoryTree(all) };
+}
+
+/**
+ * স্টোরফ্রন্টে প্যারেন্ট ক্যাটাগরি খুললে তার সব সন্তানের (যত গভীরই হোক) প্রোডাক্টও দেখাবে।
+ * DB-তে product.count + product.findMany চালানোর আগে categoryId-র তালিকা বের করে দেয়।
+ */
+export async function categoryIdsForSlug(slug: string): Promise<{ ids: string[]; name: string } | null> {
+  const { all, tree } = await getCategoryTree();
+  const root = all.find((c) => c.slug === slug);
+  if (!root) return null;
+  return { ids: [root.id, ...descendantIds(tree, root.id)], name: root.name };
 }
 
 export async function getFlashSaleProducts() {
@@ -72,10 +92,12 @@ export async function getHeroCollageImages() {
 
 export async function getProductsByCategory(slug: string, page = 1) {
   const pageSize = 12;
+  // প্যারেন্ট/সাব-ক্যাটাগরি খুললে তার সব বংশধর ক্যাটাগরির প্রোডাক্টও আসে
+  const scope = await categoryIdsForSlug(slug);
   const where = {
     status: "APPROVED" as const,
     deletedAt: null,
-    category: { slug },
+    categoryId: scope ? { in: scope.ids } : undefined,
   };
   const [total, products] = await Promise.all([
     prisma.product.count({ where }),
@@ -101,6 +123,8 @@ export async function searchProducts(params: {
 }) {
   const pageSize = 12;
   const page = params.page ?? 1;
+  // ক্যাটাগরি ফিল্টার: প্যারেন্ট/সাব-ক্যাটাগরি বাছলে তার বংশধরদের প্রোডাক্টও দেখাই
+  const categoryScope = params.category ? await categoryIdsForSlug(params.category) : null;
   const where = {
     status: "APPROVED" as const,
     deletedAt: null,
@@ -112,7 +136,9 @@ export async function searchProducts(params: {
           ],
         }
       : {}),
-    ...(params.category ? { category: { slug: params.category } } : {}),
+    ...(params.category
+      ? { categoryId: categoryScope ? { in: categoryScope.ids } : "__none__" }
+      : {}),
     ...(params.minPrice !== undefined || params.maxPrice !== undefined
       ? {
           price: {

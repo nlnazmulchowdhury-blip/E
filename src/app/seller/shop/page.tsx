@@ -57,7 +57,6 @@ export default async function SellerShopPage() {
         totalReviews={totalReviews}
         productCount={products.length}
         followerCount={followerCount}
-        joinedYear={profile.createdAt ? new Date(profile.createdAt).getFullYear() : null}
       />
 
       <section>

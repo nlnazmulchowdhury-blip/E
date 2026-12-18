@@ -66,7 +66,7 @@ const BUILTIN_SLIDES: { headline: ReactNode; sub: string; cta: string; secondary
         <Highlight>নিরাপদ পেমেন্ট</Highlight>
       </>
     ),
-    sub: "ঢাকায় এক্সপ্রেস ডেলিভারি ১২০৳ থেকে • bKash, Nagad, SSLCommerz • ক্যাশ অন ডেলিভারি • ৭ দিনের রিটার্ন",
+    sub: "ঢাকায় এক্সপ্রেস ডেলিভারি ১২০৳ থেকে • EPS • ক্যাশ অন ডেলিভারি • ৭ দিনের রিটার্ন",
     cta: "অর্ডার করুন",
   },
 ];

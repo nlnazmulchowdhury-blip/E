@@ -39,6 +39,14 @@ function toBdInput(date: Date) {
   return new Date(date.getTime() + 6 * 60 * 60 * 1000).toISOString().slice(0, 16);
 }
 
+function defaultCampaignDateInputs() {
+  const now = Date.now();
+  return {
+    start: toBdInput(new Date(now)),
+    end: toBdInput(new Date(now + 7 * 24 * 60 * 60 * 1000)),
+  };
+}
+
 function statusVariant(status: CampaignStatus) {
   if (status === "ACTIVE") return "default" as const;
   if (status === "REJECTED") return "destructive" as const;
@@ -74,9 +82,7 @@ export default async function SellerMarketingPage() {
     .filter((campaign) => campaign.status === "SCHEDULED" || campaign.status === "PENDING_APPROVAL")
     .sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime());
 
-  const now = Date.now();
-  const defaultStart = toBdInput(new Date(now));
-  const defaultEnd = toBdInput(new Date(now + 7 * 24 * 60 * 60 * 1000));
+  const { start: defaultStart, end: defaultEnd } = defaultCampaignDateInputs();
 
   const performanceCards = [
     { label: t("totalCampaigns"), value: summary.totalCampaigns, icon: Megaphone },

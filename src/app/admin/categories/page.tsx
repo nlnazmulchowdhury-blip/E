@@ -16,11 +16,11 @@ export default async function AdminCategoriesPage() {
   const [categories, aliveProductCounts] = await Promise.all([
     prisma.category.findMany({
       include: {
-        parent: { select: { name: true } },
+        parent: { select: { id: true, name: true, parentId: true } },
         // _count.products-এ সফ্ট-ডিলিট প্রোডাক্টও থাকে — সেটা ডিলিট গার্ডে লাগে
         _count: { select: { products: true, children: true } },
       },
-      orderBy: { name: "asc" },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     }),
     prisma.product.groupBy({
       by: ["categoryId"],
@@ -57,7 +57,7 @@ export default async function AdminCategoriesPage() {
                   {c.name}
                   {c.parent && (
                     <Badge variant="secondary" className="ml-2">
-                      সাব-ক্যাটাগরি: {c.parent.name}
+                      {c.parent.parentId ? "উপ-শ্রেণি" : "শ্রেণি"}: {c.parent.name}
                     </Badge>
                   )}
                 </p>

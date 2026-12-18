@@ -4,7 +4,6 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faArrowsRotate,
-  faBagShopping,
   faChartColumn,
   faWallet,
 } from "@fortawesome/free-solid-svg-icons";
@@ -407,14 +406,6 @@ export default async function SellerEarningsPage({
 
   const stats = [
     {
-      label: t("totalIncome"),
-      value: money(periodIncome),
-      note: t("totalIncomeNote"),
-      icon: faBagShopping,
-      tone: "border bg-card",
-      iconTone: "text-primary",
-    },
-    {
       label: t("walletBalance"),
       value: money(balance),
       note: t("walletBalanceNote"),
@@ -500,7 +491,7 @@ export default async function SellerEarningsPage({
       </div>
 
       {/* স্ট্যাট টাইল */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {stats.map((stat) => (
           <div key={stat.label} className={cn("rounded-2xl p-4", stat.tone)}>
             <div className="flex items-start gap-3">

@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock3,
-  History,
   KeyRound,
   MapPin,
   Printer,
@@ -35,6 +34,7 @@ import {
 } from "@/lib/actions/seller-shipping";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { ShippingStatusFilter } from "@/components/seller/shipping-status-filter";
+import { ShippingHistoryToggle } from "@/components/seller/shipping-history-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -203,8 +203,49 @@ export default async function SellerShippingPage({
     { label: t("statCost"), value: formatBDT(totalCost), icon: Wallet },
   ];
 
+  const historyRows = history.map((entry, index) => (
+    <TableRow key={`${entry.orderId}-${entry.at}-${index}`}>
+      <TableCell className="font-medium">{entry.orderNumber}</TableCell>
+      <TableCell>
+        <Badge variant={statusVariant(entry.status)}>
+          {tShipment.has(entry.status as ShipmentStatus)
+            ? tShipment(entry.status as ShipmentStatus)
+            : entry.status}
+        </Badge>
+      </TableCell>
+      <TableCell className="text-sm text-muted-foreground">
+        {entry.note || "—"}
+      </TableCell>
+      <TableCell className="text-right text-xs text-muted-foreground">
+        {formatDate(entry.at, dateLocale)}
+      </TableCell>
+    </TableRow>
+  ));
+
   return (
     <div className="space-y-6">
+      <ShippingHistoryToggle title={t("history")} count={history.length}>
+        {history.length === 0 ? (
+          <p className="rounded-xl border bg-background p-6 text-center text-sm text-muted-foreground">
+            {t("historyEmpty")}
+          </p>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border bg-background">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("colOrder")}</TableHead>
+                  <TableHead>{t("colStatus")}</TableHead>
+                  <TableHead>{t("colNote")}</TableHead>
+                  <TableHead className="text-right">{t("colTime")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>{historyRows}</TableBody>
+            </Table>
+          </div>
+        )}
+      </ShippingHistoryToggle>
+
       <div className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <h1 className="text-2xl font-bold">{t("title")}</h1>
@@ -450,53 +491,6 @@ export default async function SellerShippingPage({
           </div>
         )}
       </section>
-
-      <section>
-        <div className="mb-3 flex items-center gap-2">
-          <History className="size-5 text-primary" />
-          <h2 className="font-semibold">{t("history")}</h2>
-        </div>
-
-        {history.length === 0 ? (
-          <p className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
-            {t("historyEmpty")}
-          </p>
-        ) : (
-          <div className="overflow-x-auto rounded-xl border bg-card">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("colOrder")}</TableHead>
-                  <TableHead>{t("colStatus")}</TableHead>
-                  <TableHead>{t("colNote")}</TableHead>
-                  <TableHead className="text-right">{t("colTime")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {history.map((entry, index) => (
-                  <TableRow key={`${entry.orderId}-${entry.at}-${index}`}>
-                    <TableCell className="font-medium">{entry.orderNumber}</TableCell>
-                    <TableCell>
-                      <Badge variant={statusVariant(entry.status)}>
-                        {tShipment.has(entry.status as ShipmentStatus)
-                          ? tShipment(entry.status as ShipmentStatus)
-                          : entry.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {entry.note || "—"}
-                    </TableCell>
-                    <TableCell className="text-right text-xs text-muted-foreground">
-                      {formatDate(entry.at, dateLocale)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
-      </section>
-
     </div>
   );
 }

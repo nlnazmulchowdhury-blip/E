@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ImageUrlInput } from "@/components/shared/image-url-input";
+import { CategoryPicker, type PickerCategory } from "@/components/shared/category-picker";
 import {
   ProductPreview,
   PreviewDeviceToggle,
@@ -19,9 +20,9 @@ import {
   type PreviewEdit,
 } from "@/components/admin/product-preview";
 import { cn } from "@/lib/utils";
-import { Eye, EyeOff, ChevronDown } from "lucide-react";
+import { Eye, EyeOff, ChevronDown, Check } from "lucide-react";
 
-type CategoryOption = { id: string; name: string };
+type CategoryOption = PickerCategory;
 
 type ProductDefaults = {
   title: string;
@@ -92,6 +93,18 @@ function toLines(text: string) {
     .filter(Boolean);
 }
 
+type WeightUnit = "kg" | "g";
+
+// ডাটাবেসে ওজন সবসময় কেজিতে (Decimal(8,3)) থাকে — গ্রাম দিলে কেজিতে ভেঙে পাঠানো হয়
+function weightToKg(value: string, unit: WeightUnit) {
+  const raw = value.trim();
+  if (!raw) return "";
+  if (unit === "kg") return raw;
+  const grams = Number(raw);
+  if (!Number.isFinite(grams)) return raw;
+  return String(Number((grams / 1000).toFixed(3)));
+}
+
 export function SellerProductForm({
   categories,
   defaults,
@@ -121,16 +134,71 @@ export function SellerProductForm({
     description: defaults?.description ?? "",
   });
   const [submitted, setSubmitted] = useState(false);
+  // ক্লায়েন্ট-সাইড চেক — সাবমিটের পর যেকোনো ঘর খালি/অসম্পূর্ণ হলে চারপাশে লাল রিং দেখানো হয়
+  // (নতুন প্রোডাক্ট পেজে ক্যাটাগরি, দাম, আগের দাম, স্টক, বিবরণ, ছবি — সবই আবশ্যক)
+  const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
+  const hasErrors = submitted || Object.keys(clientErrors).length > 0;
+  const invalid = {
+    title:
+      !!state.errors?.title ||
+      !!clientErrors.title ||
+      (hasErrors && values.title.trim().length < 3),
+    categoryId:
+      !!state.errors?.categoryId ||
+      !!clientErrors.categoryId ||
+      (hasErrors && !values.categoryId),
+    price:
+      !!state.errors?.price ||
+      !!clientErrors.price ||
+      (hasErrors && !values.price.trim()),
+    compareAtPrice:
+      !!state.errors?.compareAtPrice ||
+      !!clientErrors.compareAtPrice ||
+      (hasErrors && !values.compareAtPrice.trim()),
+    stock:
+      !!state.errors?.stock ||
+      !!clientErrors.stock ||
+      (hasErrors && !stockReadOnly && !values.stock.trim()),
+    weight: !!state.errors?.weight || !!clientErrors.weight,
+    description:
+      !!state.errors?.description ||
+      !!clientErrors.description ||
+      (hasErrors && values.description.trim().length < 10),
+    imageUrls: !!state.errors?.imageUrls || !!clientErrors.imageUrls,
+  };
+  // প্রতিটি ঘরের নিচে দেখানোর মেসেজ — সার্ভার এরর আগে, না থাকলে ক্লায়েন্ট এরর
+  const errorFor = (field: keyof typeof invalid, fallbackKey: string) =>
+    state.errors?.[field]?.[0] ?? (invalid[field] ? clientErrors[field] ?? t(fallbackKey) : undefined);
+  // ওজনের একক — কেজি বা গ্রাম; সাবমিটের সময় কেজিতে রূপান্তর হয়
+  const [weightUnit, setWeightUnit] = useState<WeightUnit>("kg");
+  const [unitOpen, setUnitOpen] = useState(false);
+  const unitRef = useRef<HTMLDivElement>(null);
+  const weightKg = weightToKg(values.weight, weightUnit);
+
+  function changeWeightUnit(next: WeightUnit) {
+    if (next === weightUnit) return;
+    setValues((prev) => {
+      const raw = prev.weight.trim();
+      if (!raw) return prev;
+      const n = Number(raw);
+      if (!Number.isFinite(n)) return prev;
+      const converted = next === "g" ? n * 1000 : n / 1000;
+      return { ...prev, weight: String(Number(converted.toFixed(3))) };
+    });
+    setWeightUnit(next);
+  }
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    const invalid =
-      values.title.trim().length < 3 ||
-      !values.categoryId ||
-      !values.price ||
-      !values.stock ||
-      values.description.trim().length < 10 ||
-      !values.imageUrls.trim();
-    if (invalid) {
+    const errors: Record<string, string> = {};
+    if (values.title.trim().length < 3) errors.title = t("titleRequired");
+    if (!values.categoryId) errors.categoryId = t("categoryRequired");
+    if (!values.price.trim()) errors.price = t("priceRequired");
+    if (!values.compareAtPrice.trim()) errors.compareAtPrice = t("compareRequired");
+    if (!values.stock.trim()) errors.stock = t("stockRequired");
+    if (values.description.trim().length < 10) errors.description = t("descriptionRequired");
+    if (!values.imageUrls.trim()) errors.imageUrls = t("imageRequired");
+    setClientErrors(errors);
+    if (Object.keys(errors).length > 0) {
       e.preventDefault();
       setSubmitted(true);
     }
@@ -148,7 +216,10 @@ export function SellerProductForm({
         imageUrls: "",
         description: "",
       });
+      setWeightUnit("kg");
+      setUnitOpen(false);
       setSubmitted(false);
+      setClientErrors({});
     }
   }, [state, productId]);
 
@@ -179,11 +250,9 @@ export function SellerProductForm({
   }
 
   const [device, setDevice] = useState<PreviewDevice>("desktop");
-  const [catOpen, setCatOpen] = useState(false);
-  const catRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     function onDoc(e: MouseEvent) {
-      if (catRef.current && !catRef.current.contains(e.target as Node)) setCatOpen(false);
+      if (unitRef.current && !unitRef.current.contains(e.target as Node)) setUnitOpen(false);
     }
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
@@ -220,7 +289,7 @@ export function SellerProductForm({
   }
 
   return (
-    <form action={formAction} onSubmit={handleSubmit} className="space-y-5 rounded-xl border bg-card p-6">
+    <form action={formAction} onSubmit={handleSubmit} noValidate className="space-y-5 rounded-xl border bg-card p-6">
       <div className="mb-6 flex flex-wrap items-center justify-end gap-3">
         <div className="flex items-center gap-2">
           {showPreview && <PreviewDeviceToggle value={device} onChange={setDevice} />}
@@ -277,59 +346,27 @@ export function SellerProductForm({
             onChange={(e) => setValues((prev) => ({ ...prev, title: e.target.value }))}
             maxLength={100}
             placeholder={t("titlePlaceholder")}
-            aria-invalid={!!state.errors?.title || (submitted && values.title.trim().length < 3)}
+            aria-invalid={invalid.title}
           />
+          {errorFor("title", "titleRequired") && (
+            <p className="text-xs text-destructive">{errorFor("title", "titleRequired")}</p>
+          )}
         </div>
 
         <div className="space-y-2">
-          <div ref={catRef} className="relative">
-            <input type="hidden" name="categoryId" value={values.categoryId} />
-            <button
-              type="button"
-              id="categoryId"
-              onClick={() => setCatOpen((v) => !v)}
-              className={cn(
-                "flex h-10 w-full items-center justify-between rounded-xl border bg-card px-4 text-sm shadow-sm transition focus:outline-none focus:ring-2",
-                state.errors?.categoryId || (submitted && !values.categoryId)
-                  ? "border-destructive focus:border-destructive focus:ring-destructive/20"
-                  : "border-border focus:border-primary focus:ring-primary/20"
-              )}
-            aria-invalid={!!state.errors?.categoryId || (submitted && !values.categoryId)}
-            >
-              <span className={values.categoryId ? "text-foreground" : "text-muted-foreground"}>
-                {values.categoryId
-                  ? categories.find((c) => c.id === values.categoryId)?.name ?? ""
-                  : t("category")}
-              </span>
-              <ChevronDown className="size-4 text-muted-foreground" />
-            </button>
-            {catOpen && (
-              <div className="absolute z-50 mt-2 w-full overflow-hidden rounded-xl border bg-card shadow-lg">
-                <div className="max-h-60 overflow-auto py-1">
-                  {categories
-                    .filter((c) => !c.name.includes("→"))
-                    .map((c) => (
-                      <button
-                        key={c.id}
-                        type="button"
-                        onClick={() => {
-                          setValues((prev) => ({ ...prev, categoryId: c.id }));
-                          setCatOpen(false);
-                        }}
-                        className={cn(
-                          "block w-full px-4 py-2.5 text-left text-sm transition",
-                          values.categoryId === c.id
-                            ? "bg-primary text-primary-foreground"
-                            : "text-foreground hover:bg-primary/10"
-                        )}
-                      >
-                        {c.name}
-                      </button>
-                    ))}
-                </div>
-              </div>
-            )}
-          </div>
+          <CategoryPicker
+            id="categoryId"
+            categories={categories}
+            value={values.categoryId}
+            onChange={(next) => setValues((prev) => ({ ...prev, categoryId: next }))}
+            placeholder={t("category")}
+            invalid={invalid.categoryId}
+          />
+          {/* ফর্ম অ্যাকশনের জন্য — পিকারের বাটন নিজে মান পাঠায় না */}
+          <input type="hidden" name="categoryId" value={values.categoryId} />
+          {errorFor("categoryId", "categoryRequired") && (
+            <p className="text-xs text-destructive">{errorFor("categoryId", "categoryRequired")}</p>
+          )}
 
         </div>
       </div>
@@ -345,8 +382,11 @@ export function SellerProductForm({
             value={values.price}
             onChange={(e) => setValues((prev) => ({ ...prev, price: e.target.value }))}
             placeholder={t("pricePlaceholder")}
-            aria-invalid={!!state.errors?.price || (submitted && !values.price)}
+            aria-invalid={invalid.price}
           />
+          {errorFor("price", "priceRequired") && (
+            <p className="text-xs text-destructive">{errorFor("price", "priceRequired")}</p>
+          )}
         </div>
         <div className="space-y-2">
           <Input
@@ -358,8 +398,11 @@ export function SellerProductForm({
             value={values.compareAtPrice}
             onChange={(e) => setValues((prev) => ({ ...prev, compareAtPrice: e.target.value }))}
             placeholder={t("comparePlaceholder")}
-            aria-invalid={!!state.errors?.compareAtPrice}
+            aria-invalid={invalid.compareAtPrice}
           />
+          {errorFor("compareAtPrice", "compareRequired") && (
+            <p className="text-xs text-destructive">{errorFor("compareAtPrice", "compareRequired")}</p>
+          )}
         </div>
         <div className="space-y-2">
           <Input
@@ -372,8 +415,11 @@ export function SellerProductForm({
             readOnly={stockReadOnly}
             onChange={(e) => setValues((prev) => ({ ...prev, stock: e.target.value }))}
             placeholder={t("stockPlaceholder")}
-            aria-invalid={!!state.errors?.stock || (submitted && !stockReadOnly && !values.stock)}
+            aria-invalid={invalid.stock}
           />
+          {errorFor("stock", "stockRequired") && (
+            <p className="text-xs text-destructive">{errorFor("stock", "stockRequired")}</p>
+          )}
           {stockReadOnly && (
             <p className="text-xs text-muted-foreground">
               {t("variantStockNote")}
@@ -383,25 +429,96 @@ export function SellerProductForm({
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="space-y-2">
-          <Input
-            id="weight"
-            name="weight"
-            type="number"
-            min="0"
-            step="0.001"
-            value={values.weight}
-            onChange={(e) => setValues((prev) => ({ ...prev, weight: e.target.value }))}
-            placeholder={t("weightPlaceholder")}
-            aria-invalid={!!state.errors?.weight}
-          />
+        <div className="space-y-2 sm:col-span-2">
+          {/* আসল ওজন (কেজি) হিডেন ইনপুটে যায় — সার্ভার/ডাটাবেস লজিক আগের মতোই থাকে */}
+          <input type="hidden" name="weight" value={weightKg} />
+          <div className="flex items-center gap-2">
+            <Input
+              id="weight"
+              type="number"
+              min="0"
+              step={weightUnit === "g" ? "1" : "0.001"}
+              inputMode="decimal"
+              value={values.weight}
+              onChange={(e) => setValues((prev) => ({ ...prev, weight: e.target.value }))}
+              placeholder={
+                weightUnit === "g" ? t("weightGramPlaceholder") : t("weightPlaceholder")
+              }
+              aria-label={weightUnit === "g" ? t("weightGramPlaceholder") : t("weightPlaceholder")}
+              aria-invalid={!!state.errors?.weight}
+            />
+            <div
+              ref={unitRef}
+              className="relative shrink-0"
+              onKeyDown={(e) => {
+                if (e.key === "Escape") setUnitOpen(false);
+              }}
+            >
+              <button
+                type="button"
+                id="weightUnit"
+                aria-haspopup="listbox"
+                aria-expanded={unitOpen}
+                aria-label={t("weightUnitLabel")}
+                onClick={() => setUnitOpen((v) => !v)}
+                className={cn(
+                  "flex h-8 w-24 items-center justify-between gap-1 rounded-lg border bg-card px-3 text-sm transition-colors focus:outline-none focus-visible:ring-2",
+                  unitOpen
+                    ? "border-primary ring-2 ring-primary/20"
+                    : "border-input hover:border-primary/40"
+                )}
+              >
+                <span>{weightUnit === "kg" ? t("unitKg") : t("unitGram")}</span>
+                <ChevronDown
+                  className={cn(
+                    "size-4 shrink-0 text-muted-foreground transition-transform duration-150 ease-out",
+                    unitOpen && "rotate-180"
+                  )}
+                  strokeWidth={1.75}
+                />
+              </button>
+              {unitOpen && (
+                <ul
+                  role="listbox"
+                  aria-label={t("weightUnitLabel")}
+                  className="absolute right-0 z-50 mt-1.5 w-full overflow-hidden rounded-lg border bg-card p-1 shadow-lg"
+                >
+                  {(["kg", "g"] as const).map((unit) => {
+                    const active = weightUnit === unit;
+                    return (
+                      <li key={unit} role="option" aria-selected={active}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            changeWeightUnit(unit);
+                            setUnitOpen(false);
+                          }}
+                          className={cn(
+                            "flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors",
+                            active
+                              ? "bg-primary font-semibold text-primary-foreground"
+                              : "text-foreground hover:bg-primary/10"
+                          )}
+                        >
+                          {unit === "kg" ? t("unitKg") : t("unitGram")}
+                          {active && <Check className="size-4 shrink-0" strokeWidth={1.75} />}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </div>
+          {state.errors?.weight?.[0] && (
+            <p className="text-xs text-destructive">{state.errors.weight[0]}</p>
+          )}
         </div>
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2">
           <p className="text-sm font-medium">{t("colors")}</p>
-          <p className="text-xs text-muted-foreground">{t("colorsHint")}</p>
           <input type="hidden" name="colors" value={colors.join(",")} />
           <div className="flex flex-wrap gap-1.5">
             {Array.from(new Set([...COLOR_OPTIONS, ...colors])).map((color) => (
@@ -475,7 +592,6 @@ export function SellerProductForm({
 
         <div className="space-y-2">
           <p className="text-sm font-medium">{t("sizes")}</p>
-          <p className="text-xs text-muted-foreground">{t("sizesHint")}</p>
           <input type="hidden" name="sizes" value={sizes.join(",")} />
           <div className="flex flex-wrap gap-1.5">
             {Array.from(new Set([...SIZE_OPTIONS, ...sizes])).map((size) => (
@@ -556,8 +672,11 @@ export function SellerProductForm({
           value={values.description}
           onChange={(e) => setValues((prev) => ({ ...prev, description: e.target.value }))}
           placeholder={t("descriptionPlaceholder")}
-                    aria-invalid={!!state.errors?.description || (submitted && values.description.trim().length < 10)}
+          aria-invalid={invalid.description}
         />
+        {errorFor("description", "descriptionRequired") && (
+          <p className="text-xs text-destructive">{errorFor("description", "descriptionRequired")}</p>
+        )}
       </div>
 
       <ImageUrlInput
@@ -566,6 +685,8 @@ export function SellerProductForm({
         value={values.imageUrls}
         onValueChange={(v) => setValues((prev) => ({ ...prev, imageUrls: v }))}
         uploadOnly
+        invalid={invalid.imageUrls}
+        error={errorFor("imageUrls", "imageRequired")}
       />
 
       <div className="flex items-center gap-3 pt-1">

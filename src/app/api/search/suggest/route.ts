@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getSearchSuggestions } from "@/lib/search/autocomplete";
+import { checkRateLimit, clientIp, rateLimitResponse } from "@/lib/rate-limit";
 
 const querySchema = z.object({
   q: z.string().trim().max(60).catch(""),
@@ -8,6 +9,8 @@ const querySchema = z.object({
 });
 
 export async function GET(request: Request) {
+  const rl = await checkRateLimit(`search:${clientIp(request)}`, 60, 60_000);
+  if (!rl.ok) return rateLimitResponse(rl.resetAt);
   const { searchParams } = new URL(request.url);
   const parsed = querySchema.safeParse({
     q: searchParams.get("q") ?? "",

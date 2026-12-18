@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireAdminOrStaff } from "@/lib/permissions";
 import { formatDate } from "@/lib/format";
@@ -106,9 +107,9 @@ export default async function AdminAuditLogsPage({
           ফিল্টার
         </button>
         {(sp.action || sp.entity || sp.q) && (
-          <a href="/admin/audit-logs" className="text-xs text-muted-foreground hover:underline">
+          <Link href="/admin/audit-logs" className="text-xs text-muted-foreground hover:underline">
             ফিল্টার মুছুন
-          </a>
+          </Link>
         )}
       </form>
 

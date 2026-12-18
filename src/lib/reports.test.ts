@@ -3,13 +3,15 @@ import { getReportsData } from "./reports";
 
 const mocks = vi.hoisted(() => ({
   prisma: {
-    order: { aggregate: vi.fn(), groupBy: vi.fn() },
-    orderItem: { groupBy: vi.fn() },
+    order: { aggregate: vi.fn(), groupBy: vi.fn(), findMany: vi.fn() },
+    orderItem: { findMany: vi.fn() },
     transaction: { aggregate: vi.fn() },
     user: { count: vi.fn() },
     sellerProfile: { count: vi.fn(), findMany: vi.fn() },
     product: { count: vi.fn(), findMany: vi.fn() },
     returnRequest: { count: vi.fn() },
+    shipment: { groupBy: vi.fn() },
+    commission: { aggregate: vi.fn() },
   },
 }));
 
@@ -20,7 +22,9 @@ beforeEach(() => {
 
   mocks.prisma.order.aggregate
     .mockResolvedValueOnce({ _sum: { subtotal: 11444 }, _count: 5 }) // সব প্যারেন্ট
-    .mockResolvedValueOnce({ _sum: { subtotal: 7147 }, _count: 2 }); // DELIVERED
+    .mockResolvedValueOnce({ _sum: { subtotal: 5000 }, _count: 3 }) // আগের পিরিয়ড
+    .mockResolvedValueOnce({ _sum: { subtotal: 7147 }, _count: 2 }) // DELIVERED
+    .mockResolvedValueOnce({ _sum: { shippingCharge: 120 } }); // শিপিং চার্জ
   mocks.prisma.transaction.aggregate.mockResolvedValue({
     _sum: { amount: 1000 },
   });
@@ -37,22 +41,37 @@ beforeEach(() => {
     .mockResolvedValueOnce([
       { sellerId: "sp-1", _sum: { subtotal: 3498 } },
       { sellerId: null, _sum: { subtotal: 2149 } },
+    ])
+    .mockResolvedValueOnce([
+      { userId: "u-1", _count: { _all: 2 } },
+      { userId: "u-2", _count: { _all: 1 } },
     ]);
-  mocks.prisma.orderItem.groupBy.mockResolvedValue([
-    { productId: "p-1", _sum: { quantity: 12 } },
-    { productId: "p-2", _sum: { quantity: 7 } },
+  mocks.prisma.orderItem.findMany.mockResolvedValue([
+    { productId: "p-1", quantity: 12, price: 100, product: { category: { name: "Panjabi" } } },
+    { productId: "p-2", quantity: 7, price: 200, product: { category: { name: "Hair" } } },
   ]);
-  mocks.prisma.user.count.mockResolvedValue(4);
-  mocks.prisma.sellerProfile.count.mockResolvedValue(1);
+  mocks.prisma.user.count
+    .mockResolvedValueOnce(4)
+    .mockResolvedValueOnce(2)
+    .mockResolvedValueOnce(1);
+  mocks.prisma.sellerProfile.count
+    .mockResolvedValueOnce(1)
+    .mockResolvedValueOnce(1)
+    .mockResolvedValueOnce(0);
   mocks.prisma.product.count.mockResolvedValue(8);
   mocks.prisma.returnRequest.count.mockResolvedValue(0);
+  mocks.prisma.shipment.groupBy
+    .mockResolvedValueOnce([{ status: "DELIVERED", _count: { _all: 2 } }])
+    .mockResolvedValueOnce([{ partner: "REDX", _count: { _all: 2 } }]);
+  mocks.prisma.commission.aggregate.mockResolvedValue({ _sum: { amount: 100 } });
   mocks.prisma.product.findMany.mockResolvedValue([
-    { id: "p-1", title: "Cotton Panjabi" },
-    { id: "p-2", title: "Hair Oil" },
+    { id: "p-1", title: "Cotton Panjabi", images: [] },
+    { id: "p-2", title: "Hair Oil", images: [] },
   ]);
   mocks.prisma.sellerProfile.findMany.mockResolvedValue([
     { id: "sp-1", shop: { name: "Demo Store" } },
   ]);
+  mocks.prisma.order.findMany.mockResolvedValue([]);
 });
 
 describe("getReportsData", () => {
@@ -83,8 +102,8 @@ describe("getReportsData", () => {
   it("টপ প্রোডাক্টে শিরোনাম ও পরিমাণ মিলিয়ে দেয়", async () => {
     const r = await getReportsData();
     expect(r.topProducts).toEqual([
-      { productId: "p-1", title: "Cotton Panjabi", quantity: 12 },
-      { productId: "p-2", title: "Hair Oil", quantity: 7 },
+      { productId: "p-1", title: "Cotton Panjabi", quantity: 12, revenue: 1200, image: null },
+      { productId: "p-2", title: "Hair Oil", quantity: 7, revenue: 1400, image: null },
     ]);
   });
 
@@ -97,14 +116,15 @@ describe("getReportsData", () => {
   });
 
   it("প্রোডাক্ট/সেলার খালি থাকলে findMany ডাকা হয় না", async () => {
-    mocks.prisma.orderItem.groupBy.mockResolvedValue([]);
+    mocks.prisma.orderItem.findMany.mockResolvedValue([]);
     mocks.prisma.order.groupBy.mockReset();
     mocks.prisma.order.groupBy
       .mockResolvedValueOnce([
         { paymentMethod: "COD", _count: { _all: 4 }, _sum: { subtotal: 9945 } },
       ])
       .mockResolvedValueOnce([{ status: "DELIVERED", _count: { _all: 2 } }])
-      .mockResolvedValueOnce([]);
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([]);
 
     const r = await getReportsData();
     expect(r.topProducts).toEqual([]);
@@ -116,7 +136,7 @@ describe("getReportsData", () => {
   it("ডেলিভারড আয় শুধু DELIVERED প্যারেন্ট থেকে হয়", async () => {
     await getReportsData();
     const aggregateCalls = mocks.prisma.order.aggregate.mock.calls;
-    expect(aggregateCalls[1][0].where).toEqual({
+    expect(aggregateCalls[2][0].where).toMatchObject({
       parentId: null,
       status: "DELIVERED",
     });

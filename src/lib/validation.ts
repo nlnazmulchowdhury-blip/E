@@ -142,7 +142,7 @@ export const checkoutSchema = z.object({
   deliveryMethod: z.enum(["STANDARD", "EXPRESS"], {
     message: "ডেলিভারি মেথড নির্বাচন করুন",
   }),
-  paymentMethod: z.enum(["COD", "BKASH", "NAGAD", "SSLCOMMERZ"]),
+  paymentMethod: z.enum(["COD", "BKASH", "NAGAD", "EPS", "SSLCOMMERZ"]),
   couponCode: z.string().trim().optional().or(z.literal("")),
   note: z.string().trim().optional(),
 });
@@ -230,9 +230,59 @@ export const siteSettingsSchema = z.object({
   showFlashSale: z.string().optional(),
   showNewArrivals: z.string().optional(),
   showBestRated: z.string().optional(),
+  footerTagline: z.string().trim().max(200, "সর্বোচ্চ ২০০ অক্ষর").optional().or(z.literal("")),
+  footerHotline: z.string().trim().max(40, "সর্বোচ্চ ৪০ অক্ষর").optional().or(z.literal("")),
+  footerEmail: z.string().trim().max(80, "সর্বোচ্চ ৮০ অক্ষর").optional().or(z.literal("")),
+  footerAddress: z.string().trim().max(120, "সর্বোচ্চ ১২০ অক্ষর").optional().or(z.literal("")),
+  footerPaymentMethods: z.string().trim().max(120, "সর্বোচ্চ ১২০ অক্ষর").optional().or(z.literal("")),
+  footerCopyright: z.string().trim().max(120, "সর্বোচ্চ ১২০ অক্ষর").optional().or(z.literal("")),
+  footerShowQuickLinks: z.string().optional(),
+  footerShowCustomerService: z.string().optional(),
+  footerShowContact: z.string().optional(),
+  footerShowPaymentMethods: z.string().optional(),
   paymentBkash: z.string().optional(),
   paymentNagad: z.string().optional(),
   paymentRocket: z.string().optional(),
   paymentUpay: z.string().optional(),
   paymentBank: z.string().optional(),
+});
+
+export const paymentSetupSchema = z.object({
+  bkashNumber: z
+    .string()
+    .trim()
+    .regex(/^01\d{9}$/, "সঠিক বিকাশ নম্বর দিন (যেমন: 01700000000)")
+    .optional()
+    .or(z.literal("")),
+  nagadNumber: z
+    .string()
+    .trim()
+    .regex(/^01\d{9}$/, "সঠিক নগদ নম্বর দিন (যেমন: 01700000000)")
+    .optional()
+    .or(z.literal("")),
+  rocketNumber: z
+    .string()
+    .trim()
+    .regex(/^01\d{9}$/, "সঠিক রকেট নম্বর দিন (যেমন: 01700000000)")
+    .optional()
+    .or(z.literal("")),
+  upayNumber: z
+    .string()
+    .trim()
+    .regex(/^01\d{9}$/, "সঠিক উপায় নম্বর দিন (যেমন: 01700000000)")
+    .optional()
+    .or(z.literal("")),
+  bankName: z.string().trim().max(60, "সর্বোচ্চ ৬০ অক্ষর").optional().or(z.literal("")),
+  bankAccountName: z.string().trim().max(60, "সর্বোচ্চ ৬০ অক্ষর").optional().or(z.literal("")),
+  bankAccountNo: z.string().trim().max(40, "সর্বোচ্চ ৪০ অক্ষর").optional().or(z.literal("")),
+  epsMerchantId: z.string().trim().max(120, "সর্বোচ্চ ১২০ অক্ষর").optional().or(z.literal("")),
+  epsStoreId: z.string().trim().max(120, "সর্বোচ্চ ১২০ অক্ষর").optional().or(z.literal("")),
+  epsUsername: z.string().trim().max(120, "সর্বোচ্চ ১২০ অক্ষর").optional().or(z.literal("")),
+  epsPassword: z.string().trim().max(120, "সর্বোচ্চ ১২০ অক্ষর").optional().or(z.literal("")),
+  epsHashKey: z.string().trim().max(200, "সর্বোচ্চ ২০০ অক্ষর").optional().or(z.literal("")),
+  epsBaseUrl: z.string().trim().max(200, "সর্বোচ্চ ২০০ অক্ষর").optional().or(z.literal("")),
+  epsLogo: z.string().trim().max(500, "সর্বোচ্চ ৫০০ অক্ষর").optional().or(z.literal("")),
+  codLogo: z.string().trim().max(500, "সর্বোচ্চ ৫০০ অক্ষর").optional().or(z.literal("")),
+  bkashLogo: z.string().trim().max(500, "সর্বোচ্চ ৫০০ অক্ষর").optional().or(z.literal("")),
+  nagadLogo: z.string().trim().max(500, "সর্বোচ্চ ৫০০ অক্ষর").optional().or(z.literal("")),
 });

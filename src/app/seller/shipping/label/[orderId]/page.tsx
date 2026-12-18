@@ -65,8 +65,12 @@ export default async function ShippingLabelPage({
   const products = order.items
     .map((i) => `${i.title}${i.quantity > 1 ? ` x${i.quantity}` : ""}${i.variantName ? ` (${i.variantName})` : ""}`)
     .join(", ");
-  const total = parent?.total ?? order.total ?? order.subtotal;
-  const isCod = parent?.paymentMethod === "COD";
+  const grossTotal = Number(parent?.total ?? order.total ?? order.subtotal ?? 0);
+  const advancePaid = parent?.advanceRequired
+    ? Number(parent.advancePaymentAmount ?? parent.shippingCharge ?? 0)
+    : 0;
+  const total = Math.max(0, grossTotal - advancePaid);
+  const isCod = parent?.paymentMethod === "COD" || advancePaid > 0;
   const courierName = courierLabel(order.shipment.partner, couriers);
   const trackingCode = order.shipment.trackingCode ?? "";
   const shippingCost =

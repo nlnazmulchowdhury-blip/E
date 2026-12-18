@@ -2,6 +2,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { CartDrawer, CartTrigger } from "./cart-drawer";
+import { NextIntlClientProvider } from "next-intl";
+import bn from "@/messages/bn.json";
+
+function renderWithIntl(ui: any) {
+  return render(<NextIntlClientProvider locale="bn" messages={bn}>{ui}</NextIntlClientProvider>);
+}
 
 const { mockUpdate, mockRemove } = vi.hoisted(() => ({
   mockUpdate: vi.fn(),
@@ -52,37 +58,37 @@ afterEach(() => {
 
 describe("CartDrawer", () => {
   it("শুরুতে বন্ধ থাকে", () => {
-    render(<CartDrawer items={[]} />);
-    expect(screen.queryByText("SHOPPING CART")).toBeNull();
+    renderWithIntl(<CartDrawer items={[]} />);
+    expect(screen.queryByText("শপিং কার্ট")).toBeNull();
   });
 
   it("ট্রিগার ক্লিকে খোলে এবং খালি কার্টে রেফারেন্স টেক্সট দেখায়", () => {
-    render(
+    renderWithIntl(
       <>
         <CartTrigger count={0} label="কার্ট" />
         <CartDrawer items={[]} />
       </>
     );
     fireEvent.click(screen.getByRole("button", { name: "কার্ট" }));
-    expect(screen.getByText("SHOPPING CART")).toBeTruthy();
-    expect(screen.getByText("No items in your cart!")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
+    expect(screen.getByText("শপিং কার্ট")).toBeTruthy();
+    expect(screen.getByText("কার্টে কোনো প্রোডাক্ট নেই!")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "বন্ধ করুন" })).toBeTruthy();
   });
 
   it("Close-এ ক্লিকে বন্ধ হয়", () => {
-    render(
+    renderWithIntl(
       <>
         <CartTrigger count={0} label="কার্ট" />
         <CartDrawer items={[]} />
       </>
     );
     fireEvent.click(screen.getByRole("button", { name: "কার্ট" }));
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(screen.queryByText("SHOPPING CART")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "বন্ধ করুন" }));
+    expect(screen.queryByText("শপিং কার্ট")).toBeNull();
   });
 
   it("আইটেম, দাম, সাবটোটাল ও চেকআউট লিংক দেখায়", () => {
-    render(
+    renderWithIntl(
       <>
         <CartTrigger count={3} label="কার্ট" />
         <CartDrawer items={items} />
@@ -105,7 +111,7 @@ describe("CartDrawer", () => {
 
 describe("CartTrigger", () => {
   it("ব্যাজে সংখ্যা দেখায়, ৯৯+ ক্যাপ করে", () => {
-    const { rerender } = render(<CartTrigger count={3} label="কার্ট" />);
+    const { rerender } = renderWithIntl(<CartTrigger count={3} label="কার্ট" />);
     expect(screen.getByText("3")).toBeTruthy();
     rerender(<CartTrigger count={150} label="কার্ট" />);
     expect(screen.getByText("99+")).toBeTruthy();

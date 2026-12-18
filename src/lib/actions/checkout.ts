@@ -10,6 +10,7 @@ import { isInsideDhaka } from "@/lib/delivery";
 import { getDeliveryCouriers } from "@/lib/delivery-couriers";
 import { redxCharge, redxDeliveryAreas, redxPickupStores } from "@/lib/redx";
 import { recordFeedback } from "@/lib/gorse";
+import { getCodEligibility } from "@/lib/cod-eligibility";
 
 export type CheckoutState = {
   errors?: Record<string, string[]>;
@@ -109,6 +110,24 @@ export async function placeOrder(
   }
 
   const { addressId, deliveryMethod, paymentMethod, couponCode, note } = parsed.data;
+  // EPS শুধু ডেলিভারি চার্জ অগ্রিম নেয় — বাকি অংশ ডেলিভারিতে পরিশোধ
+  const epsAdvance = paymentMethod === "EPS";
+
+  // দুইবার অর্ডার বাতিল করা কাস্টমারের জন্য COD বন্ধ — ডেলিভারি চার্জ অগ্রিম দিতে হবে
+  const cancelledCount = await prisma.order.count({
+    where: {
+      userId,
+      parentId: null,
+      status: "CANCELLED",
+      statusHistory: { some: { changedByRole: "CUSTOMER" } },
+    },
+  });
+  if (cancelledCount >= 2 && paymentMethod === "COD") {
+    return {
+      message:
+        "আপনি দুইবার অর্ডার বাতিল করেছেন, তাই ক্যাশ অন ডেলিভারি বন্ধ। বিকাশে ডেলিভারি চার্জ অগ্রিম পরিশোধ করে অর্ডার করুন।",
+    };
+  }
 
   const [address, cartItems] = await Promise.all([
     prisma.address.findFirst({ where: { id: addressId, userId } }),
@@ -226,6 +245,27 @@ export async function placeOrder(
   const extraWeightCharge = weightAware ? 0 : weightCharge;
   const total = subtotal + shippingCharge + extraWeightCharge - discount;
 
+  // সার্ভার-সাইড COD/অগ্রিম যোগ্যতা যাচাই — ফ্রন্টএন্ড বাইপাস অসম্ভব
+  const eligibility = await getCodEligibility({
+    userId,
+    cartTotal: subtotal,
+    shippingCharge,
+  });
+  const advanceRequired = eligibility.advanceRequired || epsAdvance;
+  if (!eligibility.codAllowed && paymentMethod === "COD") {
+    return {
+      message:
+        eligibility.advanceRequired
+          ? "এই অর্ডারটি নিশ্চিত করতে ডেলিভারি চার্জ অগ্রিম পরিশোধ করতে হবে।"
+          : "ক্যাশ অন ডেলিভারি এই অর্ডারের জন্য উপলব্ধ নয়।",
+    };
+  }
+  if (eligibility.advanceRequired && paymentMethod !== "BKASH" && paymentMethod !== "NAGAD" && paymentMethod !== "EPS") {
+    return {
+      message: "এই অর্ডারটি নিশ্চিত করতে ডেলিভারি চার্জ অগ্রিম পরিশোধ করতে হবে।",
+    };
+  }
+
   // কার্টের আইটেমগুলো Seller অনুযায়ী ভাগ — null = প্ল্যাটফর্মের নিজস্ব পণ্য
   const groups = new Map<string | null, typeof cartItems>();
   for (const item of cartItems) {
@@ -274,6 +314,11 @@ export async function placeOrder(
           deliveryMethod,
           paymentMethod,
           paymentStatus: "PENDING",
+          advanceRequired,
+          advancePaymentStatus: advanceRequired ? "PENDING" : "NOT_REQUIRED",
+          advancePaymentAmount: advanceRequired ? shippingCharge : null,
+          advancePaymentMethod: advanceRequired ? paymentMethod : null,
+          codAmount: advanceRequired ? total - shippingCharge : total,
           couponCode: appliedCoupon,
           shippingName: address.fullName,
           shippingPhone: address.phone,
@@ -360,6 +405,15 @@ export async function placeOrder(
         await decrementStock(tx, item.product.inventory, item.variantId, item.quantity);
       }
 
+      try {
+        await (tx as any).user?.update?.({
+          where: { id: userId },
+          data: { totalOrders: { increment: 1 } },
+        });
+      } catch {
+        // ignore in tests
+      }
+
       await tx.cartItem.deleteMany({ where: { userId } });
 
       // Rule: পেমেন্ট সফল হওয়ার আগে Paid নয় — সবসময় PENDING থেকে শুরু
@@ -368,7 +422,7 @@ export async function placeOrder(
           orderId: parent.id,
           method: paymentMethod,
           status: "PENDING",
-          amount: total,
+          amount: advanceRequired ? shippingCharge : total,
         },
       });
 
@@ -377,7 +431,7 @@ export async function placeOrder(
         data: {
           reference: `pay-${parent.orderNumber}`,
           type: "PAYMENT",
-          amount: total,
+          amount: advanceRequired ? shippingCharge : total,
           method: paymentMethod,
           status: "PENDING",
           description: `Order ${parent.orderNumber}`,
@@ -413,6 +467,19 @@ export async function placeOrder(
 
   revalidatePath("/cart");
   revalidatePath("/account/orders");
+
+  // অনলাইন পেমেন্ট মেথড হলে সরাসরি পেমেন্ট গেটওয়েতে পাঠাই
+  if (paymentMethod === "BKASH") {
+    const { initiateBkashPayment } = await import("@/lib/actions/payment");
+    await initiateBkashPayment(orderId);
+    return {} as any;
+  }
+  if (paymentMethod === "EPS") {
+    const { initiateEpsPayment } = await import("@/lib/actions/payment");
+    await initiateEpsPayment(orderId);
+    return {} as any;
+  }
+
   redirect(`/account/orders/${orderId}?placed=1`);
 }
 

@@ -10,6 +10,7 @@ import {
 import { OrderStatusSelect } from "@/components/admin/order-status-select";
 import { ShipmentEditor } from "@/components/admin/shipment-editor";
 import { syncOrderTrackingAdmin } from "@/lib/actions/admin-tracking";
+import { getPaymentLogos } from "@/lib/site-settings";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -25,8 +26,21 @@ export const dynamic = "force-dynamic";
 
 export const metadata = { title: "অর্ডার ম্যানেজমেন্ট" };
 
+// পেমেন্ট মেথডের লোগো — অগ্রিম + COD হলে দুটিরই
+function methodLogosFor(
+  method: string | null,
+  advanceRequired: boolean,
+  logos: Record<string, string | null>
+) {
+  if (!method) return [];
+  return (advanceRequired ? [method, "COD"] : [method])
+    .map((key) => logos[key])
+    .filter((url): url is string => Boolean(url));
+}
+
 export default async function AdminOrdersPage() {
   await requireAdminOrStaff("orders");
+  const paymentLogos = await getPaymentLogos();
   const parents = await prisma.order.findMany({
     where: { parentId: null },
     include: {
@@ -64,7 +78,18 @@ export default async function AdminOrdersPage() {
               </div>
               <div className="flex items-center gap-3 text-sm">
                 <span className="font-semibold">{formatBDT(parent.total ?? 0)}</span>
-                <Badge variant="secondary">
+                <Badge variant="secondary" className="gap-1">
+                  {methodLogosFor(parent.paymentMethod, parent.advanceRequired, paymentLogos).map(
+                    (url) => (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        key={url}
+                        src={url}
+                        alt=""
+                        className="h-4 w-auto max-w-10 object-contain"
+                      />
+                    )
+                  )}
                   {parent.paymentMethod
                     ? (PAYMENT_METHOD_LABELS[parent.paymentMethod] ?? parent.paymentMethod)
                     : "—"}

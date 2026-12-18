@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { auth } from "@/auth";
 import { getCart, getUserAddresses } from "@/lib/data";
+import { prisma } from "@/lib/prisma";
+import { getCodEligibility } from "@/lib/cod-eligibility";
 import { isInsideDhaka } from "@/lib/delivery";
 import { CheckoutForm } from "@/components/checkout/checkout-form";
 import { OrderSummaryCard } from "@/components/checkout/order-summary-card";
@@ -52,6 +54,13 @@ export default async function CheckoutPage() {
   );
 
   const defaultAddress = addresses.find((a) => a.isDefault) ?? addresses[0];
+
+  const eligibility = await getCodEligibility({
+    userId: session.user.id,
+    cartTotal: subtotal,
+  });
+  const codBlocked = !eligibility.codAllowed;
+  const advanceRequired = eligibility.advanceRequired;
   const isDhaka = isInsideDhaka(defaultAddress?.division);
 
   const summaryItems = items.map((item) => {
@@ -72,7 +81,7 @@ export default async function CheckoutPage() {
     <div className="mx-auto max-w-7xl px-4 py-10">
       <h1 className="mb-8 text-2xl font-bold">{t("title")}</h1>
       <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
-        <CheckoutForm addresses={addresses} />
+        <CheckoutForm addresses={addresses} codBlocked={codBlocked} advanceRequired={advanceRequired} />
         <OrderSummaryCard items={summaryItems} subtotal={subtotal} isDhaka={isDhaka} totalWeight={totalWeight} initialDistrict={defaultAddress?.district ?? ""} />
       </div>
     </div>

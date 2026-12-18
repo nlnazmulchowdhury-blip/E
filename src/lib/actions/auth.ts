@@ -12,6 +12,7 @@ import {
   registerStartSchema,
 } from "@/lib/validation";
 import { auth, signIn } from "@/auth";
+import { getClientIp, getClientUserAgent } from "@/lib/client-ip";
 import {
   OTP_RESEND_COOLDOWN_SECONDS,
   OTP_TTL_MS,
@@ -27,6 +28,7 @@ import {
 } from "@/lib/otp";
 import { otpEmailProvider, sendRegistrationOtpEmail } from "@/lib/mail";
 import { verifySupabaseOtpEmail } from "@/lib/supabase-auth";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 // Supabase নিজেই প্রতি ইউজারে ৬০ সেকেন্ডে একবার নতুন OTP দেয়
 const SUPABASE_RESEND_COOLDOWN_SECONDS = 60;
@@ -82,6 +84,11 @@ export async function requestRegistrationOtp(
 
   const { name } = parsed.data;
   const identifier = parsed.data.identifier;
+
+  const rl = await checkRateLimit(`reg-otp:${identifier}`, 5, 60 * 60 * 1000);
+  if (!rl.ok) {
+    return { message: "অনেক বেশি রিকোয়েস্ট — কিছুক্ষণ পরে আবার চেষ্টা করুন" };
+  }
 
   // একই ঘরে ইমেইল বা মোবাইল — যেটা দেওয়া হয়েছে সেটাই ধরা হয়
   const email = identifier.includes("@") ? normalizeEmail(identifier) : null;
@@ -244,7 +251,7 @@ export async function completeRegistration(
     return { message: "এই ইমেইলে আগে থেকেই অ্যাকাউন্ট আছে" };
   }
 
-  await prisma.user.create({
+  const created = await prisma.user.create({
     data: {
       name: record.name,
       email,
@@ -252,6 +259,17 @@ export async function completeRegistration(
       password: await hashPassword(parsed.data.password),
     },
   });
+  // রেজিস্ট্রেশনের সময় IP/ডিভাইস সংরক্ষণ
+  try {
+    const ip = await getClientIp();
+    const ua = await getClientUserAgent();
+    await (prisma as any).customerDevice?.create?.({
+      data: { userId: created.id, ipAddress: ip, userAgent: ua, deviceInfo: ua, lastSeenAt: new Date() },
+    });
+    await (prisma as any).customerActivity?.create?.({
+      data: { userId: created.id, type: "REGISTER", ipAddress: ip, deviceInfo: ua },
+    });
+  } catch {}
   await clearRegistrationOtp(email);
 
   redirect("/login?registered=1");
@@ -319,9 +337,54 @@ export async function loginAction(
   // রেজিস্ট্রেশনে ইমেইল ছোট হাতের অক্ষরে সংরক্ষিত হয়, তাই লগইনেও একইভাবে
   // নরমালাইজ করি — নাহলে বড় হাতের অক্ষরে টাইপ করা ইমেইলে মিলবে না।
   const email = parsed.data.email.trim().toLowerCase();
+
+  const rl = await checkRateLimit(`login:${email}`, 5, 15 * 60 * 1000);
+  if (!rl.ok) {
+    return { message: "অনেক বেশি লগইন চেষ্টা — কিছুক্ষণ পরে আবার চেষ্টা করুন" };
+  }
+
   const user = await prisma.user.findUnique({ where: { email } });
   if (user?.status === "SUSPENDED") {
-    return { message: "আপনার অ্যাকাউন্ট স্থগিত করা হয়েছে — সাপোর্টে যোগাযোগ করুন" };
+    const latestBlock = await (prisma as any).customerBlockHistory?.findFirst?.({
+      where: { userId: user.id, action: "BLOCK" },
+      orderBy: { createdAt: "desc" },
+    });
+    const expired =
+      latestBlock?.blockType === "TEMPORARY" &&
+      !!latestBlock.expiresAt &&
+      latestBlock.expiresAt < new Date();
+    if (expired) {
+      await prisma.user.update({ where: { id: user.id }, data: { status: "ACTIVE" } });
+      await prisma.customerBlockHistory.create({
+        data: { userId: user.id, adminId: user.id, action: "UNBLOCK", reason: "Temporary block expired" },
+      });
+    } else {
+      return { message: "আপনার অ্যাকাউন্ট স্থগিত করা হয়েছে — সাপোর্টে যোগাযোগ করুন" };
+    }
+  }
+  if (user) {
+    await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } }).catch(() => {});
+    // IP/ডিভাইস সংরক্ষণ — সকল ইউজারের জন্য
+    try {
+      const ip = await getClientIp();
+      const ua = await getClientUserAgent();
+      const existing = await (prisma as any).customerDevice?.findFirst?.({
+        where: { userId: user.id, userAgent: ua ?? undefined },
+      });
+      if (existing) {
+        await (prisma as any).customerDevice?.update?.({
+          where: { id: existing.id },
+          data: { ipAddress: ip ?? existing.ipAddress, lastSeenAt: new Date(), deviceInfo: ua ?? existing.deviceInfo },
+        });
+      } else {
+        await (prisma as any).customerDevice?.create?.({
+          data: { userId: user.id, ipAddress: ip, userAgent: ua, deviceInfo: ua, lastSeenAt: new Date() },
+        });
+      }
+      await (prisma as any).customerActivity?.create?.({
+        data: { userId: user.id, type: "LOGIN", ipAddress: ip, deviceInfo: ua },
+      });
+    } catch {}
   }
 
   // callbackUrl শুধুমাত্র অভ্যন্তরীণ পথ হলে গ্রহণ — ওপেন রিডাইরেক্ট এড়াতে

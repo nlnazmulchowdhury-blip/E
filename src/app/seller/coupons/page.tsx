@@ -32,6 +32,14 @@ function toBdInput(date: Date) {
   return new Date(date.getTime() + 6 * 60 * 60 * 1000).toISOString().slice(0, 16);
 }
 
+function defaultCouponDateInputs() {
+  const now = Date.now();
+  return {
+    start: toBdInput(new Date(now)),
+    end: toBdInput(new Date(now + 30 * 24 * 60 * 60 * 1000)),
+  };
+}
+
 function statusVariant(status: SellerCouponStatus) {
   if (status === "ACTIVE") return "default" as const;
   if (status === "EXPIRED") return "destructive" as const;
@@ -124,9 +132,7 @@ export default async function SellerCouponsPage() {
     (coupon) => coupon.status === "EXPIRED" || coupon.status === "INACTIVE"
   );
 
-  const now = Date.now();
-  const defaultStart = toBdInput(new Date(now));
-  const defaultEnd = toBdInput(new Date(now + 30 * 24 * 60 * 60 * 1000));
+  const { start: defaultStart, end: defaultEnd } = defaultCouponDateInputs();
 
   const statCards = [
     { label: t("totalCoupons"), value: summary.totalCoupons, icon: Ticket },

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { Store, Upload, Loader2, Calendar, ShieldCheck, MapPin, RefreshCw, MessageCircle } from "lucide-react";
+import { Store, Upload, Loader2, MessageCircle } from "lucide-react";
 import { uploadImageFile } from "@/components/shared/image-url-input";
 import { updateShopSettings } from "@/lib/actions/seller";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,6 @@ export function EditableShopCover({
   totalReviews = 0,
   productCount = 0,
   followerCount = 0,
-  joinedYear = null,
 }: {
   shop: Shop;
   verified?: boolean;
@@ -37,7 +36,6 @@ export function EditableShopCover({
   totalReviews?: number;
   productCount?: number;
   followerCount?: number;
-  joinedYear?: number | null;
 }) {
   const t = useTranslations("SellerShopForm");
   const router = useRouter();
@@ -253,28 +251,6 @@ export function EditableShopCover({
               {t("chatNow")}
             </Button>
           </div>
-        </div>
-
-        {/* metadata badges */}
-        <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t pt-4 text-xs text-muted-foreground">
-          {joinedYear && (
-            <span className="flex items-center gap-1.5">
-              <Calendar className="size-3.5" />
-              {t("joined", { year: joinedYear })}
-            </span>
-          )}
-          <span className="flex items-center gap-1.5">
-            <ShieldCheck className="size-3.5" />
-            {t("responseRate", { percent: 95 })}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <MapPin className="size-3.5" />
-            {t("shipsFrom", { place: shop.address || "Dhaka" })}
-          </span>
-          <span className="flex items-center gap-1.5">
-            <RefreshCw className="size-3.5" />
-            {t("returnDays", { days: 7 })}
-          </span>
         </div>
       </div>
 
