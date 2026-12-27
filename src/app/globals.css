@@ -8,6 +8,7 @@
    ডিফাইন করা হলো — যাতে ভেরিয়েবল ক্লাস কোনো কারণে মিস হলেও পুরো সাইটে
    সঠিক ফন্ট ও ফলব্যাক ব্যবহার হয়। */
 :root {
+  --font-inter: "Inter", "Inter Fallback";
   --font-bengali: "Hind Siliguri", "Hind Siliguri Fallback";
   --font-geist-sans: "Geist", "Geist Fallback";
   --font-geist-mono: "Geist Mono", "Geist Mono Fallback";
@@ -16,9 +17,10 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-bengali), var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), var(--font-bengali), var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
+  --font-display: var(--font-sans);
   --animate-kenburns: kenburns 9s ease-in-out infinite alternate;
 
   @keyframes kenburns {
@@ -61,6 +63,30 @@
   --color-brand: var(--brand);
   --color-navy: var(--navy);
   --color-price: var(--price);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-info: var(--info);
+  --color-info-hover: var(--info-hover);
+  --color-info-soft: var(--info-soft);
+  --color-success: var(--success);
+  --color-success-hover: var(--success-hover);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-hover: var(--warning-hover);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-soft: var(--danger-soft);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-secondary-soft: var(--secondary-soft);
+  --color-disabled: var(--disabled);
+  --color-disabled-foreground: var(--disabled-foreground);
+  --color-disabled-bg: var(--disabled-bg);
+  --color-neutral-soft: var(--neutral-soft);
+  --color-neutral-border: var(--neutral-border);
+  --color-neutral-text: var(--neutral-text);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -71,41 +97,76 @@
 }
 
 :root {
+  /* TemoBay Color Palette Guide — official design tokens */
+  /* Neutral */
   --background: #ffffff;
-  --foreground: #111827;
+  --neutral-base: #ffffff;
+  --neutral-soft: #f4f5f8;
+  --neutral-border: #e5e7eb;
+  --neutral-text: #1f2937;
+  --foreground: #1f2937;
   --card: #ffffff;
-  --card-foreground: #111827;
+  --card-foreground: #1f2937;
   --popover: #ffffff;
-  --popover-foreground: #111827;
-  --primary: #f5a623;
-  --primary-foreground: #111827;
-  --secondary: #f1f3f5;
-  --secondary-foreground: #111827;
-  --muted: #f1f3f5;
-  --muted-foreground: #6b7280;
-  --accent: #f3f4f6;
-  --accent-foreground: #111827;
+  --popover-foreground: #1f2937;
+  /* Primary */
+  --primary: #f4b400;
+  --primary-hover: #d89e00;
+  --primary-soft: #fef3c7;
+  --primary-foreground: #1f2937;
+  /* Info */
+  --info: #2f80ed;
+  --info-hover: #1d6cd9;
+  --info-soft: #dbeafe;
+  /* Success */
+  --success: #16a34a;
+  --success-hover: #15803d;
+  --success-soft: #d1fae5;
+  /* Warning */
+  --warning: #f59e0b;
+  --warning-hover: #d97706;
+  --warning-soft: #fef3c7;
+  /* Danger */
+  --danger: #ef4444;
+  --danger-hover: #dc2626;
+  --danger-soft: #fee2e2;
   --destructive: #ef4444;
+  --destructive-hover: #dc2626;
+  --destructive-soft: #fee2e2;
+  /* Secondary */
+  --secondary: #e5e7eb;
+  --secondary-hover: #4b5563;
+  --secondary-soft: #e5e7eb;
+  --secondary-foreground: #1f2937;
+  /* Disabled */
+  --disabled: #d1d5db;
+  --disabled-foreground: #9ca3af;
+  --disabled-bg: #f9fafb;
+  /* Neutral surface roles */
+  --muted: #f4f5f8;
+  --muted-foreground: #6b7280;
+  --accent: #f4f5f8;
+  --accent-foreground: #1f2937;
   --border: #e5e7eb;
   --input: #e5e7eb;
-  --ring: #fcb800;
-  --chart-1: #f5a623;
-  --chart-2: #fcb800;
-  --chart-3: #1a2b4a;
-  --chart-4: #6b7280;
-  --chart-5: #b12704;
+  --ring: #f4b400;
+  --chart-1: #f4b400;
+  --chart-2: #2f80ed;
+  --chart-3: #16a34a;
+  --chart-4: #f59e0b;
+  --chart-5: #ef4444;
   --radius: 0.625rem;
   --sidebar: #ffffff;
-  --sidebar-foreground: #111827;
-  --sidebar-primary: #1a2b4a;
+  --sidebar-foreground: #1f2937;
+  --sidebar-primary: #1f2937;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #f3f4f6;
-  --sidebar-accent-foreground: #111827;
+  --sidebar-accent: #f4f5f8;
+  --sidebar-accent-foreground: #1f2937;
   --sidebar-border: #e5e7eb;
-  --sidebar-ring: #fcb800;
-  --brand: #fcb800;
+  --sidebar-ring: #f4b400;
+  --brand: #f4b400;
   --navy: #1a2b4a;
-  --price: #f5a623;
+  --price: #f4b400;
 }
 
 .dark {
@@ -115,8 +176,24 @@
   --card-foreground: #ffffff;
   --popover: #2a2a2a;
   --popover-foreground: #ffffff;
-  --primary: #fcb800;
+  --primary: #f4b400;
+  --primary-hover: #d89e00;
+  --primary-soft: rgba(244, 180, 0, 0.16);
   --primary-foreground: #111827;
+  --info: #2f80ed;
+  --info-hover: #1d6cd9;
+  --info-soft: rgba(47, 128, 237, 0.18);
+  --success: #16a34a;
+  --success-hover: #15803d;
+  --success-soft: rgba(22, 163, 74, 0.18);
+  --warning: #f59e0b;
+  --warning-hover: #d97706;
+  --warning-soft: rgba(245, 158, 11, 0.18);
+  --danger: #ef4444;
+  --danger-hover: #dc2626;
+  --danger-soft: rgba(239, 68, 68, 0.18);
+  --destructive-hover: #dc2626;
+  --destructive-soft: rgba(239, 68, 68, 0.18);
   --secondary: #2f2f2f;
   --secondary-foreground: #ffffff;
   --muted: #2a2a2a;
@@ -253,6 +330,130 @@
 }
 
 @layer components {
+  /* Inter Typography Scale (Class 10-Typography Scale.fig)
+     Display 72/64/56, Headings Desktop 46/38/30/24/20/18, Mobile 36/32/28/24,
+     Body 18/16/14/12, Labels 16/14/12/11. ট্র্যাকিং Display ও H1–H3: -1%, বাকি 0%. */
+  .display-large,
+  .display-medium,
+  .display-small,
+  .heading-1,
+  .heading-2,
+  .heading-3,
+  .heading-4,
+  .heading-5,
+  .heading-6 {
+    font-family: var(--font-display);
+    font-weight: 700;
+  }
+  .display-large {
+    font-size: 4.5rem;
+    line-height: 5.125rem;
+    letter-spacing: -0.01em;
+    font-weight: 600;
+  }
+  .display-medium {
+    font-size: 4rem;
+    line-height: 4.5625rem;
+    letter-spacing: -0.01em;
+    font-weight: 600;
+  }
+  .display-small {
+    font-size: 3.5rem;
+    line-height: 4rem;
+    letter-spacing: -0.01em;
+    font-weight: 600;
+  }
+  /* মোবাইল সাইজ বেস, md থেকে ডেস্কটপ সাইজ */
+  .heading-1 {
+    font-size: 2.25rem;
+    line-height: 2.75rem;
+    letter-spacing: -0.01em;
+  }
+  .heading-2 {
+    font-size: 2rem;
+    line-height: 2.5rem;
+    letter-spacing: -0.01em;
+  }
+  .heading-3 {
+    font-size: 1.75rem;
+    line-height: 2.2rem;
+    letter-spacing: -0.01em;
+  }
+  .heading-4 {
+    font-size: 1.5rem;
+    line-height: 1.95rem;
+    letter-spacing: 0;
+  }
+  .heading-5 {
+    font-size: 1.25rem;
+    line-height: 1.625rem;
+    letter-spacing: 0;
+  }
+  .heading-6 {
+    font-size: 1.125rem;
+    line-height: 1.4375rem;
+    letter-spacing: 0;
+  }
+  @media (min-width: 768px) {
+    .heading-1 {
+      font-size: 2.875rem;
+      line-height: 3.5rem;
+    }
+    .heading-2 {
+      font-size: 2.375rem;
+      line-height: 2.875rem;
+    }
+    .heading-3 {
+      font-size: 1.875rem;
+      line-height: 2.375rem;
+    }
+  }
+  .body-large,
+  .body-medium,
+  .body-small,
+  .body-xsmall {
+    letter-spacing: 0;
+  }
+  .body-large {
+    font-size: 1.125rem;
+    line-height: 1.8125rem;
+  }
+  .body-medium {
+    font-size: 1rem;
+    line-height: 1.625rem;
+  }
+  .body-small {
+    font-size: 0.875rem;
+    line-height: 1.5rem;
+  }
+  .body-xsmall {
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+  }
+  .label-large,
+  .label-medium,
+  .label-small,
+  .label-xsmall {
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+  .label-large {
+    font-size: 1rem;
+    line-height: 1.3125rem;
+  }
+  .label-medium {
+    font-size: 0.875rem;
+    line-height: 1.125rem;
+  }
+  .label-small {
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+  .label-xsmall {
+    font-size: 0.6875rem;
+    line-height: 0.875rem;
+  }
+
   /* ০–৩০০ms ঢোকে, ২ সেকেন্ড থাকে, শেষ ৪০০ms-এ মিলিয়ে যায় (মোট ২.৪s) */
   .success-veil {
     animation:
@@ -316,4 +517,22 @@
   html {
     @apply font-sans;
   }
+}
+
+/* সেলার প্রোডাক্ট ফর্মের সব ইনপুট একই আকারের ও বড় — সহজে বোঝা যায় */
+.seller-product-form
+  :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+    select
+  ) {
+  height: 2.75rem;
+  border-radius: 0.5rem;
+  padding-inline: 0.75rem;
+  font-size: 0.875rem;
+}
+.seller-product-form textarea {
+  min-height: 5.5rem;
+  border-radius: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  font-size: 0.875rem;
 }

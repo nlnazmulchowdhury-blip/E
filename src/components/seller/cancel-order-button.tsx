@@ -61,7 +61,7 @@ export function CancelOrderButton({ orderId }: { orderId: string }) {
         />
         <p className="-mt-2 text-center text-[11px] text-muted-foreground">
           {charCount >= 10 ? (
-            <span className="text-emerald-600">{t("enough")}</span>
+            <span className="text-success">{t("enough")}</span>
           ) : (
             <>{t("remaining", { count: 10 - charCount })}</>
           )}

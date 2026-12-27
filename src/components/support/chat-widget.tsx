@@ -298,7 +298,7 @@ export function ChatWidget() {
                           >
                             {p.title}
                           </Link>
-                          <span className="text-base font-bold text-amber-600">
+                          <span className="text-base font-bold text-warning-hover">
                             ৳{p.price.toLocaleString("en-IN")}
                           </span>
                           <AddToCartButton
@@ -306,7 +306,7 @@ export function ChatWidget() {
                             fullWidth
                             variant="outline"
                             label="Add to Cart"
-                            className="h-9 border-amber-500 text-amber-600 hover:bg-amber-50"
+                            className="h-9 border-warning text-warning-hover hover:bg-primary"
                           />
                         </div>
                       </div>
@@ -344,7 +344,7 @@ export function ChatWidget() {
             <div className="flex items-center gap-2 border-t bg-muted/40 px-3 py-1.5 text-[11px] text-muted-foreground">
               {(listening || speaking) && (
                 <span
-                  className={`size-2 rounded-full ${listening ? "animate-pulse bg-red-500" : "bg-primary"}`}
+                  className={`size-2 rounded-full ${listening ? "animate-pulse bg-danger" : "bg-primary"}`}
                 />
               )}
               <span>

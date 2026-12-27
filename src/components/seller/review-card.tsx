@@ -36,7 +36,7 @@ function Stars({ rating }: { rating: number }) {
           className={cn(
             "size-4",
             index < rating
-              ? "fill-amber-400 text-amber-400"
+              ? "fill-primary text-primary"
               : "fill-muted text-muted-foreground/30"
           )}
         />
@@ -134,7 +134,7 @@ export function ReviewCard({ review, reply, report }: ReviewCardProps) {
               {replyPending ? t("replySending") : t("replyButton")}
             </Button>
             {replyState.message && !replyState.errors && (
-              <span className="text-xs text-emerald-600">{replyState.message}</span>
+              <span className="text-xs text-success">{replyState.message}</span>
             )}
           </div>
           {replyState.errors?.message && (
@@ -157,7 +157,7 @@ export function ReviewCard({ review, reply, report }: ReviewCardProps) {
               {reportPending ? t("reportSubmitting") : t("reportButton")}
             </Button>
             {reportState.message && !reportState.errors && (
-              <span className="text-xs text-emerald-600">{reportState.message}</span>
+              <span className="text-xs text-success">{reportState.message}</span>
             )}
           </div>
           {reportState.errors?.reason && (

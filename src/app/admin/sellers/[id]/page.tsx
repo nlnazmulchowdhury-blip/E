@@ -362,9 +362,9 @@ function StatCard({
 }) {
   const toneClass =
     tone === "emerald"
-      ? "text-emerald-600"
+      ? "text-success"
       : tone === "amber"
-      ? "text-amber-600"
+      ? "text-warning-hover"
       : tone === "red"
       ? "text-destructive"
       : "text-foreground";

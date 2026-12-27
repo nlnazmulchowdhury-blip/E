@@ -10,8 +10,9 @@ import {
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { resolveSellerProfile } from "@/lib/seller-context";
-import { formatBDT, formatDate, dateLocaleFor } from "@/lib/format";
+import { formatBDT, dateLocaleFor } from "@/lib/format";
 import { WithdrawalForm } from "@/components/seller/withdrawal-form";
+import { SettlementCalculator } from "@/components/seller/settlement-calculator";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { readVerifiedHistory } from "@/lib/payment-otp";
 import { cn } from "cn";
@@ -176,12 +177,12 @@ function IncomeChart({
       <title>{label}</title>
       <defs>
         <linearGradient id="income-area-fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#7c3aed" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="#7c3aed" stopOpacity="0.02" />
+          <stop offset="0%" stopColor="#6B7280" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#6B7280" stopOpacity="0.02" />
         </linearGradient>
         <linearGradient id="withdrawal-area-fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#f5a623" stopOpacity="0.22" />
-          <stop offset="100%" stopColor="#f5a623" stopOpacity="0.02" />
+          <stop offset="0%" stopColor="#F4B400" stopOpacity="0.22" />
+          <stop offset="100%" stopColor="#F4B400" stopOpacity="0.02" />
         </linearGradient>
       </defs>
 
@@ -214,7 +215,7 @@ function IncomeChart({
       <path
         d={incomeLine}
         fill="none"
-        stroke="#7c3aed"
+        stroke="#6B7280"
         strokeWidth="2.5"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -223,7 +224,7 @@ function IncomeChart({
       <path
         d={withdrawalLine}
         fill="none"
-        stroke="#f5a623"
+        stroke="#F4B400"
         strokeWidth="2.5"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -246,7 +247,7 @@ function IncomeChart({
             cx={xAt(index)}
             cy={yAt(point.value)}
             r="3"
-            fill="#7c3aed"
+            fill="#6B7280"
             stroke="#ffffff"
             strokeWidth="1.2"
           >
@@ -257,16 +258,6 @@ function IncomeChart({
     </svg>
   );
 }
-
-type Transaction = {
-  id: string;
-  date: Date;
-  title: string;
-  meta: string;
-  amount: number;
-  credit: boolean;
-  statusKey: string;
-};
 
 const isoDay = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -283,11 +274,9 @@ function parseDay(value: string | undefined, edge: "start" | "end") {
 export default async function SellerEarningsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ all?: string; from?: string; to?: string }>;
+  searchParams: Promise<{ from?: string; to?: string }>;
 }) {
   const t = await getTranslations("SellerEarnings");
-  const tWd = await getTranslations("WithdrawStatus");
-  const tMethod = await getTranslations("PaymentMethodName");
   const dateLocale = dateLocaleFor(await getLocale());
   const session = await auth();
   if (!session?.user) redirect("/login");
@@ -296,7 +285,6 @@ export default async function SellerEarningsPage({
   if (!profile || profile.status !== "APPROVED") redirect("/access-denied");
 
   const sp = await searchParams;
-  const showAll = sp.all === "1";
 
   // অ্যাকাউন্ট খোলার দিন থেকে আজ পর্যন্ত — এর বাইরের তারিখ বাছা যায় না
   const accountStart = new Date(profile.createdAt);
@@ -345,7 +333,7 @@ export default async function SellerEarningsPage({
   const fromValue = validFrom ? isoDay(validFrom) : validTo ? isoDay(validTo) : "";
   const toValue = validTo ? isoDay(validTo) : validFrom ? isoDay(validFrom) : "";
 
-  const [commissions, withdrawalList, recentCommissions, savedNumbers] = await Promise.all([
+  const [commissions, withdrawalList, savedNumbers] = await Promise.all([
     prisma.commission.findMany({
       where: { sellerId: profile.id, createdAt: { gte: rangeStart, lte: rangeEnd } },
       select: { amount: true, createdAt: true },
@@ -353,15 +341,6 @@ export default async function SellerEarningsPage({
     prisma.withdrawal.findMany({
       where: { sellerId: profile.id },
       orderBy: { requestedAt: "desc" },
-    }),
-    prisma.commission.findMany({
-      where: {
-        sellerId: profile.id,
-        createdAt: { gte: rangeStart, lte: rangeEnd },
-      },
-      include: { orderItem: true },
-      orderBy: { createdAt: "desc" },
-      take: 200,
     }),
     readVerifiedHistory(profile.id),
   ]);
@@ -382,7 +361,6 @@ export default async function SellerEarningsPage({
   }));
 
   const points = buildRangePoints(rows, rangeStart, rangeEnd, dateLocale);
-  const { date: dateFmt } = dateFormatters(dateLocale);
   const inRange = (date: Date) => date >= rangeStart && date <= rangeEnd;
 
   const periodIncome = rows.reduce((sum, row) => sum + row.amount, 0);
@@ -399,6 +377,31 @@ export default async function SellerEarningsPage({
   const pendingWithdrawals = withdrawalList.filter(
     (item) => item.status === "PENDING" || item.status === "APPROVED"
   );
+
+  const sevenDaysAgo = new Date(Date.now() - 7 * 86_400_000);
+  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  const [pendingShips, monthlyShips] = await Promise.all([
+    prisma.shipment.findMany({
+      where: { status: "DELIVERED", deliveredAt: { gte: sevenDaysAgo }, order: { sellerId: profile.id } },
+      include: { order: { select: { id: true, subtotal: true } } },
+    }),
+    prisma.shipment.findMany({
+      where: { status: "DELIVERED", deliveredAt: { gte: monthStart }, order: { sellerId: profile.id } },
+      include: { order: { select: { id: true, subtotal: true } } },
+    }),
+  ]);
+  const pendingOrderIds = pendingShips.map((s) => s.order.id);
+  const monthlyOrderIds = monthlyShips.map((s) => s.order.id);
+  const [pendingComm, monthlyComm] = await Promise.all([
+    prisma.commission.aggregate({ _sum: { amount: true }, where: { orderId: { in: pendingOrderIds } } }),
+    prisma.commission.aggregate({ _sum: { amount: true }, where: { orderId: { in: monthlyOrderIds } } }),
+  ]);
+  const pendingBalance =
+    pendingShips.reduce((s, sh) => s + Number(sh.order.subtotal), 0) -
+    Number(pendingComm._sum.amount ?? 0);
+  const monthlyEarnings =
+    monthlyShips.reduce((s, sh) => s + Number(sh.order.subtotal), 0) -
+    Number(monthlyComm._sum.amount ?? 0);
   const pendingWithdrawalTotal = pendingWithdrawals.reduce(
     (sum, item) => sum + Number(item.amount),
     0
@@ -432,45 +435,6 @@ export default async function SellerEarningsPage({
     },
   ];
 
-  const transactions: Transaction[] = [
-    ...recentCommissions.map((item) => ({
-      id: `c-${item.id}`,
-      date: item.createdAt,
-        title: item.orderItem.title,
-        meta: t("orderMeta", { id: item.orderId.slice(-6).toUpperCase() }),
-        amount: Number(item.amount),
-        credit: true,
-        statusKey: item.status === "PAID" ? "PAID" : "PENDING",
-      })),
-    ...withdrawalList
-      .filter((item) => inRange(item.requestedAt))
-      .map((item) => ({
-      id: `w-${item.id}`,
-      date: item.requestedAt,
-      title: t("withdrawalTitle", {
-        method: tMethod.has(item.method) ? tMethod(item.method) : item.method,
-      }),
-      meta: t("requestMeta", { id: item.id.slice(-6).toUpperCase() }),
-        amount: Number(item.amount),
-        credit: false,
-        statusKey: item.status,
-      })),
-  ].sort((a, b) => b.date.getTime() - a.date.getTime());
-
-  const visibleTransactions = showAll ? transactions : transactions.slice(0, 8);
-  const isFullRange = !fromValue && !toValue;
-  const rangeLabel =
-    fromValue && toValue && fromValue !== toValue
-      ? `${dateFmt.format(rangeStart)} – ${dateFmt.format(rangeEnd)}`
-      : fromValue
-      ? dateFmt.format(rangeStart)
-      : `${dateFmt.format(rangeStart)} – ${dateFmt.format(rangeEnd)}`;
-  const keepQuery = new URLSearchParams();
-  if (fromValue) keepQuery.set("from", fromValue);
-  if (toValue && toValue !== fromValue) keepQuery.set("to", toValue);
-  const querySuffix = keepQuery.size ? `?${keepQuery.toString()}` : "";
-  const listHref = `/seller/earnings${querySuffix}`;
-  const showMoreHref = `${listHref}${querySuffix ? "&" : "?"}all=1`;
 
   return (
     <div className="space-y-6">
@@ -481,13 +445,38 @@ export default async function SellerEarningsPage({
             <h1 className="text-2xl font-bold leading-tight">{t("title")}</h1>
           </div>
         </div>
-        <DateRangePicker
-          from={fromValue}
-          to={toValue}
-          basePath="/seller/earnings"
-          minDate={minDay}
-          maxDate={maxDay}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/seller/transactions"
+            className="inline-flex items-center gap-1 rounded-full border bg-card px-3 py-1.5 text-xs font-medium hover:bg-muted"
+          >
+            {t("recentTransactions")} →
+          </Link>
+          <DateRangePicker
+            from={fromValue}
+            to={toValue}
+            basePath="/seller/earnings"
+            minDate={minDay}
+            maxDate={maxDay}
+          />
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl border bg-success-soft p-4">
+          <p className="text-xs font-medium text-success-hover">Available Balance</p>
+          <p className="mt-1 text-2xl font-bold text-success-hover">{money(balance)}</p>
+          <p className="mt-1 text-[11px] text-success">এখন তুলতে পারবেন</p>
+        </div>
+        <div className="rounded-2xl border bg-primary p-4">
+          <p className="text-xs font-medium text-warning-hover">Pending Balance</p>
+          <p className="mt-1 text-2xl font-bold text-warning-hover">{money(pendingBalance)}</p>
+          <p className="mt-1 text-[11px] text-warning-hover">Delivered, ৭ দিন হয়নি</p>
+        </div>
+        <div className="rounded-2xl border bg-card p-4">
+          <p className="text-xs font-medium text-muted-foreground">Total Earnings (এই মাসে)</p>
+          <p className="mt-1 text-2xl font-bold">{money(monthlyEarnings)}</p>
+        </div>
       </div>
 
       {/* স্ট্যাট টাইল */}
@@ -518,11 +507,11 @@ export default async function SellerEarningsPage({
                 )}
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-medium text-slate-600">{stat.label}</p>
+                <p className="text-xs font-medium text-muted-foreground">{stat.label}</p>
                 <p className="mt-1 whitespace-nowrap text-2xl font-bold leading-none tracking-tight tabular-nums">
                   {stat.value}
                 </p>
-                <p className="mt-2 text-[11px] text-slate-500">{stat.note}</p>
+                <p className="mt-2 text-[11px] text-muted-foreground">{stat.note}</p>
               </div>
             </div>
           </div>
@@ -540,11 +529,11 @@ export default async function SellerEarningsPage({
             </div>
             <div className="mb-3 flex items-center justify-center gap-6 text-xs">
               <span className="inline-flex items-center gap-2">
-                <span className="size-2.5 rounded-full bg-[#7c3aed]" />
+                <span className="size-2.5 rounded-full bg-[#6B7280]" />
                 {t("totalIncome")}
               </span>
               <span className="inline-flex items-center gap-2">
-                <span className="size-2.5 rounded-full bg-[#f5a623]" />
+                <span className="size-2.5 rounded-full bg-[#F4B400]" />
                 {t("withdrawRequests")}
               </span>
             </div>
@@ -561,86 +550,13 @@ export default async function SellerEarningsPage({
               </div>
             )}
           </section>
-
-          {/* সাম্প্রতিক লেনদেন */}
-          <section className="rounded-2xl border bg-card">
-            <div className="flex items-center justify-between gap-3 p-5 pb-3">
-              <div className="flex items-center gap-2">
-                <FontAwesomeIcon icon={faArrowsRotate} className="size-4 text-muted-foreground" />
-                <h2 className="whitespace-nowrap font-semibold">{t("recentTransactions")}</h2>
-              </div>
-              {transactions.length > 8 && (
-                <Link
-                  href={showAll ? listHref : showMoreHref}
-                  className="text-xs font-medium text-[#2563eb] hover:underline"
-                >
-                  {showAll ? t("showLess") : t("showAll")} →
-                </Link>
-              )}
-            </div>
-
-            {visibleTransactions.length === 0 ? (
-              <p className="px-5 pb-6 text-sm text-muted-foreground">
-                {fromValue ? t("noTransactionsRange") : t("noTransactions")}
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px] text-sm">
-                  <thead>
-                    <tr className="border-y bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                      <th className="px-5 py-2 font-medium">{t("colDate")}</th>
-                      <th className="px-3 py-2 font-medium">{t("colDetail")}</th>
-                      <th className="px-3 py-2 text-right font-medium">{t("colAmount")}</th>
-                      <th className="px-5 py-2 text-right font-medium">{t("colStatus")}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {visibleTransactions.map((item) => (
-                      <tr key={item.id}>
-                        <td className="whitespace-nowrap px-5 py-3 text-xs text-muted-foreground">
-                          {formatDate(item.date, dateLocale)}
-                        </td>
-                        <td className="px-3 py-3">
-                          <p className="font-medium">{item.title}</p>
-                          <p className="text-[11px] text-muted-foreground">{item.meta}</p>
-                        </td>
-                        <td
-                          className={cn(
-                            "whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums",
-                            item.credit ? "text-emerald-600" : "text-rose-600"
-                          )}
-                        >
-                          {item.credit ? "+" : "−"}
-                          {money(item.amount)}
-                        </td>
-                        <td className="px-5 py-3 text-right">
-                          <span
-                            className={cn(
-                              "inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium",
-                              item.statusKey === "PAID"
-                                ? "bg-emerald-50 text-emerald-700"
-                                : item.statusKey === "REJECTED"
-                                  ? "bg-rose-50 text-rose-600"
-                                  : "bg-amber-50 text-amber-700"
-                            )}
-                          >
-                            {tWd.has(item.statusKey) ? tWd(item.statusKey) : item.statusKey}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
         </div>
 
         <div className="relative rounded-2xl bg-[linear-gradient(150deg,#14213d_0%,#1a2b4a_60%,#22375e_100%)] text-white shadow-lg">
           {/* ওয়ালেট ব্যালেন্স কার্ড */}
           <section className="relative overflow-hidden rounded-t-2xl p-5">
             <div className="pointer-events-none absolute -right-8 -top-8 size-32 rounded-full bg-white/5" />
-            <div className="pointer-events-none absolute -bottom-10 -left-6 size-28 rounded-full bg-[#fcb800]/10" />
+            <div className="pointer-events-none absolute -bottom-10 -left-6 size-28 rounded-full bg-[#F4B400]/10" />
             <div className="relative flex items-start justify-between gap-3">
               <div>
                 <div className="mb-3 flex items-center gap-2">
@@ -667,8 +583,12 @@ export default async function SellerEarningsPage({
               rocketNumber={profile.rocketNumber}
               upayNumber={profile.upayNumber}
               bankName={profile.bankName}
-              bankAccountNo={profile.bankAccountNo}
+                            bankAccountNo={profile.bankAccountNo}
             />
+          </section>
+
+          <section className="border-t border-white/10 p-5 pt-4">
+            <SettlementCalculator />
           </section>
 
         </div>

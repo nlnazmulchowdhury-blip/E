@@ -248,7 +248,7 @@ export function PaymentSetupForm({ defaults }: { defaults: PaymentSetupDefaults 
       </Button>
 
       {state.message && !state.errors && (
-        <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{state.message}</p>
+        <p className="rounded-lg bg-success-soft p-3 text-sm text-success-hover">{state.message}</p>
       )}
     </form>
   );

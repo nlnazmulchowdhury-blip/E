@@ -43,29 +43,29 @@ function otpHtml(name: string, code: string, purpose: "registration" | "payment"
   return `<!doctype html>
 <html lang="bn">
 <head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>TemoBay ভেরিফিকেশন কোড</title></head>
-<body style="margin:0;padding:0;background-color:#f4f5f7">
+<body style="margin:0;padding:0;background-color:#F4F5F8">
   <div style="display:none;max-height:0;overflow:hidden;opacity:0">আপনার TemoBay ভেরিফিকেশন কোড: ${code} — ১০ মিনিটের মধ্যে ব্যবহার করুন।</div>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f5f7;padding:32px 12px">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#F4F5F8;padding:32px 12px">
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background-color:#ffffff;border:1px solid #e8eaee;border-radius:16px;overflow:hidden;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
-        <tr><td style="height:5px;background-color:#fcb800;line-height:5px;font-size:0">&nbsp;</td></tr>
+        <tr><td style="height:5px;background-color:#F4B400;line-height:5px;font-size:0">&nbsp;</td></tr>
         <tr><td style="padding:28px 32px 0 32px">
-          <div style="font-size:20px;font-weight:700;color:#1a2b4a;letter-spacing:-0.2px">TemoBay</div>
+          <div style="font-size:20px;font-weight:700;color:#1F2937;letter-spacing:-0.2px">TemoBay</div>
           <div style="padding-top:2px;font-size:12px;color:#8a93a3">ই-কমার্স ও মার্কেটপ্লেস</div>
         </td></tr>
         <tr><td style="padding:24px 32px 0 32px">
-          <h1 style="margin:0;font-size:18px;line-height:26px;color:#1a2b4a;font-weight:700">${heading}</h1>
-          <p style="margin:8px 0 0 0;font-size:14px;line-height:22px;color:#4b5563">
+          <h1 style="margin:0;font-size:18px;line-height:26px;color:#1F2937;font-weight:700">${heading}</h1>
+          <p style="margin:8px 0 0 0;font-size:14px;line-height:22px;color:#6B7280">
             হ্যালো ${safeName},<br/>${body}
           </p>
         </td></tr>
         <tr><td align="center" style="padding:24px 32px 8px 32px">
-          <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="background-color:#fffaf0;border:1px dashed #fcb800;border-radius:12px">
-            <tr><td style="padding:16px 22px 16px 32px;font-family:'Courier New',Courier,monospace;font-size:32px;line-height:38px;letter-spacing:10px;font-weight:700;color:#1a2b4a">${code}</td></tr>
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="background-color:#fffaf0;border:1px dashed #F4B400;border-radius:12px">
+            <tr><td style="padding:16px 22px 16px 32px;font-family:'Courier New',Courier,monospace;font-size:32px;line-height:38px;letter-spacing:10px;font-weight:700;color:#1F2937">${code}</td></tr>
           </table>
         </td></tr>
         <tr><td align="center" style="padding:0 32px 24px 32px">
-          <p style="margin:0;font-size:13px;line-height:20px;color:#6b7280">কোডটির মেয়াদ <strong style="color:#1a2b4a">১০ মিনিট</strong>।</p>
+          <p style="margin:0;font-size:13px;line-height:20px;color:#6b7280">কোডটির মেয়াদ <strong style="color:#1F2937">১০ মিনিট</strong>।</p>
         </td></tr>
         <tr><td style="padding:0 32px"><div style="height:1px;background-color:#eef0f3;line-height:1px;font-size:0">&nbsp;</div></td></tr>
         <tr><td style="padding:20px 32px 28px 32px">

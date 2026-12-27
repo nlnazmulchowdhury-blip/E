@@ -40,7 +40,7 @@ const METHODS: {
   { key: "NAGAD", name: "NAGAD", color: "#F6921E", logo: "/logos/nagad.svg" },
   { key: "ROCKET", name: "ROCKET", color: "#8C3494", logo: "/logos/rocket.webp" },
   { key: "UPAY", name: "UPAY", color: "#0072BC", logo: "/logos/upay.webp" },
-  { key: "BANK", name: "BANK", color: "#1A2B4A", mark: "Bank" },
+  { key: "BANK", name: "BANK", color: "#1F2937", mark: "Bank" },
 ];
 
 const MFS_FIELD = {
@@ -63,7 +63,7 @@ function VerifiedBadge() {
   const gradientId = `verified-shield-${useId().replace(/:/g, "")}`;
   return (
     <div className="relative mx-auto flex size-24 items-center justify-center">
-      <span className="badge-glow absolute inset-2 rounded-full bg-emerald-400/35" />
+      <span className="badge-glow absolute inset-2 rounded-full bg-success/35" />
       <svg
         viewBox="0 0 48 48"
         className="badge-shield relative size-20"
@@ -111,24 +111,24 @@ function SuccessMoment({ number }: { number: string }) {
   return (
     <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center px-4">
       {/* ব্লার বাদ — blur অ্যানিমেশনে ফ্রেম আটকে যায়, তাই শুধু নরম অন্ধকার পর্দা */}
-      <div className="success-veil absolute inset-0 bg-slate-950/40" />
+      <div className="success-veil absolute inset-0 bg-foreground/40" />
               <div className="success-card relative flex w-full max-w-xs flex-col items-center rounded-2xl border bg-card px-6 py-7 shadow-xl">
         <div className="relative flex size-24 items-center justify-center">
-          <span className="badge-ripple absolute inset-2 rounded-full border-2 border-emerald-400/60" />
+          <span className="badge-ripple absolute inset-2 rounded-full border-2 border-success/60" />
           <span
-            className="badge-ripple absolute inset-2 rounded-full border-2 border-emerald-400/40"
+            className="badge-ripple absolute inset-2 rounded-full border-2 border-success/40"
             style={{ animationDelay: "0.35s" }}
           />
           {SPARKS.map((spark) => (
             <span
               key={spark.dx + spark.dy}
-              className="badge-spark absolute size-1.5 rounded-full bg-emerald-400"
+              className="badge-spark absolute size-1.5 rounded-full bg-success"
               style={{ "--dx": spark.dx, "--dy": spark.dy } as CSSProperties}
             />
           ))}
           <VerifiedBadge />
         </div>
-        <p className="success-text mt-4 text-base font-bold text-emerald-600">
+        <p className="success-text mt-4 text-base font-bold text-success">
           {t("verified")}
         </p>
         <p className="success-text mt-1 text-sm text-muted-foreground">{number}</p>
@@ -393,7 +393,7 @@ function NumberVerifier({
       {showVerified && (
         <div className="mx-auto mt-2 mb-4 flex max-w-sm flex-col items-center text-center">
           <VerifiedBadge key={value} />
-          <p className="mt-3 text-base font-bold text-emerald-600">{t("verified")}</p>
+          <p className="mt-3 text-base font-bold text-success">{t("verified")}</p>
           <p className="mt-1 text-sm text-muted-foreground">{value}</p>
         </div>
       )}
@@ -678,7 +678,7 @@ export function PaymentMethodsForm({
               </span>
             )}
             {saved[m.key] && enabledSet.has(m.key) && (
-              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-emerald-500" />
+              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-success" />
             )}
           </button>
         ))}
@@ -743,11 +743,11 @@ export function PaymentMethodsForm({
           <div className="flex items-center justify-between gap-3 border-b bg-muted/20 px-5 py-3">
             <div className="flex items-center gap-2">
               <span
-                className="flex size-6 shrink-0 items-center justify-center rounded-md bg-emerald-50"
+                className="flex size-6 shrink-0 items-center justify-center rounded-md bg-success-soft"
                 aria-hidden="true"
               >
                 <span
-                  className="size-4 bg-emerald-600"
+                  className="size-4 bg-success"
                   style={{
                     maskImage: "url(/icons/shield-check.png)",
                     WebkitMaskImage: "url(/icons/shield-check.png)",
@@ -826,7 +826,7 @@ export function PaymentMethodsForm({
                   className={cn(
                     "group flex items-center gap-3 rounded-xl border p-3.5 transition",
                     isVerified
-                      ? "border-emerald-500/30 bg-emerald-50/60"
+                      ? "border-success/30 bg-success-soft/60"
                       : "border-border bg-muted/10 hover:border-border"
                   )}
                 >
@@ -860,7 +860,7 @@ export function PaymentMethodsForm({
                     title={t("useAbove")}
                   >
                     <span className="block truncate text-sm font-bold tracking-wider">{number}</span>
-                    <span className={cn("flex items-center gap-1 text-xs", isVerified ? "font-medium text-emerald-600" : "text-muted-foreground")}>
+                    <span className={cn("flex items-center gap-1 text-xs", isVerified ? "font-medium text-success" : "text-muted-foreground")}>
                                                                                     {isVerified ? (
                         <><ShieldCheck className="size-3.5" aria-hidden="true" /> {t("verifiedNumber")}</>
                       ) : (

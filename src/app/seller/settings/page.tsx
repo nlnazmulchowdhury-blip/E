@@ -35,6 +35,7 @@ export default async function SellerSettingsPage() {
           username,
           description: profile.shop.description,
           address: profile.shop.address,
+          tinNumber: profile.shop.tinNumber,
           logoUrl: profile.shop.logoUrl,
           bannerUrl: profile.shop.bannerUrl,
           bkashNumber: profile.bkashNumber,

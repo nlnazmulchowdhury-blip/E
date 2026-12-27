@@ -109,7 +109,7 @@ export default async function SellerShipmentTrackingPage({
         </div>
 
         {isPickupPending && (
-          <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          <p className="mt-3 rounded-lg bg-primary px-3 py-2 text-xs text-warning-hover">
             {t("pickupSentNote")}
           </p>
         )}

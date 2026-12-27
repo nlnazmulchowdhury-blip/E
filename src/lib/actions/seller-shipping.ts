@@ -323,6 +323,54 @@ export async function packOrderForPickup(orderId: string) {
   redirect(`/seller/shipping?orderId=${orderId}`);
 }
 
+export async function sendToSteadfast(orderId: string) {
+  const profile = await requireSeller();
+
+  const order = await prisma.order.findFirst({
+    where: { id: orderId, sellerId: profile.id, parentId: { not: null } },
+    select: { id: true, orderNumber: true, status: true },
+  });
+  if (!order) return;
+
+  const trackingCode = generateTrackingCode("STEADFAST");
+  const now = new Date();
+
+  await prisma.shipment.upsert({
+    where: { orderId },
+    create: {
+      orderId,
+      partner: "STEADFAST",
+      trackingCode,
+      status: "PICKED_UP",
+      shippedAt: now,
+    },
+    update: {
+      partner: "STEADFAST",
+      trackingCode,
+      status: "PICKED_UP",
+      shippedAt: now,
+    },
+  });
+
+  await applyShipmentStatusToOrder(orderId, "PICKED_UP");
+
+  const meta = await getSellerShippingMeta(profile.id);
+  const previous = meta.shipments[orderId];
+  meta.shipments[orderId] = {
+    cost: previous?.cost ?? 0,
+    labelGeneratedAt: previous?.labelGeneratedAt ?? null,
+    failedReason: null,
+    history: [
+      ...(previous?.history ?? []),
+      { status: "PICKED_UP", note: "Steadfast-এ পাঠানো হয়েছে", at: now.toISOString() },
+    ],
+  };
+  await saveMeta(profile.id, meta);
+
+  revalidatePath("/seller/orders");
+  revalidatePath("/seller/shipping");
+}
+
 export async function assignShipmentCourier(orderId: string, formData: FormData) {
   const profile = await requireSeller();
   const partner = String(formData.get("partner") ?? "").trim();

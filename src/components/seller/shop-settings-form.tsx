@@ -19,6 +19,7 @@ export function ShopSettingsForm({
     username: string | null;
     description: string | null;
     address: string | null;
+    tinNumber: string | null;
     logoUrl: string | null;
     bannerUrl: string | null;
     bkashNumber: string | null;
@@ -86,9 +87,9 @@ export function ShopSettingsForm({
             {checking ? (
               <Loader2 className="size-4 animate-spin text-muted-foreground" />
             ) : availability === true ? (
-              <Check className="size-4 text-green-600" />
+              <Check className="size-4 text-success" />
             ) : availability === false ? (
-              <X className="size-4 text-red-600" />
+              <X className="size-4 text-danger" />
             ) : null}
           </span>
         </div>
@@ -99,7 +100,7 @@ export function ShopSettingsForm({
           <p className="mt-1 text-xs text-destructive">{state.errors.username[0]}</p>
         )}
         {availability === false && !state.errors?.username && (
-          <p className="mt-1 text-xs text-red-600">এই ইউজারনেম পাওয়া যাচ্ছে না</p>
+          <p className="mt-1 text-xs text-danger">এই ইউজারনেম পাওয়া যাচ্ছে না</p>
         )}
       </div>
 
@@ -114,6 +115,11 @@ export function ShopSettingsForm({
         {state.errors?.description && (
           <p className="mt-1 text-xs text-destructive">{state.errors.description[0]}</p>
         )}
+      </div>
+
+      <div>
+        <Label htmlFor="tinNumber">GST / TIN নম্বর</Label>
+        <Input id="tinNumber" name="tinNumber" defaultValue={shop.tinNumber ?? ""} />
       </div>
 
       <div>
@@ -135,7 +141,7 @@ export function ShopSettingsForm({
       </Button>
 
       {state.message && !state.errors && (
-        <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{state.message}</p>
+        <p className="rounded-lg bg-success-soft p-3 text-sm text-success-hover">{state.message}</p>
       )}
     </form>
   );

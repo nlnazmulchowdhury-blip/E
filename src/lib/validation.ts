@@ -49,7 +49,8 @@ export const productSchema = z
       .string()
       .trim()
       .min(3, "প্রোডাক্টের নাম দিন (কমপক্ষে ৩ অক্ষর)")
-      .max(100, "প্রোডাক্টের নাম সর্বোচ্চ ১০০ অক্ষর হতে পারবে"),
+      .max(255, "প্রোডাক্টের নাম সর্বোচ্চ ২৫৫ অক্ষর হতে পারবে"),
+    sku: z.string().trim().max(60, "SKU সর্বোচ্চ ৬০ অক্ষর").optional().or(z.literal("")),
     description: z.string().min(10, "বিবরণ দিন (কমপক্ষে ১০ অক্ষর)").trim(),
     price: z.coerce.number().positive("সঠিক দাম দিন"),
     // খালি রাখা বৈধ — আগে "" কে undefined বানিয়ে coerce.number(NaN) হত,
@@ -76,11 +77,48 @@ export const productSchema = z
             .every((u) => /^(https?:\/\/|\/(?!\/))/i.test(u)),
         { message: "প্রতিটি ছবির লিংক http(s):// বা / দিয়ে শুরু হতে হবে, প্রতি লাইনে একটি" }
       ),
+    // দারাজ স্টাইলের ঐচ্ছিক তথ্য — না দিলেও প্রোডাক্ট তৈরি হয়
+    highlights: z.string().max(500, "হাইলাইটস সর্বোচ্চ ৫০০ অক্ষর").optional().or(z.literal("")),
+    videoUrl: z.string().trim().max(500).optional().or(z.literal("")),
+    promotionImageUrl: z.string().trim().max(500).optional().or(z.literal("")),
+    promotionLongImageUrl: z.string().trim().max(500).optional().or(z.literal("")),
+    packageLength: z.preprocess(
+      (v) => (v === "" || v === null || v === undefined ? undefined : Number(v)),
+      z.number().min(0, "সঠিক মাপ দিন").max(10000).optional()
+    ),
+    packageWidth: z.preprocess(
+      (v) => (v === "" || v === null || v === undefined ? undefined : Number(v)),
+      z.number().min(0, "সঠিক মাপ দিন").max(10000).optional()
+    ),
+    packageHeight: z.preprocess(
+      (v) => (v === "" || v === null || v === undefined ? undefined : Number(v)),
+      z.number().min(0, "সঠিক মাপ দিন").max(10000).optional()
+    ),
+    dangerousGoods: z.string().optional(),
+    warrantyType: z.string().trim().max(30).optional().or(z.literal("")),
+    warrantyDuration: z.string().trim().max(30).optional().or(z.literal("")),
+    warrantyPolicy: z.string().trim().max(500).optional().or(z.literal("")),
+    returnPolicy: z.string().trim().max(500).optional().or(z.literal("")),
     isFlashSale: z.string().optional(),
     flashSalePrice: optionalPrice.optional(),
     // অ্যাডমিন ফর্মে "নিষ্ক্রিয়" অপশনও আছে — INACTIVE বাদ দিলে বাছাই করে সেভ করলে ফেল করত
     status: z.enum(["PENDING", "APPROVED", "INACTIVE"]),
   })
+  .refine(
+    (d) =>
+      !d.videoUrl || /^(https?:\/\/|\/(?!\/))/i.test(d.videoUrl),
+    { message: "ভিডিওর লিংক http(s):// বা / দিয়ে শুরু হতে হবে", path: ["videoUrl"] }
+  )
+  .refine(
+    (d) =>
+      !d.promotionImageUrl || /^(https?:\/\/|\/(?!\/))/i.test(d.promotionImageUrl),
+    { message: "ছবির লিংক http(s):// বা / দিয়ে শুরু হতে হবে", path: ["promotionImageUrl"] }
+  )
+  .refine(
+    (d) =>
+      !d.promotionLongImageUrl || /^(https?:\/\/|\/(?!\/))/i.test(d.promotionLongImageUrl),
+    { message: "ছবির লিংক http(s):// বা / দিয়ে শুরু হতে হবে", path: ["promotionLongImageUrl"] }
+  )
   .refine((d) => !d.isFlashSale || typeof d.flashSalePrice === "number", {
     message: "ফ্ল্যাশ সেল চালু করলে ফ্ল্যাশ সেল দাম দিতে হবে",
     path: ["flashSalePrice"],

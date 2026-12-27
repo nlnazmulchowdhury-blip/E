@@ -51,7 +51,7 @@ export function StaffCreateForm() {
           <p className="mt-1 text-xs text-destructive">{state.errors.permissions[0]}</p>
         )}
       </div>
-      {state.message && <p className="text-sm text-green-600">{state.message}</p>}
+      {state.message && <p className="text-sm text-success">{state.message}</p>}
       <Button type="submit" disabled={pending}>
         {pending ? "তৈরি হচ্ছে..." : "স্টাফ তৈরি করুন"}
       </Button>

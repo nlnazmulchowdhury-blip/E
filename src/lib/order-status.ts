@@ -53,7 +53,7 @@ export const TRANSITION_LABELS: Record<string, string> = {
 // সাব-অর্ডারের অনুমোদিত স্ট্যাটাস ট্রানজিশন (প্ল্যাটফর্ম/অ্যাডমিন নিয়ম)
 export const ALLOWED_TRANSITIONS: Record<string, OrderStatus[]> = {
   PENDING: ["CONFIRMED", "CANCELLED"],
-  CONFIRMED: ["PROCESSING", "CANCELLED"],
+  CONFIRMED: ["PROCESSING", "PACKED", "CANCELLED"],
   PROCESSING: ["PACKED"],
   PACKED: ["SHIPPED"],
   SHIPPED: ["DELIVERED", "RETURNED"],
@@ -68,7 +68,7 @@ export const ALLOWED_TRANSITIONS: Record<string, OrderStatus[]> = {
 // বাতিল শুধু Pending/Confirmed-এ (ছবির নিয়ম: Cancelled খালি Pending/Confirmed থাকলে)।
 export const SELLER_TRANSITIONS: Record<string, OrderStatus[]> = {
   PENDING: ["CONFIRMED", "CANCELLED"],
-  CONFIRMED: ["PROCESSING", "CANCELLED"],
+  CONFIRMED: ["PROCESSING", "PACKED", "CANCELLED"],
   PROCESSING: [],
   PACKED: [],
   SHIPPED: [],

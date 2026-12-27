@@ -17,7 +17,7 @@ export function RouteMap({
   className?: string;
 }) {
   const marker = MARKER_POINTS[stage] ?? MARKER_POINTS[0];
-  const routeColor = muted ? "#c3cbd6" : "#f5a623";
+  const routeColor = muted ? "#c3cbd6" : "#F4B400";
 
   return (
     <svg
@@ -65,7 +65,7 @@ export function RouteMap({
       <circle cx="56" cy="150" r="5" fill={routeColor} stroke="#ffffff" strokeWidth="2" />
 
       {/* ডেলিভারি পয়েন্ট */}
-      <rect x="308" y="42" width="30" height="30" rx="10" fill="#1a2b4a" />
+      <rect x="308" y="42" width="30" height="30" rx="10" fill="#1F2937" />
       <g fill="none" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round">
         <path d="M314 57h18" />
         <path d="M323 48v18" />

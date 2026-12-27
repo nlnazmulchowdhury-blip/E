@@ -1,10 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { requireAdminOrStaff } from "@/lib/permissions";
-import { createCategory, deleteCategory } from "@/lib/actions/admin";
 import { CategoryForm } from "@/components/admin/category-form";
-import { Button } from "@/components/ui/button";
+import { AdminCategoryList, type AdminTreeCategory } from "@/components/admin/category-tree";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 
 export const dynamic = "force-dynamic";
 
@@ -16,9 +14,7 @@ export default async function AdminCategoriesPage() {
   const [categories, aliveProductCounts] = await Promise.all([
     prisma.category.findMany({
       include: {
-        parent: { select: { id: true, name: true, parentId: true } },
-        // _count.products-এ সফ্ট-ডিলিট প্রোডাক্টও থাকে — সেটা ডিলিট গার্ডে লাগে
-        _count: { select: { products: true, children: true } },
+        _count: { select: { products: true, children: true, attributes: true } },
       },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     }),
@@ -33,6 +29,26 @@ export default async function AdminCategoriesPage() {
     aliveProductCounts.map((p) => [p.categoryId, p._count._all])
   );
 
+  const treeItems: AdminTreeCategory[] = categories.map((c) => ({
+    id: c.id,
+    name: c.name,
+    slug: c.slug,
+    parentId: c.parentId,
+    sortOrder: c.sortOrder,
+    isActive: c.isActive,
+    imageUrl: c.imageUrl,
+    productCount: aliveByCategory.get(c.id) ?? 0,
+    productCountAll: c._count.products,
+    childCount: c._count.children,
+    attributeCount: c._count.attributes,
+  }));
+
+  const parentOptions = categories.map((c) => ({
+    id: c.id,
+    name: c.name,
+    parentId: c.parentId,
+  }));
+
   return (
     <div>
       <h1 className="mb-6 text-2xl font-bold">ক্যাটাগরি ম্যানেজমেন্ট</h1>
@@ -42,50 +58,15 @@ export default async function AdminCategoriesPage() {
             <CardTitle className="text-base">নতুন ক্যাটাগরি</CardTitle>
           </CardHeader>
           <CardContent>
-            <CategoryForm parentOptions={categories} />
+            <CategoryForm mode="create" parentOptions={parentOptions} />
           </CardContent>
         </Card>
 
         <div className="space-y-3">
-          {categories.map((c) => (
-            <div
-              key={c.id}
-              className="flex items-center justify-between rounded-xl border bg-card p-4"
-            >
-              <div>
-                <p className="font-medium">
-                  {c.name}
-                  {c.parent && (
-                    <Badge variant="secondary" className="ml-2">
-                      {c.parent.parentId ? "উপ-শ্রেণি" : "শ্রেণি"}: {c.parent.name}
-                    </Badge>
-                  )}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {aliveByCategory.get(c.id) ?? 0} প্রোডাক্ট • {c._count.children} সাব-ক্যাটাগরি
-                </p>
-              </div>
-              {c._count.products === 0 && c._count.children === 0 ? (
-                <form action={deleteCategory.bind(null, c.id)}>
-                  <Button type="submit" variant="ghost" size="sm" className="text-destructive">
-                    মুছুন
-                  </Button>
-                </form>
-              ) : (
-                <span
-                  className="text-xs text-muted-foreground"
-                  title="প্রথমে এই ক্যাটাগরির প্রোডাক্ট ও সাব-ক্যাটাগরি সরান"
-                >
-                  মুছা যাবে না
-                </span>
-              )}
-            </div>
-          ))}
-          {categories.length === 0 && (
-            <p className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">
-              এখনো কোনো ক্যাটাগরি নেই
-            </p>
-          )}
+          <p className="text-sm text-muted-foreground">
+            মোট {categories.length}টি ক্যাটাগরি — যেকোনো ক্যাটাগরিতে ক্লিক করে এডিট ও অ্যাট্রিবিউট ম্যানেজ করুন
+          </p>
+          <AdminCategoryList categories={treeItems} />
         </div>
       </div>
     </div>

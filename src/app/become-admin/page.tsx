@@ -23,7 +23,7 @@ export default async function BecomeAdminPage() {
           আপনার অ্যাকাউন্টে অ্যাডমিন অ্যাক্সেস আছে।
         </p>
         <Button asChild variant="outline" className="mt-6">
-          <Link href="/admin">অ্যাডমিন প্যানেলে যান</Link>
+          <Link href="/admin" target="_blank" rel="noopener noreferrer">অ্যাডমিন প্যানেলে যান</Link>
         </Button>
       </div>
     );
@@ -52,7 +52,7 @@ export default async function BecomeAdminPage() {
   if (request?.status === "APPROVED") {
     return (
       <div className="mx-auto max-w-lg px-4 py-16 text-center">
-        <CheckCircle2 className="mx-auto size-12 text-green-600" />
+        <CheckCircle2 className="mx-auto size-12 text-success" />
         <h1 className="mt-4 text-2xl font-bold">অনুরোধ অনুমোদিত হয়েছে</h1>
         <p className="mt-2 text-muted-foreground">
           অভিনন্দন! আপনি এখন অ্যাডমিন। লগআউট করে আবার লগইন করুন — নতুন role সেশনে

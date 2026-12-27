@@ -69,7 +69,7 @@ export function ShipmentEditor({
       <Button type="submit" size="sm" variant="outline" disabled={isPending}>
         সেভ
       </Button>
-      {state?.message && <span className="text-xs text-emerald-600">{state.message}</span>}
+      {state?.message && <span className="text-xs text-success">{state.message}</span>}
       {state?.errors?.status && (
         <span className="text-xs text-destructive">{state.errors.status[0]}</span>
       )}

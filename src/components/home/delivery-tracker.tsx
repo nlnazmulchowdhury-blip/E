@@ -45,13 +45,13 @@ export function DeliveryTracker({ tracking }: { tracking: DeliveryTracking }) {
 
       <div className="relative -mt-6 rounded-t-[24px] border-t bg-card px-4 pb-5 pt-4">
         <div className="flex items-center gap-3">
-          <div className="grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-sm font-bold text-white">
+          <div className="grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-warning text-sm font-bold text-white">
             {initials}
           </div>
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
               ডেলিভারি
-              <Star className="size-3 fill-amber-400 text-amber-400" />
+              <Star className="size-3 fill-primary text-primary" />
               <span className="font-semibold text-foreground">
                 {tracking.courierRating ?? "—"}
               </span>
@@ -80,7 +80,7 @@ export function DeliveryTracker({ tracking }: { tracking: DeliveryTracking }) {
 
         <div className="mt-3 flex items-center justify-between gap-2 rounded-full bg-muted px-3 py-2 text-[11px]">
           <span className="flex items-center gap-1.5 font-medium">
-            <span className="size-1.5 rounded-full bg-emerald-500" />
+            <span className="size-1.5 rounded-full bg-success" />
             {TRACKING_STEPS[stage]} · {etaText}-এ পৌঁছাবে
           </span>
           {tracking.distanceKm != null && (
@@ -110,7 +110,7 @@ export function DeliveryTracker({ tracking }: { tracking: DeliveryTracking }) {
                 <span
                   className={
                     index <= stage
-                      ? "size-3 shrink-0 rounded-full bg-[#f5a623] ring-2 ring-amber-200"
+                      ? "size-3 shrink-0 rounded-full bg-[#F4B400] ring-2 ring-primary"
                       : "size-3 shrink-0 rounded-full border border-dashed border-muted-foreground/50 bg-card"
                   }
                 />
@@ -118,7 +118,7 @@ export function DeliveryTracker({ tracking }: { tracking: DeliveryTracking }) {
                   <span
                     className={
                       index < stage
-                        ? "h-0.5 flex-1 bg-[#f5a623]"
+                        ? "h-0.5 flex-1 bg-[#F4B400]"
                         : "flex-1 border-t border-dashed border-muted-foreground/40"
                     }
                   />

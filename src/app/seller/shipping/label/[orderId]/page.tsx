@@ -40,7 +40,8 @@ export default async function ShippingLabelPage({
       user: { select: { name: true, phone: true } },
     },
   });
-  if (!order?.shipment) notFound();
+  if (!order) notFound();
+  const shipment = order.shipment;
 
   const [meta, couriers, settings, headerList] = await Promise.all([
     getSellerShippingMeta(profile.id),
@@ -71,8 +72,8 @@ export default async function ShippingLabelPage({
     : 0;
   const total = Math.max(0, grossTotal - advancePaid);
   const isCod = parent?.paymentMethod === "COD" || advancePaid > 0;
-  const courierName = courierLabel(order.shipment.partner, couriers);
-  const trackingCode = order.shipment.trackingCode ?? "";
+  const courierName = shipment ? courierLabel(shipment.partner, couriers) : "—";
+  const trackingCode = shipment?.trackingCode ?? "";
   const shippingCost =
     shipmentMeta?.cost && shipmentMeta.cost > 0
       ? shipmentMeta.cost
@@ -116,7 +117,7 @@ export default async function ShippingLabelPage({
       orderReference={orderReference}
       orderDate={orderDate}
       courierName={courierName}
-      shipmentStatus={order.shipment.status}
+      shipmentStatus={shipment?.status ?? "—"}
       trackingCode={trackingCode}
       barcodeUrl={barcodeUrl}
       qrUrl={qrUrl}

@@ -126,7 +126,7 @@ export default async function AdminOrdersPage() {
                     <TableCell className="font-semibold">
                       {formatBDT(sub.subtotal)}
                       {Number(sub.discount) > 0 && (
-                        <span className="ml-1 text-xs font-normal text-emerald-600">
+                        <span className="ml-1 text-xs font-normal text-success">
                           -{formatBDT(sub.discount)}
                         </span>
                       )}

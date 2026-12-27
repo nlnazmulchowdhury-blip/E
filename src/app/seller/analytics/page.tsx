@@ -130,11 +130,11 @@ export default async function SellerAnalyticsPage({
 
   const orderStatusItems = [
     { key: "pending", label: t("pending"), value: analytics.orderStatusBreakdown.pending, color: "#f59e0b" },
-    { key: "processing", label: t("processing"), value: analytics.orderStatusBreakdown.processing, color: "#6366f1" },
-    { key: "shipped", label: d("shipped"), value: analytics.orderStatusBreakdown.shipped, color: "#10b981" },
-    { key: "delivered", label: t("delivered"), value: analytics.orderStatusBreakdown.delivered, color: "#8b5cf6" },
+    { key: "processing", label: t("processing"), value: analytics.orderStatusBreakdown.processing, color: "#2F80ED" },
+    { key: "shipped", label: d("shipped"), value: analytics.orderStatusBreakdown.shipped, color: "#16A34A" },
+    { key: "delivered", label: t("delivered"), value: analytics.orderStatusBreakdown.delivered, color: "#6B7280" },
     { key: "cancelled", label: t("cancelledReturnedRefunded"), value: analytics.orderStatusBreakdown.cancelled, color: "#ef4444" },
-    { key: "returned", label: d("returned"), value: analytics.orderStatusBreakdown.returned, color: "#f43f5e" },
+    { key: "returned", label: d("returned"), value: analytics.orderStatusBreakdown.returned, color: "#EF4444" },
   ].map((item) => ({
     label: `${item.label} (${item.value})`,
     value: item.value,
@@ -144,7 +144,7 @@ export default async function SellerAnalyticsPage({
   const categoryItems = analytics.categories.slice(0, 6).map((c, i) => ({
     label: `${c.name} (${c.share.toFixed(0)}%)`,
     value: c.revenue,
-    color: ["#f97316", "#3b82f6", "#10b981", "#8b5cf6", "#ec4899", "#14b8a6"][i % 6],
+    color: ["#F59E0B", "#2F80ED", "#16A34A", "#6B7280", "#6B7280", "#16A34A"][i % 6],
   }));
 
   const returnRate =
@@ -161,8 +161,8 @@ export default async function SellerAnalyticsPage({
     values: [p.sales, analytics.previousSales[i] ?? 0],
   }));
   const chartSeries = [
-    { key: "this", label: d("thisPeriod"), color: "#f97316" },
-    { key: "prev", label: d("previousPeriod"), color: "#94a3b8" },
+    { key: "this", label: d("thisPeriod"), color: "#F59E0B" },
+    { key: "prev", label: d("previousPeriod"), color: "#9CA3AF" },
   ];
 
   const productRows =
@@ -233,39 +233,39 @@ export default async function SellerAnalyticsPage({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <MetricCard
             icon={<Wallet className="size-5" />}
-            iconBg="text-orange-600"
+            iconBg="text-warning-hover"
             label={t("totalSales")}
             value={formatBDT(analytics.netSales)}
             previous={t("previousPeriodValue", { value: formatBDT(analytics.prevNetSales) })}
             change={salesChange}
-            spark={<Sparkline values={sparkSales} color="#f97316" />}
+            spark={<Sparkline values={sparkSales} color="#F59E0B" />}
           />
           <MetricCard
             icon={<ShoppingBag className="size-5" />}
-            iconBg="text-blue-600"
+            iconBg="text-info"
             label={t("totalOrders")}
             value={String(analytics.totalOrders)}
             previous={t("previousPeriodValue", { value: String(analytics.prevOrders) })}
             change={ordersChange}
-            spark={<Sparkline values={analytics.series.map((p) => p.orders)} color="#3b82f6" />}
+            spark={<Sparkline values={analytics.series.map((p) => p.orders)} color="#2F80ED" />}
           />
           <MetricCard
             icon={<Boxes className="size-5" />}
-            iconBg="text-green-600"
+            iconBg="text-success"
             label={t("productsSold")}
             value={String(analytics.productsSold)}
             previous={t("previousPeriodValue", { value: String(analytics.prevProductsSold) })}
             change={productsChange}
-            spark={<Sparkline values={analytics.series.map((p) => p.orders)} color="#10b981" />}
+            spark={<Sparkline values={analytics.series.map((p) => p.orders)} color="#16A34A" />}
           />
           <MetricCard
             icon={<Banknote className="size-5" />}
-            iconBg="text-purple-600"
+            iconBg="text-secondary"
             label={t("totalEarnings")}
             value={formatBDT(analytics.netEarnings)}
             previous={t("previousPeriodValue", { value: formatBDT(analytics.prevEarnings) })}
             change={earningsChange}
-            spark={<Sparkline values={sparkSales} color="#8b5cf6" />}
+            spark={<Sparkline values={sparkSales} color="#6B7280" />}
           />
         </div>
 
@@ -658,7 +658,7 @@ function MetricCard({
       <p className="mt-3 text-2xl font-bold tabular-nums">{value}</p>
       <p className="mt-1 text-xs text-muted-foreground">{previous}</p>
       <div className="mt-2 flex items-center justify-between">
-        <span className={`text-xs font-medium ${positive ? "text-green-600" : "text-red-600"}`}>
+        <span className={`text-xs font-medium ${positive ? "text-success" : "text-danger"}`}>
           {positive ? "↑" : "↓"} {Math.abs(change).toFixed(1)}%
         </span>
         {spark}
@@ -677,7 +677,7 @@ function MiniStat({
   tone?: "green" | "red";
 }) {
   const toneClass =
-    tone === "green" ? "text-green-700 bg-green-50" : tone === "red" ? "text-red-700 bg-red-50" : "bg-muted/40";
+    tone === "green" ? "text-success-hover bg-success-soft" : tone === "red" ? "text-danger-hover bg-danger-soft" : "bg-muted/40";
   return (
     <div className={`rounded-lg p-3 ${toneClass}`}>
       <p className="text-xs text-muted-foreground">{label}</p>

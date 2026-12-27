@@ -18,7 +18,6 @@ import {
   PackageCheck,
   Phone,
   Receipt,
-  ShieldCheck,
   ShoppingBag,
   StickyNote,
   Truck,
@@ -144,6 +143,7 @@ export default async function SellerShippingDetailPage({
         },
       },
       statusHistory: { orderBy: { createdAt: "desc" } },
+      commissions: { select: { rate: true, amount: true } },
     },
   });
   if (!order || !order.parentId) notFound();
@@ -203,6 +203,14 @@ export default async function SellerShippingDetailPage({
     ? Number(order.parent?.advancePaymentAmount ?? shippingCharge)
     : 0;
   const invoiceTotal = Math.max(0, total - advancePaid);
+  // প্ল্যাটফর্ম কমিশন — চেকআউটে তৈরি রেকর্ড থেকে; না থাকলে সেলারের হার দিয়ে হিসাব
+  const commissionRate = order.commissions.length
+    ? Number(order.commissions[0].rate)
+    : Number(profile.commissionRate);
+  const commissionAmount = order.commissions.length
+    ? order.commissions.reduce((sum, row) => sum + Number(row.amount), 0)
+    : (Number(order.subtotal) * commissionRate) / 100;
+  const sellerPayout = Math.max(0, Number(order.subtotal) - commissionAmount);
   // পেমেন্ট মেথডের লোগো (অ্যাডমিন প্যানেল থেকে আপলোড করা); অগ্রিম+COD হলে দুটিরই লোগো
   const methodLogos = (advancePaid > 0 ? [paymentKey, "COD"] : [paymentKey])
     .map((key) => paymentLogos[key])
@@ -231,32 +239,32 @@ export default async function SellerShippingDetailPage({
   const sellerNote = order.note && order.note !== customerNote ? order.note : null;
 
   const heroTone = {
-    done: { pill: "bg-emerald-400/15 text-emerald-200 ring-emerald-300/30", dot: "bg-emerald-300" },
-    closed: { pill: "bg-rose-400/15 text-rose-200 ring-rose-300/30", dot: "bg-rose-300" },
-    progress: { pill: "bg-amber-400/15 text-amber-200 ring-amber-300/30", dot: "bg-amber-300" },
+    done: { pill: "bg-success/15 text-success ring-success/30", dot: "bg-success" },
+    closed: { pill: "bg-danger/15 text-danger ring-danger/30", dot: "bg-danger" },
+    progress: { pill: "bg-primary/15 text-primary ring-primary/30", dot: "bg-primary" },
   }[tone];
 
   const stripTone = {
     done: {
-      box: "border-emerald-200 bg-emerald-50",
-      icon: "bg-emerald-100 text-emerald-700",
-      label: "text-emerald-700/80",
-      text: "text-emerald-900",
-      sub: "text-emerald-700",
+      box: "border-success/30 bg-success-soft",
+      icon: "bg-success-soft text-success-hover",
+      label: "text-success-hover/80",
+      text: "text-success-hover",
+      sub: "text-success-hover",
     },
     closed: {
-      box: "border-rose-200 bg-rose-50",
-      icon: "bg-rose-100 text-rose-700",
-      label: "text-rose-700/80",
-      text: "text-rose-900",
-      sub: "text-rose-700",
+      box: "border-danger/30 bg-danger-soft",
+      icon: "bg-danger-soft text-danger-hover",
+      label: "text-danger-hover/80",
+      text: "text-danger-hover",
+      sub: "text-danger-hover",
     },
     progress: {
-      box: "border-amber-200 bg-amber-50",
-      icon: "bg-amber-100 text-amber-700",
-      label: "text-amber-700/80",
-      text: "text-amber-900",
-      sub: "text-amber-700",
+      box: "border-warning/30",
+      icon: "bg-warning/20 text-warning-hover",
+      label: "text-warning-hover/80",
+      text: "text-warning-hover",
+      sub: "text-warning-hover",
     },
   }[tone];
 
@@ -283,7 +291,7 @@ export default async function SellerShippingDetailPage({
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-start gap-4">
             <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white/10 ring-1 ring-white/15">
-              <ShoppingBag className="size-6 text-amber-300" />
+              <ShoppingBag className="size-6 text-primary" />
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -314,7 +322,7 @@ export default async function SellerShippingDetailPage({
           <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:min-w-[340px]">
             <div className="min-w-0 rounded-xl bg-white/[0.08] px-3 py-2.5 ring-1 ring-white/10">
               <p className="truncate text-[10px] font-medium text-white/60">{t("totalAmount")}</p>
-              <p className="mt-0.5 truncate text-sm font-bold text-amber-300 sm:text-base">
+              <p className="mt-0.5 truncate text-sm font-bold text-primary sm:text-base">
                 {formatBDT(invoiceTotal)}
               </p>
             </div>
@@ -357,7 +365,7 @@ export default async function SellerShippingDetailPage({
                         aria-hidden="true"
                         className={cn(
                           "absolute left-4 top-8 h-[calc(100%-2rem)] w-0.5 -translate-x-1/2 rounded-full sm:hidden",
-                          nextActive ? "bg-emerald-400" : "bg-border"
+                          nextActive ? "bg-success" : "bg-border"
                         )}
                       />
                       {/* ডেস্কটপ: অনুভূমিক সংযোগ রেখা */}
@@ -365,7 +373,7 @@ export default async function SellerShippingDetailPage({
                         aria-hidden="true"
                         className={cn(
                           "absolute left-1/2 top-4 hidden h-0.5 w-full -translate-y-1/2 rounded-full sm:block",
-                          nextActive ? "bg-emerald-400" : "bg-border"
+                          nextActive ? "bg-success" : "bg-border"
                         )}
                       />
                     </>
@@ -373,8 +381,8 @@ export default async function SellerShippingDetailPage({
                   <span
                     className={cn(
                       "relative z-10 grid size-8 shrink-0 place-items-center rounded-full transition-colors",
-                      isDone && "bg-emerald-500 text-white ring-4 ring-emerald-500/15",
-                      isCurrent && "bg-amber-400 text-amber-950 ring-4 ring-amber-400/25",
+                      isDone && "bg-success text-white ring-4 ring-success/15",
+                      isCurrent && "bg-primary text-warning-hover ring-4 ring-primary/25",
                       !isDone &&
                         !isCurrent &&
                         "border-2 border-dashed border-border bg-card text-muted-foreground/70"
@@ -506,7 +514,7 @@ export default async function SellerShippingDetailPage({
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-1.5">
                       <span className="text-sm font-bold">{formatBDT(lineTotal)}</span>
-                      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-100">
+                      <span className="rounded-full bg-success-soft px-2.5 py-0.5 text-[11px] font-semibold text-success-hover ring-1 ring-success/30">
                         {t("quantityPieces", { count: item.quantity })}
                       </span>
                     </div>
@@ -516,17 +524,17 @@ export default async function SellerShippingDetailPage({
             </div>
             {customerNote && (
               <div className="border-t px-5 py-4">
-                <div className="rounded-xl border border-sky-100 bg-sky-50/80 p-3.5">
+                <div className="rounded-xl border border-info/30 bg-info-soft/80 p-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="flex items-center gap-1.5 text-xs font-semibold text-sky-800">
+                    <p className="flex items-center gap-1.5 text-xs font-semibold text-info-hover">
                       <MessageSquareText className="size-3.5" />
                       {t("customerRequest")}
                     </p>
-                    <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[10px] font-medium text-sky-700 ring-1 ring-sky-100">
+                    <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[10px] font-medium text-info-hover ring-1 ring-info/30">
                       {t("customerMessage")}
                     </span>
                   </div>
-                  <p className="mt-2 text-sm leading-relaxed text-sky-900">
+                  <p className="mt-2 text-sm leading-relaxed text-info-hover">
                     &ldquo;{customerNote}&rdquo;
                   </p>
                 </div>
@@ -545,7 +553,7 @@ export default async function SellerShippingDetailPage({
                 {discount > 0 && (
                   <div className="flex items-center justify-between gap-3">
                     <dt className="text-muted-foreground">{t("discount")}</dt>
-                    <dd className="font-medium text-emerald-600">- {formatBDT(discount)}</dd>
+                    <dd className="font-medium text-success">- {formatBDT(discount)}</dd>
                   </div>
                 )}
                 <div className="flex items-center justify-between gap-3">
@@ -561,17 +569,30 @@ export default async function SellerShippingDetailPage({
                 {advancePaid > 0 && (
                   <div className="flex items-center justify-between gap-3">
                     <dt className="text-muted-foreground">{t("advancePaid")}</dt>
-                    <dd className="font-medium text-emerald-600">- {formatBDT(advancePaid)}</dd>
+                    <dd className="font-medium text-success">- {formatBDT(advancePaid)}</dd>
                   </div>
                 )}
               </dl>
 
-              <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-                <span className="text-sm font-semibold text-amber-950">{t("totalAmount")}</span>
-                <span className="text-lg font-bold leading-none text-amber-950">
+              <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-primary/40 px-4 py-3">
+                <span className="text-sm font-semibold text-foreground">{t("totalAmount")}</span>
+                <span className="text-lg font-bold leading-none text-foreground">
                   {formatBDT(invoiceTotal)}
                 </span>
               </div>
+
+              <dl className="mt-3 space-y-2 rounded-xl bg-muted/50 px-4 py-3 text-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">
+                    {t("commission", { rate: commissionRate })}
+                  </dt>
+                  <dd className="font-medium text-danger">- {formatBDT(commissionAmount)}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-3 border-t pt-2">
+                  <dt className="font-semibold">{t("sellerPayout")}</dt>
+                  <dd className="font-bold text-success-hover">{formatBDT(sellerPayout)}</dd>
+                </div>
+              </dl>
 
               <div className="mt-4 space-y-3 rounded-xl bg-muted/50 p-4 text-sm">
                 <div className="flex items-center justify-between gap-3">
@@ -590,7 +611,7 @@ export default async function SellerShippingDetailPage({
                         ))}
                       </span>
                     ) : (
-                      <span className="flex size-5 shrink-0 items-center justify-center rounded bg-pink-500 text-[10px] font-bold text-white">
+                      <span className="flex size-5 shrink-0 items-center justify-center rounded bg-secondary text-[10px] font-bold text-white">
                         ৳
                       </span>
                     )}
@@ -604,7 +625,7 @@ export default async function SellerShippingDetailPage({
                   <span
                     className={cn(
                       "flex items-center gap-1.5 text-right font-medium",
-                      paid ? "text-emerald-600" : "text-amber-600"
+                      paid ? "text-success" : "text-warning-hover"
                     )}
                   >
                     {paid ? (
@@ -618,7 +639,7 @@ export default async function SellerShippingDetailPage({
                 {advancePaid > 0 && (
                   <div className="flex items-center justify-between gap-3 border-t border-border/70 pt-3">
                     <span className="text-muted-foreground">{t("codDue")}</span>
-                    <span className="font-semibold text-amber-700">{formatBDT(invoiceTotal)}</span>
+                    <span className="font-semibold text-warning-hover">{formatBDT(invoiceTotal)}</span>
                   </div>
                 )}
               </div>
@@ -689,7 +710,7 @@ export default async function SellerShippingDetailPage({
                   </p>
                 </div>
                 {shipment && (
-                  <span className="shrink-0 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700 ring-1 ring-sky-100">
+                  <span className="shrink-0 rounded-full bg-info-soft px-2 py-0.5 text-[10px] font-semibold text-info-hover ring-1 ring-info/30">
                     {t("live")}
                   </span>
                 )}
@@ -758,16 +779,16 @@ export default async function SellerShippingDetailPage({
           </section>
 
           {sellerNote && (
-            <section className="overflow-hidden rounded-2xl border border-amber-200 bg-amber-50/60 shadow-sm">
-              <div className="flex items-center gap-2.5 border-b border-amber-200/70 px-5 py-3.5">
-                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-amber-100 text-amber-700">
+            <section className="overflow-hidden rounded-2xl border border-primary bg-primary/60 shadow-sm">
+              <div className="flex items-center gap-2.5 border-b border-primary/70 px-5 py-3.5">
+                <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary text-warning-hover">
                   <StickyNote className="size-4" />
                 </span>
-                <h2 className="text-sm font-semibold text-amber-950">{t("orderNote")}</h2>
+                <h2 className="text-sm font-semibold text-warning-hover">{t("orderNote")}</h2>
               </div>
               <div className="p-5">
-                <p className="text-sm leading-relaxed text-amber-900">{sellerNote}</p>
-                <p className="mt-3 text-[11px] text-amber-700/80">
+                <p className="text-sm leading-relaxed text-warning-hover">{sellerNote}</p>
+                <p className="mt-3 text-[11px] text-warning-hover/80">
                   {t("orderTime", { date: formatDate(order.createdAt, dateLocale) })}
                 </p>
               </div>
@@ -810,18 +831,6 @@ export default async function SellerShippingDetailPage({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-800">
-        <span className="flex items-center gap-2.5">
-          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700">
-            <ShieldCheck className="size-4" />
-          </span>
-          <span className="text-xs leading-relaxed sm:text-sm">{t("footerNote")}</span>
-        </span>
-        <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-medium text-emerald-700 ring-1 ring-emerald-200">
-          <CheckCircle2 className="size-3.5" />
-          {t("secured")}
-        </span>
-      </div>
     </div>
   );
 }

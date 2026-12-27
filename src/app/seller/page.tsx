@@ -24,6 +24,7 @@ import { prisma } from "@/lib/prisma";
 import { resolveSellerProfile } from "@/lib/seller-context";
 import { dateLocaleFor, formatBDT, formatDate } from "@/lib/format";
 import { getSellerAnalytics } from "@/lib/seller-analytics";
+import { computeSellerTier, TIER_BENEFITS } from "@/lib/seller-tier";
 import type { OrderStatus } from "@/lib/order-status";
 import { Button } from "@/components/ui/button";
 import { DonutChart } from "@/components/seller/report-charts";
@@ -44,24 +45,32 @@ const LINK_ACTION =
 
 const TONES = {
   amber:
-    "bg-amber-50 text-amber-600 ring-amber-200/70 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/20",
-  sky: "bg-sky-50 text-sky-600 ring-sky-200/70 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-500/20",
+    "bg-primary text-warning-hover ring-primary/70 dark:bg-warning/10 dark:text-primary dark:ring-warning/20",
+  sky: "bg-info-soft text-info ring-info/70 dark:bg-info/10 dark:text-info dark:ring-info/20",
   violet:
-    "bg-violet-50 text-violet-600 ring-violet-200/70 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-500/20",
+    "bg-secondary-soft text-secondary ring-secondary/70 dark:bg-secondary/10 dark:text-secondary dark:ring-secondary/20",
   emerald:
-    "bg-emerald-50 text-emerald-600 ring-emerald-200/70 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/20",
+    "bg-success-soft text-success ring-success/70 dark:bg-success/10 dark:text-success dark:ring-success/20",
+} as const;
+
+// KPI কার্ডের আইকনে শুধু রং, ব্যাকগ্রাউন্ড নেই
+const KPI_ICON_TONES = {
+  amber: "text-warning-hover dark:text-primary",
+  sky: "text-info dark:text-info",
+  violet: "text-secondary dark:text-secondary",
+  emerald: "text-success dark:text-success",
 } as const;
 
 const STATUS_TONES: Record<string, string> = {
-  PENDING: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
-  CONFIRMED: "bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300",
-  PROCESSING: "bg-indigo-100 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300",
-  PACKED: "bg-indigo-100 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300",
-  SHIPPED: "bg-violet-100 text-violet-800 dark:bg-violet-500/15 dark:text-violet-300",
-  DELIVERED: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
-  CANCELLED: "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300",
-  RETURNED: "bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300",
-  REFUNDED: "bg-slate-100 text-slate-700 dark:bg-slate-500/15 dark:text-slate-300",
+  PENDING: "bg-primary text-warning-hover dark:bg-warning/15 dark:text-primary",
+  CONFIRMED: "bg-info-soft text-info-hover dark:bg-info/15 dark:text-info",
+  PROCESSING: "bg-info-soft text-info-hover dark:bg-info/15 dark:text-info",
+  PACKED: "bg-info-soft text-info-hover dark:bg-info/15 dark:text-info",
+  SHIPPED: "bg-secondary-soft text-secondary-hover dark:bg-secondary/15 dark:text-secondary",
+  DELIVERED: "bg-success-soft text-success-hover dark:bg-success/15 dark:text-success",
+  CANCELLED: "bg-danger-soft text-danger-hover dark:bg-danger/15 dark:text-danger",
+  RETURNED: "bg-primary text-warning-hover dark:bg-warning/15 dark:text-primary",
+  REFUNDED: "bg-muted text-foreground dark:bg-secondary/15 dark:text-disabled",
 };
 
 export async function generateMetadata() {
@@ -106,6 +115,8 @@ export default async function SellerDashboardPage() {
   }
 
   const sellerId = profile.id;
+  const tier = await computeSellerTier(sellerId);
+  const tierInfo = TIER_BENEFITS[tier as keyof typeof TIER_BENEFITS];
   const t = await getTranslations("SellerDashboard");
   const tStatus = await getTranslations("OrderStatus");
 
@@ -152,7 +163,7 @@ export default async function SellerDashboardPage() {
       icon: ShoppingBag,
       tone: "sky",
       spark: ordersSeries,
-      sparkColor: "#0ea5e9",
+      sparkColor: "#2F80ED",
     },
     {
       key: "aov",
@@ -162,7 +173,7 @@ export default async function SellerDashboardPage() {
       icon: ReceiptText,
       tone: "violet",
       spark: analytics.series.map((p) => (p.orders > 0 ? p.sales / p.orders : 0)),
-      sparkColor: "#8b5cf6",
+      sparkColor: "#6B7280",
     },
     {
       key: "customers",
@@ -172,7 +183,7 @@ export default async function SellerDashboardPage() {
       icon: Users,
       tone: "emerald",
       spark: null,
-      sparkColor: "#10b981",
+      sparkColor: "#16A34A",
     },
   ];
 
@@ -180,11 +191,11 @@ export default async function SellerDashboardPage() {
   // ডোনাটের আগের রঙিন স্লাইসগুলো ফেরত
   const statusItems = [
     { key: "PENDING", value: breakdown.pending, color: "#f59e0b" },
-    { key: "PROCESSING", value: breakdown.processing, color: "#6366f1" },
-    { key: "SHIPPED", value: breakdown.shipped, color: "#0ea5e9" },
-    { key: "DELIVERED", value: breakdown.delivered, color: "#10b981" },
+    { key: "PROCESSING", value: breakdown.processing, color: "#2F80ED" },
+    { key: "SHIPPED", value: breakdown.shipped, color: "#2F80ED" },
+    { key: "DELIVERED", value: breakdown.delivered, color: "#16A34A" },
     { key: "CANCELLED", value: breakdown.cancelled, color: "#ef4444" },
-    { key: "RETURNED", value: breakdown.returned, color: "#f43f5e" },
+    { key: "RETURNED", value: breakdown.returned, color: "#EF4444" },
   ].map((item) => ({
     label: tStatus(item.key as OrderStatus),
     value: item.value,
@@ -242,9 +253,10 @@ export default async function SellerDashboardPage() {
             <h1 className="break-words text-2xl font-bold leading-tight sm:text-3xl">
               {t("greeting")}, {profile.shop.name}
             </h1>
+            <p className="mt-1 text-sm text-white/80">Tier: {tier} · Commission {tierInfo.commission}% · Payout in {tierInfo.payoutDays} day(s)</p>
             {pendingProductCount > 0 && (
               <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-white/70">
-                <span className="inline-flex items-center gap-1.5 text-amber-300">
+                <span className="inline-flex items-center gap-1.5 text-primary">
                   <Clock className="size-4" strokeWidth={ICON_STROKE} />
                   {t("productPending", { count: pendingProductCount })}
                 </span>
@@ -300,8 +312,8 @@ export default async function SellerDashboardPage() {
                   </div>
                   <span
                     className={cn(
-                      "grid size-8 shrink-0 place-items-center rounded-[8px] ring-1 sm:size-10",
-                      TONES[kpi.tone]
+                      "grid size-8 shrink-0 place-items-center sm:size-10",
+                      KPI_ICON_TONES[kpi.tone]
                     )}
                   >
                     <Icon className="size-4 sm:size-5" strokeWidth={ICON_STROKE} />
@@ -313,10 +325,10 @@ export default async function SellerDashboardPage() {
                       className={cn(
                         "inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold sm:px-2 sm:text-[11px]",
                         up
-                          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+                          ? "text-success-hover dark:text-success"
                           : down
-                            ? "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300"
-                            : "bg-muted text-muted-foreground"
+                            ? "text-danger-hover dark:text-danger"
+                            : "text-muted-foreground"
                       )}
                     >
                       {up ? (

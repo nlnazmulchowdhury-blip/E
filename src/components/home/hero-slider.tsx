@@ -20,7 +20,7 @@ export type BannerSlide = {
 
 function Highlight({ children }: { children: React.ReactNode }) {
   return (
-    <span className="inline-block -rotate-1 rounded-xl bg-brand px-3 pb-1 pt-0.5 text-[#111827]">
+    <span className="inline-block -rotate-1 rounded-xl bg-brand px-3 pb-1 pt-0.5 text-[#1F2937]">
       {children}
     </span>
   );
@@ -47,7 +47,7 @@ function Collage({ images }: { images: SlideImage[] }) {
         aria-hidden
         className="absolute bottom-7 right-10 flex size-10 rotate-12 items-center justify-center rounded-lg bg-brand shadow-md"
       >
-        <Zap className="size-5 text-[#111827]" />
+        <Zap className="size-5 text-[#1F2937]" />
       </div>
       {main && (
         <img
@@ -218,8 +218,8 @@ export function HeroSlider({ images, banners, device, intervalSeconds = 5 }: { i
   const loopSlides = [slides[slides.length - 1], ...slides, slides[0]];
 
   return (
-    <section className="border-b bg-white" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
-      <div className="mx-auto max-w-7xl px-4 py-4 md:py-6">
+    <section className="bg-white" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
+      <div className="mx-auto max-w-7xl px-4 py-2 md:py-3">
         <div
                     ref={containerRef}
           className={cn("group relative touch-pan-y overflow-hidden select-none", dragging ? "cursor-grabbing" : "cursor-pointer")}
@@ -260,9 +260,9 @@ export function HeroSlider({ images, banners, device, intervalSeconds = 5 }: { i
                 animTimer.current = null;
               }, 600);
             }}
-            className="absolute left-0 top-1/2 z-20 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-transparent text-gray-800 transition opacity-5 hover:opacity-100 hover:bg-black/10 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:left-3 md:size-9 md:group-hover:opacity-100"
+            className="absolute left-0 top-1/2 z-20 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-transparent text-foreground transition opacity-5 hover:opacity-100 hover:bg-black/10 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:left-3 md:size-9 md:group-hover:opacity-100"
           >
-            <ChevronLeft className="size-4 md:size-5 text-gray-800 drop-shadow-sm" />
+            <ChevronLeft className="size-4 md:size-5 text-foreground drop-shadow-sm" />
           </button>
           <button
             type="button"
@@ -278,9 +278,9 @@ export function HeroSlider({ images, banners, device, intervalSeconds = 5 }: { i
                 animTimer.current = null;
               }, 600);
             }}
-            className="absolute right-0 top-1/2 z-20 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-transparent text-gray-800 transition opacity-5 hover:opacity-100 hover:bg-black/10 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:right-3 md:size-9 md:group-hover:opacity-100"
+            className="absolute right-0 top-1/2 z-20 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-transparent text-foreground transition opacity-5 hover:opacity-100 hover:bg-black/10 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:right-3 md:size-9 md:group-hover:opacity-100"
           >
-            <ChevronRight className="size-4 md:size-5 text-gray-800 drop-shadow-sm" />
+            <ChevronRight className="size-4 md:size-5 text-foreground drop-shadow-sm" />
           </button>
           <div
             className="flex items-start"
@@ -296,7 +296,7 @@ export function HeroSlider({ images, banners, device, intervalSeconds = 5 }: { i
                 const hasText = !!(slide.headline || slide.sub || slide.cta);
                 // ছবির নিজের অনুপাতেই বক্সটা বড়-ছোট হয় — কেটে যায় না, দুই পাশে খালি জায়গাও থাকে না
                 const banner = (
-                  <div className="relative overflow-hidden rounded-2xl bg-[#f5f6f8]">
+                  <div className="relative overflow-hidden rounded-2xl bg-[#F4F5F8]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={slide.image.url}
@@ -343,7 +343,7 @@ export function HeroSlider({ images, banners, device, intervalSeconds = 5 }: { i
               }
               return (
                 <div key={i} className="min-w-0 flex-[0_0_100%]">
-                  <div className={cn("relative overflow-hidden rounded-2xl bg-[#f5f6f8]", device === "mobile" ? "h-auto" : device === "tablet" ? "h-[21rem]" : device === "desktop" ? "h-[24rem]" : "h-auto md:h-[21rem] lg:h-[24rem]")}>
+                  <div className={cn("relative overflow-hidden rounded-2xl bg-[#F4F5F8]", device === "mobile" ? "h-auto" : device === "tablet" ? "h-[21rem]" : device === "desktop" ? "h-[24rem]" : "h-auto md:h-[21rem] lg:h-[24rem]")}>
                     <div
                       aria-hidden
                       className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-brand/15"
@@ -354,7 +354,7 @@ export function HeroSlider({ images, banners, device, intervalSeconds = 5 }: { i
                     />
                     <div className={cn("relative grid items-center gap-6 px-6 py-8", device === "mobile" ? "h-auto" : device === "tablet" ? "h-[21rem] grid-cols-2 gap-2 px-10 py-10" : device === "desktop" ? "h-[24rem] grid-cols-2 gap-2 px-10 py-10" : "h-auto md:h-[21rem] md:grid-cols-2 md:gap-2 md:px-10 md:py-10 lg:h-[24rem]")}>
                       <div className="space-y-4 md:space-y-5">
-                        <Heading className={cn("font-bold leading-tight text-[#111827]", device === "mobile" ? "text-2xl" : device === "tablet" ? "text-4xl" : device === "desktop" ? "text-5xl" : "text-2xl md:text-4xl lg:text-5xl")}>
+                        <Heading className={cn("font-bold leading-tight text-[#1F2937]", device === "mobile" ? "text-2xl" : device === "tablet" ? "text-4xl" : device === "desktop" ? "text-5xl" : "text-2xl md:text-4xl lg:text-5xl")}>
                           {slide.headline}
                         </Heading>
                         <p className={cn("max-w-xl text-muted-foreground", device === "mobile" ? "text-sm" : device === "tablet" ? "text-base" : device === "desktop" ? "text-lg" : "text-sm md:text-base lg:text-lg")}>
@@ -384,7 +384,7 @@ export function HeroSlider({ images, banners, device, intervalSeconds = 5 }: { i
             })}
                     </div>
         </div>
-        <div className="mt-4 flex justify-center gap-2">
+        <div className="mt-2 flex justify-center gap-2">
           {slides.map((_, i) => (
             <button
               key={i}

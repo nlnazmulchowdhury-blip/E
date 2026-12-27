@@ -107,7 +107,7 @@ function CourierForm({ courier }: { courier?: CourierFormValues }) {
           {pending ? "সেভ হচ্ছে..." : courier ? "সেভ করুন" : "কুরিয়ার যোগ করুন"}
         </Button>
         {state.message && !state.errors && (
-          <span className="text-xs text-emerald-600">{state.message}</span>
+          <span className="text-xs text-success">{state.message}</span>
         )}
       </div>
     </form>
@@ -131,7 +131,7 @@ export function DeliveryCourierRow({ courier }: { courier: CourierFormValues }) 
   const needsStoreId = courier.id === "REDX" || /redx/i.test(courier.name);
   const warnStoreId = missingStoreId && needsStoreId;
   return (
-    <div className={`rounded-xl border bg-card ${warnStoreId ? "border-amber-300" : ""}`}>
+    <div className={`rounded-xl border bg-card ${warnStoreId ? "border-primary" : ""}`}>
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex items-center gap-3">
           <span className="grid size-9 place-items-center rounded-full bg-primary/10 text-primary">
@@ -148,7 +148,7 @@ export function DeliveryCourierRow({ courier }: { courier: CourierFormValues }) 
           <span
             className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
               courier.active
-                ? "bg-emerald-50 text-emerald-700"
+                ? "bg-success-soft text-success-hover"
                 : "bg-muted text-muted-foreground"
             }`}
           >
@@ -157,8 +157,8 @@ export function DeliveryCourierRow({ courier }: { courier: CourierFormValues }) 
           <span
             className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
               courier.hasApiKey
-                ? "bg-emerald-50 text-emerald-700"
-                : "bg-amber-50 text-amber-700"
+                ? "bg-success-soft text-success-hover"
+                : "bg-primary text-warning-hover"
             }`}
           >
             <KeyRound className="size-3" />
@@ -168,16 +168,16 @@ export function DeliveryCourierRow({ courier }: { courier: CourierFormValues }) 
             className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
               missingStoreId
                 ? warnStoreId
-                  ? "bg-amber-50 text-amber-700"
+                  ? "bg-primary text-warning-hover"
                   : "bg-muted text-muted-foreground"
-                : "bg-sky-50 text-sky-700"
+                : "bg-info-soft text-info-hover"
             }`}
           >
             <Store className="size-3" />
             {missingStoreId ? "Store ID নেই" : `Store ID: ${courier.storeId}`}
           </span>
           {warnStoreId && (
-            <span className="flex items-center gap-1 text-[11px] text-amber-700">
+            <span className="flex items-center gap-1 text-[11px] text-warning-hover">
               <AlertTriangle className="size-3" />
               store id সেট করুন
             </span>

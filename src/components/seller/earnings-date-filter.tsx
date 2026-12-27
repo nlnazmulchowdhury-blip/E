@@ -115,16 +115,16 @@ export function EarningsDateFilter({ from, to, minDate, maxDate }: Props) {
         <button
           type="button"
           aria-label={t("selectDate")}
-          className="flex items-center gap-0 rounded-lg border border-blue-500 bg-white px-1 py-1 shadow-sm transition hover:shadow-md"
+          className="flex items-center gap-0 rounded-lg border border-info bg-white px-1 py-1 shadow-sm transition hover:shadow-md"
         >
-          <span className="rounded-md border border-blue-200 bg-blue-50/40 px-2.5 py-1 text-sm font-medium text-gray-800">
+          <span className="rounded-md border border-info/30 bg-info-soft/40 px-2.5 py-1 text-sm font-medium text-foreground">
             {fmtInput(leftDate)}
           </span>
-          <span className="px-2 text-gray-400">→</span>
-          <span className="rounded-md border border-blue-200 bg-blue-50/40 px-2.5 py-1 text-sm font-medium text-gray-800">
+          <span className="px-2 text-disabled-foreground">→</span>
+          <span className="rounded-md border border-info/30 bg-info-soft/40 px-2.5 py-1 text-sm font-medium text-foreground">
             {fmtInput(rightDate)}
           </span>
-          <span className="ml-1 flex size-8 items-center justify-center rounded-md text-blue-600">
+          <span className="ml-1 flex size-8 items-center justify-center rounded-md text-info">
             <CalendarIcon className="size-4" />
           </span>
         </button>
@@ -133,11 +133,11 @@ export function EarningsDateFilter({ from, to, minDate, maxDate }: Props) {
       <PopoverContent
         align="end"
         sideOffset={8}
-        className="w-auto rounded-xl border border-gray-200 bg-white p-0 shadow-xl"
+        className="w-auto rounded-xl border border-border bg-white p-0 shadow-xl"
       >
         <div className="relative">
           {/* উপরের ছোট তীর */}
-          <div className="absolute -top-2 left-1/2 size-4 -translate-x-1/2 rotate-45 border-l border-t border-gray-200 bg-white" />
+          <div className="absolute -top-2 left-1/2 size-4 -translate-x-1/2 rotate-45 border-l border-t border-border bg-white" />
           <Calendar
             mode="range"
             selected={displayRange}
@@ -159,19 +159,19 @@ export function EarningsDateFilter({ from, to, minDate, maxDate }: Props) {
               formatCaption: (day: Date) => day.toLocaleString("en-GB", { month: "short", year: "numeric" }),
             }}
             classNames={{
-              month_caption: "flex h-8 w-full items-center justify-center px-8 text-sm font-semibold text-gray-800",
+              month_caption: "flex h-8 w-full items-center justify-center px-8 text-sm font-semibold text-foreground",
               nav: "absolute inset-x-0 top-0 flex items-center justify-between px-1",
-              weekday: "flex-1 py-1 text-[0.7rem] font-medium text-gray-500",
+              weekday: "flex-1 py-1 text-[0.7rem] font-medium text-muted-foreground",
               week: "mt-1 flex w-full",
               months: "flex flex-col gap-4 sm:flex-row",
             }}
           />
 
-          <div className="flex items-center justify-between gap-2 border-t border-gray-100 px-3 py-2">
+          <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
             <button
               type="button"
               onClick={clear}
-              className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"
+              className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
             >
               <RotateCcw className="size-3.5" />
               {t("allDays")}
@@ -179,7 +179,7 @@ export function EarningsDateFilter({ from, to, minDate, maxDate }: Props) {
             <button
               type="button"
               onClick={() => apply(max, max)}
-              className="flex items-center gap-1.5 rounded-md bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-600 transition hover:bg-blue-100"
+              className="flex items-center gap-1.5 rounded-md bg-info-soft px-2 py-1 text-xs font-semibold text-info transition hover:bg-info-soft"
             >
               <Sun className="size-3.5" />
               {t("today")}

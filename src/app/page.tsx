@@ -143,7 +143,7 @@ async function HomeCatalog() {
     <>
       {/* Strip banners */}
       {stripBanners.length > 0 && (
-        <section className="mx-auto max-w-7xl px-4 py-4">
+        <section className="mx-auto max-w-7xl px-4 py-2">
           <div className="space-y-3">
             {stripBanners.map((b) => {
               const img = (
@@ -170,7 +170,7 @@ async function HomeCatalog() {
 
       {/* Promo banners */}
       {promoBanners.length > 0 && (
-        <section className="mx-auto max-w-7xl px-4 py-8">
+        <section className="mx-auto max-w-7xl px-4 py-3">
           <div className={promoBanners.length > 1 ? "grid gap-4 sm:grid-cols-2" : "grid gap-4"}>
             {promoBanners.map((b) => {
               const img = (
@@ -200,11 +200,11 @@ async function HomeCatalog() {
         <section>
           <div className="mx-auto max-w-7xl px-4 py-10">
             <div className="mb-6 flex items-center gap-3">
-              <span className="flex size-9 items-center justify-center rounded-full bg-amber-500 text-white">
+              <span className="flex size-9 items-center justify-center rounded-full bg-warning text-white">
                 <Zap className="size-5" />
               </span>
               <h2 className="text-xl font-bold md:text-2xl">{t("flashSale")}</h2>
-              <Badge className="bg-red-500 text-white hover:bg-red-500">{t("limitedTime")}</Badge>
+              <Badge className="bg-danger text-white hover:bg-danger">{t("limitedTime")}</Badge>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
               {flashSale.map((p) => (
@@ -228,7 +228,7 @@ async function HomeRecommendations() {
   if (page.products.length === 0) return null;
 
   return (
-    <section className="mx-auto max-w-7xl px-4 py-10">
+    <section className="mx-auto max-w-7xl px-4 pt-3 pb-10">
       <div className="mb-6 flex items-center justify-between">
         <h2 className="text-xl font-bold md:text-2xl">{t("recommendations")}</h2>
         <Button asChild variant="link">

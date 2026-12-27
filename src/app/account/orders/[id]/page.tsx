@@ -30,6 +30,7 @@ import { CancelOrderButton } from "@/components/orders/cancel-order-button";
 import { PaymentSuccessCleaner } from "@/components/orders/payment-success-cleaner";
 import { BackButtonGuard } from "@/components/orders/back-button-guard";
 import { getPaymentLogos } from "@/lib/site-settings";
+import { OrderReturnsPanel } from "@/components/orders/order-returns-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -90,28 +91,28 @@ function trackingHeadline(status: string) {
 
 const BANNER_TONES = {
   emerald: {
-    box: "border-emerald-200 bg-emerald-50",
-    title: "text-emerald-800",
-    text: "text-emerald-700",
-    icon: "bg-emerald-500 text-white",
+    box: "border-success/30 bg-success-soft",
+    title: "text-success-hover",
+    text: "text-success-hover",
+    icon: "bg-success text-white",
   },
   sky: {
-    box: "border-sky-200 bg-sky-50",
-    title: "text-sky-900",
-    text: "text-sky-700",
-    icon: "bg-sky-500 text-white",
+    box: "border-info/30 bg-info-soft",
+    title: "text-info-hover",
+    text: "text-info-hover",
+    icon: "bg-info text-white",
   },
   amber: {
-    box: "border-amber-200 bg-amber-50",
-    title: "text-amber-900",
-    text: "text-amber-700",
-    icon: "bg-amber-500 text-white",
+    box: "border-primary bg-primary",
+    title: "text-warning-hover",
+    text: "text-warning-hover",
+    icon: "bg-warning text-white",
   },
   rose: {
-    box: "border-rose-200 bg-rose-50",
-    title: "text-rose-900",
-    text: "text-rose-700",
-    icon: "bg-rose-500 text-white",
+    box: "border-danger/30 bg-danger-soft",
+    title: "text-danger-hover",
+    text: "text-danger-hover",
+    icon: "bg-danger text-white",
   },
 };
 
@@ -157,9 +158,9 @@ function trackingBanner(status: string) {
 }
 
 function courierTone(partner: string | null) {
-  if (partner === "PATHOA") return "bg-rose-500";
-  if (partner === "STEADFAST") return "bg-emerald-600";
-  if (partner === "REDX") return "bg-red-600";
+  if (partner === "PATHOA") return "bg-danger";
+  if (partner === "STEADFAST") return "bg-success";
+  if (partner === "REDX") return "bg-danger";
   return "bg-navy";
 }
 
@@ -176,22 +177,22 @@ function DeliveryArt() {
         <rect x="150" y="26" width="14" height="50" rx="2" />
         <rect x="166" y="40" width="12" height="36" rx="2" />
       </g>
-      <g fill="#f5a623">
+      <g fill="#F4B400">
         <rect x="33" y="58" width="18" height="18" rx="2" />
         <rect x="51" y="66" width="11" height="10" rx="2" />
       </g>
-      <rect x="62" y="32" width="62" height="32" rx="5" fill="#1a2b4a" />
-      <rect x="124" y="42" width="26" height="22" rx="4" fill="#1a2b4a" />
+      <rect x="62" y="32" width="62" height="32" rx="5" fill="#1F2937" />
+      <rect x="124" y="42" width="26" height="22" rx="4" fill="#1F2937" />
       <rect x="128" y="46" width="15" height="10" rx="2" fill="#bfdbfe" />
-      <rect x="66" y="50" width="54" height="9" rx="1.5" fill="#f5a623" />
+      <rect x="66" y="50" width="54" height="9" rx="1.5" fill="#F4B400" />
       <text x="69" y="45" fill="#ffffff" fontSize="7.5" fontWeight="bold">
         TemoBay
       </text>
-      <circle cx="82" cy="66" r="6" fill="#0f172a" />
-      <circle cx="82" cy="66" r="2.4" fill="#cbd5e1" />
-      <circle cx="138" cy="66" r="6" fill="#0f172a" />
-      <circle cx="138" cy="66" r="2.4" fill="#cbd5e1" />
-      <rect x="0" y="76" width="180" height="3" rx="1.5" fill="#cbd5e1" />
+      <circle cx="82" cy="66" r="6" fill="#1F2937" />
+      <circle cx="82" cy="66" r="2.4" fill="#D1D5DB" />
+      <circle cx="138" cy="66" r="6" fill="#1F2937" />
+      <circle cx="138" cy="66" r="2.4" fill="#D1D5DB" />
+      <rect x="0" y="76" width="180" height="3" rx="1.5" fill="#D1D5DB" />
     </svg>
   );
 }
@@ -224,6 +225,26 @@ export default async function OrderDetailPage({
     .filter((url): url is string => Boolean(url));
 
   const items = order.subOrders.flatMap((sub) => sub.items);
+  const subOrderIds = order.subOrders.map((sub) => sub.id);
+  const returnRequests = subOrderIds.length
+    ? await prisma.returnRequest.findMany({
+        where: { userId: session.user.id, orderId: { in: subOrderIds } },
+        select: {
+          id: true,
+          orderItemId: true,
+          status: true,
+          reason: true,
+          requestType: true,
+          appealed: true,
+          appealNote: true,
+          adminDecision: true,
+        },
+        orderBy: { createdAt: "desc" },
+      })
+    : [];
+  const returnItems = order.subOrders
+    .filter((sub) => sub.status === "DELIVERED")
+    .flatMap((sub) => sub.items.map((item) => ({ id: item.id, title: item.title })));
   const sellers = order.subOrders
     .map((sub) => sub.seller)
     .filter((seller): seller is NonNullable<typeof seller> => Boolean(seller));
@@ -288,7 +309,7 @@ export default async function OrderDetailPage({
       <PaymentSuccessCleaner />
       <BackButtonGuard />
       {placed === "1" && (
-        <div className="mb-5 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+        <div className="mb-5 rounded-xl bg-success-soft px-4 py-3 text-sm text-success-hover">
           অর্ডার সফলভাবে সম্পন্ন হয়েছে! অর্ডার নম্বর: {order.orderNumber}
         </div>
       )}
@@ -334,9 +355,9 @@ export default async function OrderDetailPage({
 
             <div className="bg-[#eef6fd] px-4 py-6 sm:px-6">
               <div className="relative">
-                <div className="absolute left-[12.5%] right-[12.5%] top-4 h-0.5 -translate-y-1/2 rounded-full bg-slate-300/70" />
+                <div className="absolute left-[12.5%] right-[12.5%] top-4 h-0.5 -translate-y-1/2 rounded-full bg-secondary-soft/70" />
                 <div
-                  className="absolute left-[12.5%] top-4 h-0.5 -translate-y-1/2 rounded-full bg-emerald-500"
+                  className="absolute left-[12.5%] top-4 h-0.5 -translate-y-1/2 rounded-full bg-success"
                   style={{
                     width: `calc(75% * ${Math.max(0, completedSteps - 1) / (STEPS.length - 1)})`,
                   }}
@@ -350,8 +371,8 @@ export default async function OrderDetailPage({
                         <span
                           className={
                             done
-                              ? "grid size-8 place-items-center rounded-full bg-emerald-500 text-white shadow-sm ring-4 ring-[#eef6fd]"
-                              : "grid size-8 place-items-center rounded-full border-2 border-slate-200 bg-white text-slate-400 ring-4 ring-[#eef6fd]"
+                              ? "grid size-8 place-items-center rounded-full bg-success text-white shadow-sm ring-4 ring-[#eef6fd]"
+                              : "grid size-8 place-items-center rounded-full border-2 border-border bg-white text-disabled-foreground ring-4 ring-[#eef6fd]"
                           }
                         >
                           {done ? (
@@ -364,12 +385,12 @@ export default async function OrderDetailPage({
                         </span>
                         <p
                           className={`mt-2 text-[11px] font-bold leading-tight ${
-                            done ? "text-navy" : "text-slate-400"
+                            done ? "text-navy" : "text-disabled-foreground"
                           }`}
                         >
                           {step.label}
                         </p>
-                        <p className="mt-1 text-[10px] leading-tight text-slate-500">
+                        <p className="mt-1 text-[10px] leading-tight text-muted-foreground">
                           {time ? formatStepDate(time) : "—"}
                         </p>
                       </li>
@@ -481,7 +502,7 @@ export default async function OrderDetailPage({
                           {seller.shop?.name ?? `সেলার ${index + 1}`}
                         </p>
                         {seller.verifiedAt && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-1.5 py-0.5 text-[9px] font-semibold text-sky-700 ring-1 ring-sky-200">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-info-soft px-1.5 py-0.5 text-[9px] font-semibold text-info-hover ring-1 ring-info/30">
                             <ShieldCheck className="size-2.5" /> ভেরিফাইড সেলার
                           </span>
                         )}
@@ -592,7 +613,7 @@ export default async function OrderDetailPage({
                   <span className="font-medium">{formatBDT(order.shippingCharge)}</span>
                 </div>
                 {Number(order.discount) > 0 && (
-                  <div className="flex justify-between text-emerald-600">
+                  <div className="flex justify-between text-success">
                     <span>ডিসকাউন্ট {order.couponCode && `(${order.couponCode})`}</span>
                     <span className="font-medium">-{formatBDT(order.discount)}</span>
                   </div>
@@ -651,10 +672,10 @@ export default async function OrderDetailPage({
                   <span
                     className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
                       order.status === "DELIVERED"
-                        ? "bg-emerald-100 text-emerald-700"
+                        ? "bg-success-soft text-success-hover"
                         : closed
-                          ? "bg-rose-100 text-rose-600"
-                          : "bg-amber-100 text-amber-700"
+                          ? "bg-danger-soft text-danger"
+                          : "bg-primary text-warning-hover"
                     }`}
                   >
                     {statusLabel}
@@ -666,8 +687,10 @@ export default async function OrderDetailPage({
         </div>
       </div>
 
+      <OrderReturnsPanel items={returnItems} requests={returnRequests} />
+
       {/* সহায়তা */}
-      <section className="mt-6 flex flex-wrap items-center gap-4 rounded-2xl border border-sky-100 bg-[#eef6fd] px-5 py-4">
+      <section className="mt-6 flex flex-wrap items-center gap-4 rounded-2xl border border-info/30 bg-[#eef6fd] px-5 py-4">
         <span className="grid size-11 shrink-0 place-items-center rounded-full bg-white text-navy shadow-sm">
           <Headset className="size-5" />
         </span>

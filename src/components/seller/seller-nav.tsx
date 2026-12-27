@@ -12,6 +12,7 @@ import {
   RotateCcw,
   BarChart3,
   Wallet,
+  Receipt,
   Users,
   Megaphone,
   Ticket,
@@ -25,45 +26,128 @@ import {
   LifeBuoy,
   MoreHorizontal,
   X,
+  ChevronDown,
+  Upload,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-const NAV_ITEMS = [
+type NavChild = {
+  href: string;
+  key: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  exact?: boolean;
+  exclude?: string[];
+};
+
+type NavEntry =
+  | {
+      href: string;
+      key: string;
+      icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+      exact?: boolean;
+      exclude?: string[];
+    }
+  | {
+      key: string;
+      icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+      children: NavChild[];
+    };
+
+const NAV_ITEMS: NavEntry[] = [
   { href: "/seller/shop", key: "shop", icon: Store },
   { href: "/seller", key: "dashboard", icon: LayoutDashboard, exact: true },
-  { href: "/seller/products/new", key: "addProduct", icon: PackagePlus },
-  { href: "/seller/products", key: "products", icon: Package, exclude: ["/seller/products/new"] },
-  { href: "/seller/orders", key: "orders", icon: ShoppingBag },
-  { href: "/seller/shipping", key: "shipping", icon: Truck },
-  { href: "/seller/returns", key: "returnOrders", icon: RotateCcw },
+  {
+    key: "products",
+    icon: Package,
+    children: [
+      { href: "/seller/products", key: "allProducts", icon: Package, exclude: ["/seller/products/new", "/seller/products/bulk", "/seller/products/bulk-upload"] },
+      { href: "/seller/products/new", key: "addProduct", icon: PackagePlus },
+      { href: "/seller/products/bulk-upload", key: "bulkUpload", icon: Upload },
+    ],
+  },
+  {
+    key: "orders",
+    icon: ShoppingBag,
+    children: [
+      { href: "/seller/orders", key: "orders", icon: ShoppingBag },
+      { href: "/seller/shipping", key: "shipping", icon: Truck },
+      { href: "/seller/returns", key: "returnOrders", icon: RotateCcw },
+    ],
+  },
   { href: "/seller/analytics", key: "analytics", icon: BarChart3 },
-  { href: "/seller/earnings", key: "earnings", icon: Wallet },
-  { href: "/seller/payment-methods", key: "paymentMethods", icon: CreditCard },
-  { href: "/seller/customers", key: "customers", icon: Users },
-  { href: "/seller/marketing", key: "marketing", icon: Megaphone },
-  { href: "/seller/coupons", key: "coupons", icon: Ticket },
-  { href: "/seller/reviews", key: "reviews", icon: Star },
-  { href: "/seller/staff", key: "staff", icon: UserCog },
-  { href: "/seller/notifications", key: "notifications", icon: Bell },
-  { href: "/seller/settings", key: "settings", icon: Settings },
-  { href: "/seller/help", key: "help", icon: LifeBuoy },
-] as const;
+  {
+    key: "wallet",
+    icon: Wallet,
+    children: [
+      { href: "/seller/earnings", key: "earnings", icon: Wallet },
+      { href: "/seller/transactions", key: "transactions", icon: Receipt },
+      { href: "/seller/payment-methods", key: "paymentMethods", icon: CreditCard },
+    ],
+  },
+  {
+    key: "customersGroup",
+    icon: Users,
+    children: [
+      { href: "/seller/customers", key: "customers", icon: Users },
+      { href: "/seller/reviews", key: "reviews", icon: Star },
+    ],
+  },
+  {
+    key: "marketingGroup",
+    icon: Megaphone,
+    children: [
+      { href: "/seller/marketing", key: "marketing", icon: Megaphone },
+      { href: "/seller/coupons", key: "coupons", icon: Ticket },
+      { href: "/seller/ads", key: "ads", icon: Megaphone },
+      { href: "/seller/insights", key: "insights", icon: Megaphone },
+    ],
+  },
+  {
+    key: "account",
+    icon: Settings,
+    children: [
+      { href: "/seller/staff", key: "staff", icon: UserCog },
+      { href: "/seller/settings", key: "settings", icon: Settings },
+    ],
+  },
+  {
+    key: "supportGroup",
+    icon: LifeBuoy,
+    children: [
+      { href: "/seller/notifications", key: "notifications", icon: Bell },
+      { href: "/seller/help", key: "help", icon: LifeBuoy },
+    ],
+  },
+];
 
-// আইটেমের `exact` ফ্ল্যাগ আগে কেউ পড়ত না — তাই কোন পেজে আছেন বোঝা যেত না,
-// আর মোবাইলে সেলার প্যানেলের কোনো নেভিগেশনই ছিল না
+function isChildActive(child: NavChild, pathname: string) {
+  if (child.exact) return pathname === child.href;
+  if (child.exclude?.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return false;
+  return pathname === child.href || pathname.startsWith(`${child.href}/`);
+}
+
+function isGroupActive(entry: Extract<NavEntry, { children: NavChild[] }>, pathname: string) {
+  return entry.children.some((c) => isChildActive(c, pathname));
+}
+
+function flattenEntries(entries: NavEntry[]): NavChild[] {
+  const out: NavChild[] = [];
+  for (const e of entries) {
+    if ("children" in e) out.push(...e.children);
+    else out.push(e as NavChild);
+  }
+  return out;
+}
+
 export function SellerNav({ variant }: { variant: "sidebar" | "mobile" }) {
   const t = useTranslations("SellerNav");
   const pathname = usePathname();
-  // মোবাইলে উপরের বারের থ্রি-ডট বাটনে ক্লিক করলে বাম দিক থেকে স্লাইড-ইন ড্রয়ার খোলে
-  // (ইউটিউবের সাইডবার নেভিগেশনের মতো)
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  // অন্য পেজে গেলে ড্রয়ার নিজে থেকেই বন্ধ হবে
   useEffect(() => {
     setDrawerOpen(false);
   }, [pathname]);
 
-  // ড্রয়ার খোলা থাকলে Escape-এ বন্ধ + পেছনের পেজ স্ক্রল বন্ধ থাকে
   useEffect(() => {
     if (!drawerOpen) return;
     function onKeyDown(e: KeyboardEvent) {
@@ -78,18 +162,31 @@ export function SellerNav({ variant }: { variant: "sidebar" | "mobile" }) {
     };
   }, [drawerOpen]);
 
-  const isActive = (item: (typeof NAV_ITEMS)[number]) => {
-    const { href } = item;
-    if ("exact" in item && item.exact) return pathname === href;
-    // "প্রোডাক্ট" আইটেমটি "পণ্য যুক্ত করুন" পেজে অ্যাক্টিভ হবে না
-    if ("exclude" in item && item.exclude.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
-      return false;
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
+    const init: Record<string, boolean> = {};
+    for (const e of NAV_ITEMS) {
+      if ("children" in e) init[e.key] = isGroupActive(e, pathname);
     }
-    return pathname === href || pathname.startsWith(`${href}/`);
-  };
+    return init;
+  });
+
+  // pathname change হলে অ্যাক্টিভ গ্রুপ খোলা রাখা
+  useEffect(() => {
+    setOpenGroups((prev) => {
+      const next = { ...prev };
+      for (const e of NAV_ITEMS) {
+        if ("children" in e && isGroupActive(e, pathname)) next[e.key] = true;
+      }
+      return next;
+    });
+  }, [pathname]);
+
+  const toggleGroup = (key: string) =>
+    setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
 
   if (variant === "mobile") {
-    const activeLabel = NAV_ITEMS.find((item) => isActive(item));
+    const allItems = flattenEntries(NAV_ITEMS);
+    const activeLabel = allItems.find((item) => isChildActive(item, pathname));
     return (
       <>
         <nav
@@ -113,7 +210,6 @@ export function SellerNav({ variant }: { variant: "sidebar" | "mobile" }) {
           </div>
         </nav>
 
-        {/* ব্যাকড্রপ — ট্যাপ করলে ড্রয়ার বন্ধ */}
         <div
           aria-hidden
           onClick={() => setDrawerOpen(false)}
@@ -123,7 +219,6 @@ export function SellerNav({ variant }: { variant: "sidebar" | "mobile" }) {
           )}
         />
 
-        {/* বাম দিক থেকে স্লাইড-ইন ড্রয়ার */}
         <aside
           id="seller-mobile-drawer"
           aria-label={t("menu")}
@@ -148,8 +243,55 @@ export function SellerNav({ variant }: { variant: "sidebar" | "mobile" }) {
 
           <nav className="flex-1 overflow-y-auto px-2 py-2">
             <ul className="space-y-0.5">
-              {NAV_ITEMS.map((item) => {
-                const active = isActive(item);
+              {NAV_ITEMS.map((entry) => {
+                if ("children" in entry) {
+                  const groupActive = isGroupActive(entry, pathname);
+                  const open = openGroups[entry.key] ?? groupActive;
+                  return (
+                    <li key={entry.key}>
+                      <button
+                        type="button"
+                        onClick={() => toggleGroup(entry.key)}
+                        aria-expanded={open}
+                        className={cn(
+                          "flex w-full items-center gap-4 rounded-full px-3 py-2.5 text-sm font-medium transition-colors",
+                          groupActive ? "text-primary" : "text-foreground hover:bg-muted"
+                        )}
+                      >
+                        <entry.icon className="size-5 shrink-0" strokeWidth={groupActive ? 2 : 1.75} />
+                        <span className="flex-1 truncate text-left">{t(entry.key)}</span>
+                        <ChevronDown
+                          className={cn("size-4 shrink-0 transition-transform", open && "rotate-180")}
+                        />
+                      </button>
+                      {open && (
+                        <ul className="ml-6 mt-0.5 space-y-0.5">
+                          {entry.children.map((child) => {
+                            const active = isChildActive(child, pathname);
+                            return (
+                              <li key={child.href}>
+                                <Link
+                                  href={child.href}
+                                  onClick={() => setDrawerOpen(false)}
+                                  aria-current={active ? "page" : undefined}
+                                  className={cn(
+                                    "flex items-center gap-3 rounded-full px-3 py-2 text-sm font-medium transition-colors",
+                                    active ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted"
+                                  )}
+                                >
+                                  <child.icon className="size-4 shrink-0" strokeWidth={active ? 2 : 1.75} />
+                                  <span className="truncate">{t(child.key)}</span>
+                                </Link>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                }
+                const item = entry as NavChild;
+                const active = isChildActive(item, pathname);
                 return (
                   <li key={item.href}>
                     <Link
@@ -158,15 +300,10 @@ export function SellerNav({ variant }: { variant: "sidebar" | "mobile" }) {
                       aria-current={active ? "page" : undefined}
                       className={cn(
                         "flex items-center gap-4 rounded-full px-3 py-2.5 text-sm font-medium transition-colors",
-                        active
-                          ? "bg-primary/10 text-primary"
-                          : "text-foreground hover:bg-muted"
+                        active ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted"
                       )}
                     >
-                      <item.icon
-                        className="size-5 shrink-0"
-                        strokeWidth={active ? 2 : 1.75}
-                      />
+                      <item.icon className="size-5 shrink-0" strokeWidth={active ? 2 : 1.75} />
                       <span className="truncate">{t(item.key)}</span>
                     </Link>
                   </li>
@@ -188,9 +325,52 @@ export function SellerNav({ variant }: { variant: "sidebar" | "mobile" }) {
   }
 
   return (
-    <nav className="sticky top-32 space-y-1" aria-label={t("menu")}>
-      {NAV_ITEMS.map((item) => {
-        const active = isActive(item);
+    <nav className="space-y-1 pr-1" aria-label={t("menu")}>
+      {NAV_ITEMS.map((entry) => {
+        if ("children" in entry) {
+          const groupActive = isGroupActive(entry, pathname);
+          const open = openGroups[entry.key] ?? groupActive;
+          return (
+            <div key={entry.key} className="space-y-1">
+              <button
+                type="button"
+                onClick={() => toggleGroup(entry.key)}
+                aria-expanded={open}
+                className={cn(
+                  "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                  groupActive ? "text-primary" : "text-muted-foreground hover:bg-primary/5 hover:text-foreground"
+                )}
+              >
+                <entry.icon className="size-4" />
+                <span className="flex-1 text-left">{t(entry.key)}</span>
+                <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
+              </button>
+              {open && (
+                <div className="ml-4 space-y-1">
+                  {entry.children.map((child) => {
+                    const active = isChildActive(child, pathname);
+                    return (
+                      <Link
+                        key={child.href}
+                        href={child.href}
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                          active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-primary/5 hover:text-foreground"
+                        )}
+                      >
+                        <child.icon className="size-4" />
+                        {t(child.key)}
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        }
+        const item = entry as NavChild;
+        const active = isChildActive(item, pathname);
         return (
           <Link
             key={item.href}
@@ -198,9 +378,7 @@ export function SellerNav({ variant }: { variant: "sidebar" | "mobile" }) {
             aria-current={active ? "page" : undefined}
             className={cn(
               "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-              active
-                ? "bg-primary/10 text-primary"
-                : "text-muted-foreground hover:bg-primary/5 hover:text-foreground"
+              active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-primary/5 hover:text-foreground"
             )}
           >
             <item.icon className="size-4" />

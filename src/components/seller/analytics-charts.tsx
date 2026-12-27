@@ -59,8 +59,8 @@ export async function SalesLineChart({ points }: { points: AnalyticsPoint[] }) {
       <title>{t("salesChartLabel")}</title>
       <defs>
         <linearGradient id="analytics-sales-fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--color-primary, #6366f1)" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="var(--color-primary, #6366f1)" stopOpacity="0.02" />
+          <stop offset="0%" stopColor="var(--color-primary, #2F80ED)" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="var(--color-primary, #2F80ED)" stopOpacity="0.02" />
         </linearGradient>
       </defs>
 
@@ -219,8 +219,8 @@ export async function OrdersBarChart({ points }: { points: AnalyticsPoint[] }) {
 
 const STATUS_SERIES = [
   { key: "pending", labelKey: "legendPending", color: "#f59e0b" },
-  { key: "processing", labelKey: "legendProcessing", color: "#6366f1" },
-  { key: "delivered", labelKey: "legendDelivered", color: "#10b981" },
+  { key: "processing", labelKey: "legendProcessing", color: "#2F80ED" },
+  { key: "delivered", labelKey: "legendDelivered", color: "#16A34A" },
 ] as const;
 
 /** Pending / Processing / Delivered আলাদা করে পাশাপাশি বার */

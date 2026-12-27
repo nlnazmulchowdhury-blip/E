@@ -28,7 +28,7 @@ async function sha1Hex(value: string) {
 
 export async function uploadToCloudinary(
   file: File | Blob,
-  options?: { folder?: string }
+  options?: { folder?: string; resourceType?: "image" | "video" }
 ) {
   const config = getCloudinaryConfig();
   if (!config) {
@@ -52,7 +52,7 @@ export async function uploadToCloudinary(
   body.append("signature", signature);
 
   const res = await fetch(
-    `https://api.cloudinary.com/v1_1/${encodeURIComponent(config.cloudName)}/image/upload`,
+    `https://api.cloudinary.com/v1_1/${encodeURIComponent(config.cloudName)}/${options?.resourceType ?? "image"}/upload`,
     {
       method: "POST",
       body,

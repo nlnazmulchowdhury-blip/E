@@ -40,6 +40,8 @@ export default async function LoginPage({
             </form>
             <a
               href={session.user.role === "ADMIN" ? "/admin" : session.user.role === "SELLER" ? "/seller" : "/"}
+              target="_blank"
+              rel="noopener noreferrer"
               className="rounded-full bg-brand px-3 py-1.5 text-xs font-semibold text-navy transition hover:brightness-95"
             >
               নিজের ড্যাশবোর্ডে যান

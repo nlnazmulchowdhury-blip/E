@@ -216,9 +216,9 @@ export function EditableShopCover({
                     const a = (i * 30 * Math.PI) / 180;
                     const cx = Number((12 + 8.5 * Math.cos(a)).toFixed(4));
                     const cy = Number((12 + 8.5 * Math.sin(a)).toFixed(4));
-                    return <circle key={i} cx={cx} cy={cy} r={3.2} fill="#2563eb" />;
+                    return <circle key={i} cx={cx} cy={cy} r={3.2} fill="#2F80ED" />;
                   })}
-                  <circle cx="12" cy="12" r="8.2" fill="#2563eb" />
+                  <circle cx="12" cy="12" r="8.2" fill="#2F80ED" />
                   <path
                     d="M7.5 12.3 L10.6 15.4 L16.8 9.2"
                     fill="none"
@@ -255,7 +255,7 @@ export function EditableShopCover({
       </div>
 
       {message && (
-        <p className="rounded-lg bg-emerald-50 p-2 text-sm text-emerald-700">{message}</p>
+        <p className="rounded-lg bg-success-soft p-2 text-sm text-success-hover">{message}</p>
       )}
       {error && <p className="rounded-lg bg-destructive/10 p-2 text-sm text-destructive">{error}</p>}
 

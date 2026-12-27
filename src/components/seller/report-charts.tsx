@@ -3,16 +3,16 @@
 import { useTranslations } from "next-intl";
 
 export const CHART_COLORS = {
-  primary: "#7c3aed",
-  violet: "#a855f7",
+  primary: "#6B7280",
+  violet: "#6B7280",
   amber: "#f59e0b",
-  emerald: "#10b981",
-  rose: "#f43f5e",
-  sky: "#0ea5e9",
-  teal: "#14b8a6",
-  orange: "#fb923c",
-  indigo: "#6366f1",
-  slate: "#94a3b8",
+  emerald: "#16A34A",
+  rose: "#EF4444",
+  sky: "#2F80ED",
+  teal: "#16A34A",
+  orange: "#F59E0B",
+  indigo: "#2F80ED",
+  slate: "#9CA3AF",
 };
 
 export const CHART_PALETTE = [

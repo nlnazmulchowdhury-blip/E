@@ -71,12 +71,12 @@ async function AccountMenu() {
         </DropdownMenuItem>
         {isAdmin && (
           <DropdownMenuItem asChild>
-            <Link href="/admin">{t("adminPanel")}</Link>
+            <Link href="/admin" target="_blank" rel="noopener noreferrer">{t("adminPanel")}</Link>
           </DropdownMenuItem>
         )}
         {hasSellerProfile && (
           <DropdownMenuItem asChild>
-            <Link href="/seller/shop">{t("sellerPanel")}</Link>
+            <Link href="/seller/shop" target="_blank" rel="noopener noreferrer">{t("sellerPanel")}</Link>
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />

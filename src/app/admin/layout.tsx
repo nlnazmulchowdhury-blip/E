@@ -57,7 +57,7 @@ export default async function AdminLayout({
   return (
     <div className="mx-auto flex max-w-7xl gap-8 px-4 py-8">
       <aside className="hidden w-56 shrink-0 md:block">
-        <nav className="sticky top-32 space-y-1">
+        <nav className="sticky top-8 space-y-1">
           {navItems.map((item) => (
             <Link
               key={item.href}

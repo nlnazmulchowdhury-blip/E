@@ -62,7 +62,7 @@ function DarkSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className="mt-1.5 flex h-9 w-full items-center justify-between gap-2 rounded-md border border-white/15 bg-white/5 px-3 text-sm text-white outline-none transition focus:border-[#fcb800]/70 focus:ring-2 focus:ring-[#fcb800]/20"
+        className="mt-1.5 flex h-9 w-full items-center justify-between gap-2 rounded-md border border-white/15 bg-white/5 px-3 text-sm text-white outline-none transition focus:border-[#F4B400]/70 focus:ring-2 focus:ring-[#F4B400]/20"
       >
         <span className={cn("truncate", !current && "text-white/40")}>
           {current?.label ?? placeholder}
@@ -97,7 +97,7 @@ function DarkSelect({
                   )}
                 >
                   <span className="truncate">{option.label}</span>
-                  {active && <Check className="size-3.5 shrink-0 text-[#fcb800]" />}
+                  {active && <Check className="size-3.5 shrink-0 text-[#F4B400]" />}
                 </button>
               </li>
             );
@@ -167,7 +167,7 @@ export function WithdrawalForm({
     <form action={formAction} className="space-y-4">
       <div>
         <Label htmlFor="amount" className="text-xs font-medium text-white/70">
-          {t("amount")} <span className="text-[#fcb800]">*</span>
+          {t("amount")} <span className="text-[#F4B400]">*</span>
         </Label>
         <Input
           id="amount"
@@ -179,10 +179,10 @@ export function WithdrawalForm({
           placeholder={t("amountPlaceholder")}
           value={amount}
           onChange={(event) => setAmount(event.target.value)}
-          className="mt-1.5 border-white/15 bg-white/5 text-white placeholder:text-white/35 focus-visible:border-[#fcb800]/70 focus-visible:ring-[#fcb800]/20"
+          className="mt-1.5 border-white/15 bg-white/5 text-white placeholder:text-white/35 focus-visible:border-[#F4B400]/70 focus-visible:ring-[#F4B400]/20"
         />
         {state.errors?.amount && (
-          <p className="mt-1 text-xs text-rose-300">{state.errors.amount[0]}</p>
+          <p className="mt-1 text-xs text-danger">{state.errors.amount[0]}</p>
         )}
         <div className="mt-2 grid grid-cols-4 gap-2">
           {QUICK_AMOUNTS.map((value) => (
@@ -192,8 +192,8 @@ export function WithdrawalForm({
               onClick={() => setAmount(String(value))}
               disabled={value > balance}
               className={cn(
-                "whitespace-nowrap rounded-lg border border-white/15 px-1 py-1.5 text-[11px] font-medium text-white/80 transition hover:border-[#fcb800]/70 hover:text-white disabled:cursor-not-allowed disabled:opacity-40",
-                amount === String(value) && "border-[#fcb800] bg-[#fcb800]/15 text-white"
+                "whitespace-nowrap rounded-lg border border-white/15 px-1 py-1.5 text-[11px] font-medium text-white/80 transition hover:border-[#F4B400]/70 hover:text-white disabled:cursor-not-allowed disabled:opacity-40",
+                amount === String(value) && "border-[#F4B400] bg-[#F4B400]/15 text-white"
               )}
             >
               {formatBDT(value).replace("৳", "৳\u2009")}
@@ -204,7 +204,7 @@ export function WithdrawalForm({
 
       <div>
         <Label htmlFor="method" className="text-xs font-medium text-white/70">
-          {t("selectMethod")} <span className="text-[#fcb800]">*</span>
+          {t("selectMethod")} <span className="text-[#F4B400]">*</span>
         </Label>
         <DarkSelect
           id="method"
@@ -218,19 +218,19 @@ export function WithdrawalForm({
           placeholder={t("selectPlaceholder")}
         />
         {state.errors?.method && (
-          <p className="mt-1 text-xs text-rose-300">{state.errors.method[0]}</p>
+          <p className="mt-1 text-xs text-danger">{state.errors.method[0]}</p>
         )}
       </div>
 
       {method && (
         <div>
           <Label className="text-xs font-medium text-white/70">
-            {t("number")} <span className="text-[#fcb800]">*</span>
+            {t("number")} <span className="text-[#F4B400]">*</span>
           </Label>
           {bankAccount ? (
             <div className="mt-1.5 flex h-9 items-center justify-between gap-2 rounded-md border border-white/15 bg-white/5 px-3 text-sm">
               <span className="truncate text-white">{bankAccount}</span>
-              <Check className="size-3.5 shrink-0 text-[#fcb800]" />
+              <Check className="size-3.5 shrink-0 text-[#F4B400]" />
             </div>
           ) : numberOptions.length > 0 ? (
             <DarkSelect
@@ -242,8 +242,8 @@ export function WithdrawalForm({
               placeholder={t("selectPlaceholder")}
             />
           ) : (
-            <div className="mt-1.5 flex items-start gap-2.5 rounded-lg border border-[#fcb800]/25 bg-[#fcb800]/10 p-3">
-              <AlertCircle className="mt-0.5 size-4 shrink-0 text-[#fcb800]" />
+            <div className="mt-1.5 flex items-start gap-2.5 rounded-lg border border-[#F4B400]/25 bg-[#F4B400]/10 p-3">
+              <AlertCircle className="mt-0.5 size-4 shrink-0 text-[#F4B400]" />
               <div className="min-w-0 text-xs">
                 <p className="font-semibold text-white">
                   {method === "BANK"
@@ -252,7 +252,7 @@ export function WithdrawalForm({
                 </p>
                 <Link
                   href="/seller/payment-methods"
-                  className="mt-1 inline-flex items-center gap-1 font-semibold text-[#fcb800] hover:underline"
+                  className="mt-1 inline-flex items-center gap-1 font-semibold text-[#F4B400] hover:underline"
                 >
                   {t("addInPayment")}
                   <ArrowRight className="size-3" />
@@ -263,7 +263,7 @@ export function WithdrawalForm({
           {(bankAccount || numberOptions.length > 0) && (
             <Link
               href="/seller/payment-methods"
-              className="mt-1 inline-block text-[11px] text-[#fcb800] hover:underline"
+              className="mt-1 inline-block text-[11px] text-[#F4B400] hover:underline"
             >
               {t("changeNumber")}
             </Link>
@@ -274,14 +274,14 @@ export function WithdrawalForm({
       <Button
         type="submit"
         disabled={pending || balance <= 0}
-        className="w-full bg-[#fcb800] font-semibold text-[#1a2b4a] hover:bg-[#f5a623] disabled:bg-white/10 disabled:text-white/45 disabled:opacity-100"
+        className="w-full bg-[#F4B400] font-semibold text-[#1F2937] hover:bg-[#F4B400] disabled:bg-white/10 disabled:text-white/45 disabled:opacity-100"
       >
         <Send className="size-4" />
         {pending ? t("submitting") : t("submit")}
       </Button>
 
       {state.message && !state.errors && (
-        <p className="rounded-lg bg-emerald-400/15 p-3 text-xs text-emerald-200">
+        <p className="rounded-lg bg-success/15 p-3 text-xs text-success">
           {state.message}
         </p>
       )}

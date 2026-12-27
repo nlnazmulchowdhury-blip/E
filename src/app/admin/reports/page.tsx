@@ -62,11 +62,11 @@ function Sparkline({ values, color }: { values: number[]; color: string }) {
 
 const STATUS_COLORS: Record<string, string> = {
   PENDING: "#f59e0b",
-  PROCESSING: "#6366f1",
-  SHIPPED: "#10b981",
-  DELIVERED: "#8b5cf6",
+  PROCESSING: "#2F80ED",
+  SHIPPED: "#16A34A",
+  DELIVERED: "#6B7280",
   CANCELLED: "#ef4444",
-  RETURNED: "#f43f5e",
+  RETURNED: "#EF4444",
 };
 
 const STATUS_ORDER = ["PENDING", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED", "RETURNED"];
@@ -109,7 +109,7 @@ export default async function AdminReportsPage({
   const categoryItems = r.categoryRevenue.map((c, i) => ({
     label: c.label,
     value: c.value,
-    color: ["#f97316", "#3b82f6", "#10b981", "#8b5cf6", "#ec4899", "#14b8a6"][i % 6],
+    color: ["#F59E0B", "#2F80ED", "#16A34A", "#6B7280", "#6B7280", "#16A34A"][i % 6],
   }));
 
   const exportData = {
@@ -147,35 +147,35 @@ export default async function AdminReportsPage({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricCard
           icon={<ShoppingBag className="size-5" />}
-          iconBg="bg-orange-100 text-orange-600"
+          iconBg="bg-primary text-warning-hover"
           label="Total Revenue"
           value={formatBDT(r.totalSales)}
           change={revenueChange}
-          spark={<Sparkline values={sparkValues} color="#f97316" />}
+          spark={<Sparkline values={sparkValues} color="#F59E0B" />}
         />
         <MetricCard
           icon={<ShoppingBag className="size-5" />}
-          iconBg="bg-blue-100 text-blue-600"
+          iconBg="bg-info-soft text-info"
           label="Total Orders"
           value={r.totalOrders.toLocaleString()}
           change={ordersChange}
-          spark={<Sparkline values={r.salesTrend.map((p) => p.values[0] ? 1 : 0).map((_, i) => r.salesTrend[i].values[0] > 0 ? r.salesTrend[i].values[0] : 0)} color="#3b82f6" />}
+          spark={<Sparkline values={r.salesTrend.map((p) => p.values[0] ? 1 : 0).map((_, i) => r.salesTrend[i].values[0] > 0 ? r.salesTrend[i].values[0] : 0)} color="#2F80ED" />}
         />
         <MetricCard
           icon={<Users className="size-5" />}
-          iconBg="bg-green-100 text-green-600"
+          iconBg="bg-success-soft text-success"
           label="Total Customers"
           value={r.userCount.toLocaleString()}
           change={customersChange}
-          spark={<Sparkline values={sparkValues.map((v) => v * 0.1)} color="#10b981" />}
+          spark={<Sparkline values={sparkValues.map((v) => v * 0.1)} color="#16A34A" />}
         />
         <MetricCard
           icon={<Wallet className="size-5" />}
-          iconBg="bg-purple-100 text-purple-600"
+          iconBg="bg-secondary-soft text-secondary"
           label="Average Order Value"
           value={formatBDT(r.averageOrderValue)}
           change={aovChange}
-          spark={<Sparkline values={sparkValues} color="#8b5cf6" />}
+          spark={<Sparkline values={sparkValues} color="#6B7280" />}
         />
       </div>
 
@@ -209,12 +209,12 @@ export default async function AdminReportsPage({
             centerValue={r.totalOrders.toLocaleString()}
             ariaLabel="Order status"
           />
-          <div className="mt-4 rounded-lg bg-green-50 p-3 text-sm">
+          <div className="mt-4 rounded-lg bg-success-soft p-3 text-sm">
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-2 text-green-700">
+              <span className="flex items-center gap-2 text-success-hover">
                 <TrendingUp className="size-4" /> Delivery Success Rate
               </span>
-              <span className="font-bold text-green-700">
+              <span className="font-bold text-success-hover">
                 {r.deliverySuccessRate.toFixed(1)}%
               </span>
             </div>
@@ -230,7 +230,7 @@ export default async function AdminReportsPage({
               <Package className="size-5 text-primary" />
               <h2 className="font-semibold">Top Selling Products</h2>
             </div>
-            <span className="text-sm text-blue-600">View All →</span>
+            <span className="text-sm text-info">View All →</span>
           </div>
           <div className="overflow-x-auto">
             <Table>
@@ -288,7 +288,7 @@ export default async function AdminReportsPage({
               <BarChart3 className="size-5 text-primary" />
               <h2 className="font-semibold">Revenue by Category</h2>
             </div>
-            <span className="text-sm text-blue-600">View All →</span>
+            <span className="text-sm text-info">View All →</span>
           </div>
           <DonutChart
             items={categoryItems}
@@ -319,24 +319,24 @@ export default async function AdminReportsPage({
               <Users className="size-5 text-primary" />
               <h2 className="font-semibold">Customer Analytics</h2>
             </div>
-            <span className="text-sm text-blue-600">View All →</span>
+            <span className="text-sm text-info">View All →</span>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-lg bg-green-50 p-3">
-              <div className="mb-1 flex items-center gap-2 text-green-700">
+            <div className="rounded-lg bg-success-soft p-3">
+              <div className="mb-1 flex items-center gap-2 text-success-hover">
                 <Users className="size-4" />
                 <span className="text-xs">New Customers</span>
               </div>
               <p className="text-xl font-bold">{r.newCustomers.toLocaleString()}</p>
-              <p className="text-xs text-green-600">↑ {r.customerGrowth.toFixed(1)}%</p>
+              <p className="text-xs text-success">↑ {r.customerGrowth.toFixed(1)}%</p>
             </div>
-            <div className="rounded-lg bg-purple-50 p-3">
-              <div className="mb-1 flex items-center gap-2 text-purple-700">
+            <div className="rounded-lg bg-secondary-soft p-3">
+              <div className="mb-1 flex items-center gap-2 text-secondary-hover">
                 <RotateCcw className="size-4" />
                 <span className="text-xs">Returning</span>
               </div>
               <p className="text-xl font-bold">{r.returningCustomers.toLocaleString()}</p>
-              <p className="text-xs text-purple-600">Retention {r.customerRetention.toFixed(1)}%</p>
+              <p className="text-xs text-secondary">Retention {r.customerRetention.toFixed(1)}%</p>
             </div>
           </div>
         </div>
@@ -424,13 +424,13 @@ export default async function AdminReportsPage({
               <p className="text-xs text-muted-foreground">মোট ডেলিভারি</p>
               <p className="text-lg font-bold">{r.deliveryTotal}</p>
             </div>
-            <div className="rounded-lg bg-green-50 p-3">
-              <p className="text-xs text-green-700">সফল</p>
-              <p className="text-lg font-bold text-green-700">{r.deliverySuccess}</p>
+            <div className="rounded-lg bg-success-soft p-3">
+              <p className="text-xs text-success-hover">সফল</p>
+              <p className="text-lg font-bold text-success-hover">{r.deliverySuccess}</p>
             </div>
-            <div className="rounded-lg bg-red-50 p-3">
-              <p className="text-xs text-red-700">ব্যর্থ/RTO</p>
-              <p className="text-lg font-bold text-red-700">{r.deliveryFailed}</p>
+            <div className="rounded-lg bg-danger-soft p-3">
+              <p className="text-xs text-danger-hover">ব্যর্থ/RTO</p>
+              <p className="text-lg font-bold text-danger-hover">{r.deliveryFailed}</p>
             </div>
             <div className="rounded-lg bg-muted/40 p-3">
               <p className="text-xs text-muted-foreground">সাফল্যের হার</p>
@@ -544,7 +544,7 @@ function MetricCard({
       </div>
       <p className="mt-3 text-2xl font-bold">{value}</p>
       <div className="mt-2 flex items-center justify-between">
-        <span className={`text-xs font-medium ${positive ? "text-green-600" : "text-red-600"}`}>
+        <span className={`text-xs font-medium ${positive ? "text-success" : "text-danger"}`}>
           {positive ? "↑" : "↓"} {Math.abs(change).toFixed(1)}% vs last period
         </span>
         {spark}
@@ -574,7 +574,7 @@ function KpiCard({
         {icon}
       </div>
       <p className="text-lg font-bold">{value}</p>
-      <p className={`text-xs font-medium ${positive ? "text-green-600" : "text-red-600"}`}>
+      <p className={`text-xs font-medium ${positive ? "text-success" : "text-danger"}`}>
         {change >= 0 ? "↑" : "↓"} {Math.abs(change).toFixed(1)}%
       </p>
     </div>
@@ -583,8 +583,8 @@ function KpiCard({
 
 function MultiLineChartWrapper({ points }: { points: ReportsData["salesTrend"] }) {
   const series = [
-    { key: "this", label: "This Period", color: "#f97316" },
-    { key: "prev", label: "Previous Period", color: "#94a3b8" },
+    { key: "this", label: "This Period", color: "#F59E0B" },
+    { key: "prev", label: "Previous Period", color: "#9CA3AF" },
   ];
   const chartPoints = points.map((p) => ({
     label: p.label,

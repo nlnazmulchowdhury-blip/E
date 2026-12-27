@@ -3,6 +3,7 @@ import { requireAdminOrStaff } from "@/lib/permissions";
 import { formatBDT, formatDate } from "@/lib/format";
 import { ORDER_STATUS_LABELS, type OrderStatus } from "@/lib/order-status";
 import { ReturnDecisionForm } from "@/components/admin/return-decision-form";
+import { ReturnAppealForm } from "@/components/admin/return-appeal-form";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -32,9 +33,14 @@ const include = {
 
 export default async function AdminReturnsPage() {
   await requireAdminOrStaff("returns");
-  const [requested, all] = await Promise.all([
+  const [requested, disputed, all] = await Promise.all([
     prisma.returnRequest.findMany({
       where: { status: "REQUESTED" },
+      include,
+      orderBy: { createdAt: "asc" },
+    }),
+    prisma.returnRequest.findMany({
+      where: { appealed: true, adminDecision: null },
       include,
       orderBy: { createdAt: "asc" },
     }),
@@ -96,6 +102,48 @@ export default async function AdminReturnsPage() {
                 <div className="mt-2">
                   <ReturnDecisionForm requestId={r.id} decision="REJECTED" itemTotal={itemTotal} />
                 </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <h2 className="mb-3 font-semibold">
+        আপিল / ডিসপিউট{" "}
+        <Badge variant={disputed.length > 0 ? "destructive" : "secondary"}>
+          {disputed.length}
+        </Badge>
+      </h2>
+      {disputed.length === 0 ? (
+        <p className="mb-8 rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
+          কোনো আপিল নেই
+        </p>
+      ) : (
+        <div className="mb-8 space-y-3">
+          {disputed.map((r) => {
+            const itemTotal = Number(r.orderItem.price) * r.orderItem.quantity;
+            return (
+              <div key={r.id} className="rounded-xl border bg-card p-4">
+                <p className="font-semibold">
+                  {r.orderItem.title} ×{r.orderItem.quantity}{" "}
+                  <span className="text-sm font-normal text-muted-foreground">({formatBDT(itemTotal)})</span>
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {r.user.name} ({r.user.email}) • অর্ডার{" "}
+                  <span className="font-mono">{r.order.orderNumber}</span> • {formatDate(r.createdAt)}
+                </p>
+                <p className="mt-1 text-sm">কারণ: {r.reason}</p>
+                {r.adminNote && <p className="text-xs text-muted-foreground">সেলার কারণ: {r.adminNote}</p>}
+                {r.appealNote && <p className="text-sm">কাস্টমারের আপিল: {r.appealNote}</p>}
+                {r.images.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {r.images.map((url, i) => (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img key={i} src={url} alt="" className="size-16 rounded border object-cover" />
+                    ))}
+                  </div>
+                )}
+                <ReturnAppealForm requestId={r.id} itemTotal={itemTotal} />
               </div>
             );
           })}

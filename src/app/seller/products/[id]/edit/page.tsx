@@ -7,6 +7,9 @@ import { getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { resolveSellerProfile } from "@/lib/seller-context";
 import { stockOf } from "@/lib/inventory";
+import { getAllCategories, getActiveCategories, getCategoryAttributes } from "@/lib/category-service";
+import { categoryPath, buildCategoryTree } from "@/lib/category-tree";
+import { listingQuality } from "@/lib/listing-quality";
 import { SellerProductForm } from "@/components/seller/seller-product-form";
 import DeleteProductButton from "@/components/shared/delete-product-button";
 import { deleteSellerProduct } from "@/lib/actions/seller";
@@ -43,10 +46,54 @@ export default async function SellerEditProductPage({
   });
   if (!product) notFound();
 
-  const categories = await prisma.category.findMany({
-    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-    select: { id: true, name: true, slug: true, parentId: true, sortOrder: true },
+  // পিকারে শুধু চালু ক্যাটাগরি; তবে পুরোনো প্রোডাক্টের বর্তমান ক্যাটাগরি নিষ্ক্রিয় হলেও
+  // সেটি ও তার পথ দেখাতে হবে যাতে বর্তমান নির্বাচন বোঝা যায়
+  const [activeCategories, allCategories] = await Promise.all([
+    getActiveCategories(),
+    getAllCategories(),
+  ]);
+  const activeIds = new Set(activeCategories.map((c) => c.id));
+  const extraIds = new Set<string>();
+  for (const node of categoryPath(buildCategoryTree(allCategories), product.categoryId)) {
+    if (!activeIds.has(node.id)) extraIds.add(node.id);
+  }
+  const categories = [...activeCategories, ...allCategories.filter((c) => extraIds.has(c.id))].map(
+    (c) => ({
+      id: c.id,
+      name: c.name,
+      slug: c.slug,
+      parentId: c.parentId,
+      sortOrder: c.sortOrder,
+    })
+  );
+
+  const attributeRows = await getCategoryAttributes(product.categoryId, true);
+  const attributes = attributeRows.map((a) => ({
+    id: a.id,
+    name: a.name,
+    displayName: a.displayName,
+    inputType: a.inputType,
+    isRequired: a.isRequired,
+    isFilterable: a.isFilterable,
+    isVisible: a.isVisible,
+    defaultValue: a.defaultValue,
+    validationConfig: a.validationConfig,
+    sortOrder: a.sortOrder,
+    options: a.options.map((o) => ({
+      id: o.id,
+      label: o.label,
+      value: o.value,
+      sortOrder: o.sortOrder,
+    })),
+  }));
+  const attributeValueRows = await prisma.productAttributeValue.findMany({
+    where: { productId: product.id },
+    select: { attributeId: true, value: true, optionId: true },
   });
+  const initialAttributeValues: Record<string, { value: string; optionId?: string | null }> = {};
+  for (const row of attributeValueRows) {
+    initialAttributeValues[row.attributeId] = { value: row.value, optionId: row.optionId };
+  }
 
   const optionImages = (product.optionImages ?? {}) as {
     colors?: Record<string, string>;
@@ -62,8 +109,20 @@ export default async function SellerEditProductPage({
   const hasVariants = inventoryRows.some((row) => row.variantId !== null);
   const totalStock = stockOf(inventoryRows);
 
+  const quality = listingQuality({
+    title: product.title,
+    description: product.description,
+    price: product.price,
+    compareAtPrice: product.compareAtPrice,
+    weight: product.weight,
+    sku: product.sku,
+    colors: product.colors,
+    sizes: product.sizes,
+    images: product.images,
+  });
+
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-6xl">
       <Button asChild variant="ghost" size="sm" className="mb-4 -ml-2">
         <Link href="/seller/products">
           <ArrowLeft className="size-4" />
@@ -78,6 +137,28 @@ export default async function SellerEditProductPage({
             : product.status}
         </Badge>
       </div>
+      <div className="mb-6 rounded-lg border p-4">
+        <div className="mb-2 flex items-center gap-2">
+          <span className="text-sm font-medium">Listing Quality Score</span>
+          <span
+            className={`text-lg font-bold ${
+              quality.score >= 90
+                ? "text-success"
+                : quality.score >= 60
+                  ? "text-warning-hover"
+                  : "text-danger"
+            }`}
+          >
+            {quality.score}/100 ({quality.label})
+          </span>
+        </div>
+        <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+          {quality.tips.map((tip, i) => (
+            <li key={i}>{tip}</li>
+          ))}
+        </ul>
+      </div>
+
       <SellerProductForm
         categories={categories}
         productId={product.id}
@@ -94,8 +175,22 @@ export default async function SellerEditProductPage({
           sizes: product.sizes,
           colorImages: optionImages.colors ?? {},
           sizeImages: optionImages.sizes ?? {},
+          highlights: product.highlights.join("\n"),
+          videoUrl: product.videoUrl ?? "",
+          promotionImageUrl: product.promotionImageUrl ?? "",
+          promotionLongImageUrl: product.promotionLongImageUrl ?? "",
+          packageLength: product.packageLength?.toString() ?? "",
+          packageWidth: product.packageWidth?.toString() ?? "",
+          packageHeight: product.packageHeight?.toString() ?? "",
+          dangerousGoods: product.dangerousGoods,
+          warrantyType: product.warrantyType ?? "",
+          warrantyDuration: product.warrantyDuration ?? "",
+          warrantyPolicy: product.warrantyPolicy ?? "",
+          returnPolicy: product.returnPolicy ?? "",
         }}
         stockReadOnly={hasVariants}
+        attributes={attributes}
+        initialAttributeValues={initialAttributeValues}
       />
 
       <div className="mt-8 border-t pt-4">

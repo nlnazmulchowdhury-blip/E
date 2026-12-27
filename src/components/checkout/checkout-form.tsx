@@ -298,7 +298,7 @@ export function CheckoutForm({ addresses, codBlocked = false, advanceRequired = 
                 {t("cancel")}
               </Button>
               {(editingId ? editState : addrState).message && (
-                <span className="text-sm text-emerald-600">
+                <span className="text-sm text-success">
                   {(editingId ? editState : addrState).message}
                 </span>
               )}
@@ -319,7 +319,7 @@ export function CheckoutForm({ addresses, codBlocked = false, advanceRequired = 
             </p>
           )}
           {!codBlocked && !advanceRequired && (
-            <p className="mb-3 text-sm text-emerald-600">
+            <p className="mb-3 text-sm text-success">
               আপনি পণ্য হাতে পেয়ে ক্যাশ অন ডেলিভারিতে মূল্য পরিশোধ করতে পারবেন।
             </p>
           )}

@@ -41,7 +41,7 @@ export function WishlistButton({
 
   const heart = (
     <Heart
-      className={`size-4 ${wishlisted ? "fill-red-500 text-red-500" : "text-muted-foreground"}`}
+      className={`size-4 ${wishlisted ? "fill-danger text-danger" : "text-muted-foreground"}`}
     />
   );
 
@@ -68,7 +68,7 @@ export function WishlistButton({
     <Button
       variant="outline"
       size="icon"
-      className={cn("shrink-0", wishlisted && "border-red-200 bg-red-50")}
+      className={cn("shrink-0", wishlisted && "border-danger/30 bg-danger-soft")}
       onClick={handleToggle}
       disabled={isPending}
       aria-pressed={wishlisted}

@@ -17,7 +17,7 @@ export function StarRating({
             key={i}
             className={`${size} ${
               i <= Math.round(rating)
-                ? "fill-amber-400 text-amber-400"
+                ? "fill-primary text-primary"
                 : "fill-muted text-muted"
             }`}
           />

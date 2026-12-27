@@ -32,7 +32,7 @@ export function AdminNav({ items }: { items: AdminNavItem[] }) {
   return (
     <nav
       aria-label="অ্যাডমিন মেনু"
-      className="fixed inset-x-0 top-14 z-40 border-b bg-background/95 backdrop-blur md:hidden"
+      className="fixed inset-x-0 top-0 z-40 border-b bg-background/95 backdrop-blur md:hidden"
     >
       <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-1.5">
         <button

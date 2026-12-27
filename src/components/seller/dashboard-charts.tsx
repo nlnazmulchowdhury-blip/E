@@ -7,7 +7,7 @@ export type SalesChartPoint = {
 };
 
 const SALES_COLOR = "#f59e0b";
-const ORDERS_COLOR = "#0ea5e9";
+const ORDERS_COLOR = "#2F80ED";
 
 function niceMax(value: number) {
   if (value <= 0) return 10;

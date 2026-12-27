@@ -176,7 +176,7 @@ export function CouponForm({
           {pending ? tCommon("creating") : t("create")}
         </Button>
         {state.message && !state.errors && (
-          <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+          <p className="rounded-lg bg-success-soft px-3 py-2 text-sm text-success-hover">
             {state.message}
           </p>
         )}

@@ -47,7 +47,7 @@ export function SellerVerificationPanel({
           </div>
         </div>
 
-        <div className="mt-5 flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <div className="mt-5 flex items-center gap-2 rounded-lg border border-primary bg-primary p-3 text-sm text-warning-hover">
           <Clock className="size-4 shrink-0" />
           <p>
             <span className="font-semibold">{t("verifyingTitle")}</span> {t("verifyingBody")}
@@ -56,10 +56,10 @@ export function SellerVerificationPanel({
 
         <div className="mt-4 grid gap-2 text-sm text-muted-foreground">
           <p className="flex items-center gap-2">
-            <ShieldCheck className="size-4 text-emerald-600" /> {t("loginDone")}
+            <ShieldCheck className="size-4 text-success" /> {t("loginDone")}
           </p>
           <p className="flex items-center gap-2">
-            <Clock className="size-4 text-amber-600" /> {t("verifyingStep")}
+            <Clock className="size-4 text-warning-hover" /> {t("verifyingStep")}
           </p>
           <p className="flex items-center gap-2">
             <Store className="size-4" /> {t("panelAfter")}
@@ -158,7 +158,7 @@ export function SellerVerificationPanel({
         </Button>
 
         {state.message && !state.errors && (
-          <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{state.message}</p>
+          <p className="rounded-lg bg-success-soft p-3 text-sm text-success-hover">{state.message}</p>
         )}
       </form>
     </div>

@@ -40,7 +40,7 @@ function StarRow({ rating }: { rating: number }) {
           className={cn(
             "size-3.5",
             index < Math.round(rating)
-              ? "fill-amber-400 text-amber-400"
+              ? "fill-primary text-primary"
               : "fill-muted text-muted-foreground/30"
           )}
         />
@@ -225,7 +225,7 @@ export default async function SellerReviewsPage({
                   <span className="w-10 shrink-0 text-muted-foreground">{row.rating} ★</span>
                   <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
                     <div
-                      className="h-full rounded-full bg-amber-400"
+                      className="h-full rounded-full bg-primary"
                       style={{ width: `${percent}%` }}
                     />
                   </div>

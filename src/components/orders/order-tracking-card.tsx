@@ -49,9 +49,9 @@ function isClosed(status: string) {
 }
 
 function badgeTone(status: string) {
-  if (status === "DELIVERED") return "bg-emerald-100 text-emerald-700";
-  if (isClosed(status)) return "bg-rose-100 text-rose-600";
-  if (status === "SHIPPED") return "bg-amber-100 text-amber-700";
+  if (status === "DELIVERED") return "bg-success-soft text-success-hover";
+  if (isClosed(status)) return "bg-danger-soft text-danger";
+  if (status === "SHIPPED") return "bg-primary text-warning-hover";
   return "bg-navy text-white";
 }
 
@@ -115,7 +115,7 @@ export function OrderTrackingCard({ order }: { order: OrderForCard }) {
               ))}
             </div>
           ) : (
-            <div className="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-xs font-bold text-white">
+            <div className="grid size-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-warning text-xs font-bold text-white">
               TB
             </div>
           )}
@@ -145,8 +145,8 @@ export function OrderTrackingCard({ order }: { order: OrderForCard }) {
             <span
               className={
                 closed
-                  ? "size-1.5 shrink-0 rounded-full bg-rose-500"
-                  : "size-1.5 shrink-0 rounded-full bg-emerald-500"
+                  ? "size-1.5 shrink-0 rounded-full bg-danger"
+                  : "size-1.5 shrink-0 rounded-full bg-success"
               }
             />
             {closed ? statusLabel : `${STAGES[stage]} · ${items.length}টি প্রোডাক্ট`}
@@ -178,7 +178,7 @@ export function OrderTrackingCard({ order }: { order: OrderForCard }) {
                 <span
                   className={
                     !closed && index <= stage
-                      ? "size-2.5 shrink-0 rounded-full bg-[#f5a623] ring-2 ring-amber-200"
+                      ? "size-2.5 shrink-0 rounded-full bg-[#F4B400] ring-2 ring-primary"
                       : "size-2.5 shrink-0 rounded-full border border-dashed border-muted-foreground/50 bg-card"
                   }
                 />
@@ -186,7 +186,7 @@ export function OrderTrackingCard({ order }: { order: OrderForCard }) {
                   <span
                     className={
                       !closed && index < stage
-                        ? "h-0.5 flex-1 bg-[#f5a623]"
+                        ? "h-0.5 flex-1 bg-[#F4B400]"
                         : "flex-1 border-t border-dashed border-muted-foreground/40"
                     }
                   />

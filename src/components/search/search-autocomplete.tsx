@@ -237,7 +237,7 @@ export function SearchAutocomplete({
                     <span className="min-w-0 flex-1 truncate text-sm">
                       {product.title}
                     </span>
-                    <span className="shrink-0 text-sm font-semibold text-amber-600">
+                    <span className="shrink-0 text-sm font-semibold text-warning-hover">
                       ৳{product.price.toLocaleString("en-US")}
                     </span>
                   </button>

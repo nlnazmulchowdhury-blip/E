@@ -40,7 +40,7 @@ export function DefaultCommissionForm({ currentRate }: { currentRate: number }) 
         {pending ? "সেভ হচ্ছে..." : "সেভ করুন"}
       </Button>
       {state.message && !state.errors && (
-        <span className="text-sm text-emerald-700">{state.message}</span>
+        <span className="text-sm text-success-hover">{state.message}</span>
       )}
     </form>
   );

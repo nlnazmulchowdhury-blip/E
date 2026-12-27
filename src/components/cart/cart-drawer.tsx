@@ -79,8 +79,8 @@ export function CartDrawer({ items }: { items: CartDrawerItem[] }) {
         {items.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center">
             <div className="relative">
-              <ShoppingCart className="size-28 text-blue-500" strokeWidth={1.25} />
-              <span className="absolute -right-1 top-1 flex size-9 items-center justify-center rounded-full bg-blue-500 text-white shadow">
+              <ShoppingCart className="size-28 text-info" strokeWidth={1.25} />
+              <span className="absolute -right-1 top-1 flex size-9 items-center justify-center rounded-full bg-info text-white shadow">
                 <X className="size-5" strokeWidth={2.5} />
               </span>
             </div>

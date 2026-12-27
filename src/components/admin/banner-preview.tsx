@@ -28,7 +28,7 @@ export type CollageImage = { url: string; title: string };
 
 function Highlight({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-block -rotate-1 rounded-xl bg-brand px-3 pt-0.5 pb-1 text-[#111827]">
+    <span className="inline-block -rotate-1 rounded-xl bg-brand px-3 pt-0.5 pb-1 text-[#1F2937]">
       {children}
     </span>
   );
@@ -132,7 +132,7 @@ function Collage({ images }: { images: CollageImage[] }) {
         aria-hidden
         className="absolute right-10 bottom-7 flex size-10 rotate-12 items-center justify-center rounded-lg bg-brand shadow-md"
       >
-        <Zap className="size-5 text-[#111827]" />
+        <Zap className="size-5 text-[#1F2937]" />
       </div>
       {main ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -192,7 +192,7 @@ function BuiltinSlide({
 }) {
   const slide = BUILTIN_SLIDES[index];
   return (
-    <div className={cn("relative overflow-hidden rounded-2xl bg-[#f5f6f8]", BANNER_HEIGHT[device])}>
+    <div className={cn("relative overflow-hidden rounded-2xl bg-[#F4F5F8]", BANNER_HEIGHT[device])}>
       <div aria-hidden className="pointer-events-none absolute -top-16 -right-16 size-56 rounded-full bg-brand/15" />
       <div aria-hidden className="pointer-events-none absolute -bottom-20 -left-10 size-56 rounded-full bg-navy/5" />
       <div
@@ -202,12 +202,12 @@ function BuiltinSlide({
         )}
       >
         <div className="space-y-3">
-          <p className={cn("leading-tight font-bold text-[#111827]", TITLE_SIZE[device])}>
+          <p className={cn("leading-tight font-bold text-[#1F2937]", TITLE_SIZE[device])}>
             {slide.headline}
           </p>
           <p className={cn("max-w-md text-muted-foreground", SUB_SIZE[device])}>{slide.sub}</p>
           <div className="flex flex-wrap items-center gap-2 pt-1">
-            <span className="inline-flex h-9 items-center rounded-md bg-[#111827] px-4 text-sm font-medium text-white">
+            <span className="inline-flex h-9 items-center rounded-md bg-[#1F2937] px-4 text-sm font-medium text-white">
               {slide.cta}
             </span>
             {slide.secondary && (
@@ -251,7 +251,7 @@ function BannerSlide({
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-2xl bg-[#f5f6f8]",
+        "relative overflow-hidden rounded-2xl bg-[#F4F5F8]",
         // ছবি থাকলে বক্স উচ্চতা ছবির অনুপাতেই — কাটা যায় না, পাশে ফাঁকাও থাকে না
         !img && BANNER_HEIGHT[device],
         editable && "border border-dashed border-primary/40"
@@ -277,7 +277,7 @@ function BannerSlide({
               className={cn(
                 "leading-tight font-bold",
                 TITLE_SIZE[device],
-                img ? "text-white" : "text-[#111827]"
+                img ? "text-white" : "text-[#1F2937]"
               )}
             >
               {title.trim()}

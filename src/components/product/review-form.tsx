@@ -40,7 +40,7 @@ export function ReviewForm({
                 defaultChecked={value === 5}
                 className="peer sr-only"
               />
-              <Star className="size-6 fill-muted text-muted transition-colors peer-checked:fill-amber-400 peer-checked:text-amber-400" />
+              <Star className="size-6 fill-muted text-muted transition-colors peer-checked:fill-primary peer-checked:text-primary" />
             </label>
           ))}
         </div>
@@ -70,7 +70,7 @@ export function ReviewForm({
       {state.message && (
         <p
           className={`mt-2 text-sm ${
-            state.errors ? "text-destructive" : "text-emerald-600"
+            state.errors ? "text-destructive" : "text-success"
           }`}
         >
           {state.message}

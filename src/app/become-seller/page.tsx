@@ -52,7 +52,7 @@ export default async function BecomeSellerPage() {
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <Button asChild>
-            <Link href="/seller">আমার তথ্য দেখুন</Link>
+            <Link href="/seller" target="_blank" rel="noopener noreferrer">আমার তথ্য দেখুন</Link>
           </Button>
           <Button asChild variant="outline">
             <Link href="/">হোম পেজে ফিরুন</Link>

@@ -216,7 +216,7 @@ function StatCard({
   tone?: "emerald" | "amber" | "red";
 }) {
   const toneClass =
-    tone === "emerald" ? "text-emerald-600" : tone === "amber" ? "text-amber-600" : tone === "red" ? "text-destructive" : "text-foreground";
+    tone === "emerald" ? "text-success" : tone === "amber" ? "text-warning-hover" : tone === "red" ? "text-destructive" : "text-foreground";
   return (
     <div className="rounded-xl border bg-card px-3 py-3">
       <div className="flex items-center gap-2">

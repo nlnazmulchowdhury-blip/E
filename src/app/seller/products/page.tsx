@@ -9,8 +9,10 @@ import { deleteSellerProduct, toggleSellerProductVisibility } from "@/lib/action
 import { ProductSearch } from "@/components/seller/product-search";
 import DeleteSellerProductButton from "@/components/seller/delete-seller-product-button";
 import { formatBDT } from "@/lib/format";
+import { listingQuality } from "@/lib/listing-quality";
 import { stockOf } from "@/lib/inventory";
 import { Button } from "@/components/ui/button";
+import { BulkProductActions } from "@/components/seller/bulk-product-actions";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -74,12 +76,17 @@ export default async function SellerProductsPage({
         <div>
           <h1 className="text-2xl font-bold">{t("title")}</h1>
         </div>
-        <Button asChild>
-          <Link href="/seller/products/new">
-            <Plus className="size-4" />
-            {t("newProduct")}
-          </Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button asChild variant="outline">
+            <Link href="/seller/products/bulk-upload">Bulk Upload</Link>
+          </Button>
+          <Button asChild>
+            <Link href="/seller/products/new">
+              <Plus className="size-4" />
+              {t("newProduct")}
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <div className="mb-4 flex items-center gap-2">
@@ -136,21 +143,28 @@ export default async function SellerProductsPage({
           </Button>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border bg-card">
+        <>
+          <BulkProductActions />
+          <div className="overflow-x-auto rounded-xl border bg-card">
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-8" />
                 <TableHead>{t("colProduct")}</TableHead>
                 <TableHead>{t("colCategory")}</TableHead>
                 <TableHead>{t("colPrice")}</TableHead>
                 <TableHead>{t("colStock")}</TableHead>
                 <TableHead>{t("colStatus")}</TableHead>
+                <TableHead>Quality</TableHead>
                 <TableHead className="text-right">{t("colAction")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.map((p) => (
                 <TableRow key={p.id}>
+                  <TableCell>
+                    <input type="checkbox" className="product-checkbox" value={p.id} />
+                  </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-3">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -169,6 +183,28 @@ export default async function SellerProductsPage({
                     <Badge variant={p.status === "APPROVED" ? "default" : "secondary"}>
                       {tStatus.has(p.status.toLowerCase()) ? tStatus(p.status.toLowerCase()) : p.status}
                     </Badge>
+                  </TableCell>
+                  <TableCell>
+                    {(() => {
+                      const q = listingQuality({
+                        title: p.title,
+                        description: p.description,
+                        price: p.price,
+                        compareAtPrice: p.compareAtPrice,
+                        weight: p.weight,
+                        sku: p.sku,
+                        colors: p.colors,
+                        sizes: p.sizes,
+                        images: p.images,
+                      });
+                      const color =
+                        q.score >= 90 ? "text-success" : q.score >= 60 ? "text-warning-hover" : "text-danger";
+                      return (
+                        <span title={q.tips.join("\n")} className={`font-semibold ${color}`}>
+                          {q.score}/100
+                        </span>
+                      );
+                    })()}
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-2">
@@ -203,6 +239,7 @@ export default async function SellerProductsPage({
             </TableBody>
           </Table>
         </div>
+        </>
       )}
     </div>
   );

@@ -59,7 +59,7 @@ export function SellerStaffPermissionsForm({ staff }: { staff: SellerStaffCard }
             </label>
           ))}
         </div>
-        {state.message && <p className="text-sm text-green-600">{state.message}</p>}
+        {state.message && <p className="text-sm text-success">{state.message}</p>}
         {state.errors?.permissions && (
           <p className="text-xs text-destructive">{state.errors.permissions[0]}</p>
         )}
@@ -67,7 +67,7 @@ export function SellerStaffPermissionsForm({ staff }: { staff: SellerStaffCard }
           {pending ? t("saving") : tForm("savePermissions")}
         </Button>
       </form>
-      {delState.message && <p className="text-sm text-green-600">{delState.message}</p>}
+      {delState.message && <p className="text-sm text-success">{delState.message}</p>}
       {delState.errors?.form && (
         <p className="text-xs text-destructive">{delState.errors.form[0]}</p>
       )}

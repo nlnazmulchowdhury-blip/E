@@ -31,7 +31,7 @@ export function BecomeAdminForm({ previousReason }: { previousReason?: string })
         )}
       </div>
 
-      {state.message && <p className="text-sm text-green-600">{state.message}</p>}
+      {state.message && <p className="text-sm text-success">{state.message}</p>}
 
       <Button type="submit" disabled={pending} className="w-full sm:w-auto">
         {pending ? "পাঠানো হচ্ছে..." : "রিকোয়েস্ট পাঠান"}

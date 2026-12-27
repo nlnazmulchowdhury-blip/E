@@ -159,7 +159,7 @@ export function OrderSummaryCard({
               checked={method === "EXPRESS"}
               onChange={() => setMethod("EXPRESS")}
             />
-            <Zap className="size-4 text-amber-500" />
+            <Zap className="size-4 text-warning" />
             <span className="flex-1">{t("express")}</span>
             <span className="font-medium">
               {loading

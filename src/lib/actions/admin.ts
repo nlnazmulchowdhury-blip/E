@@ -954,6 +954,64 @@ export async function decideReturnRequest(
   return { message: "রিটার্ন অনুমোদিত হয়েছে" };
 }
 
+export async function decideReturnAppeal(
+  _prevState: AdminState,
+  formData: FormData
+): Promise<AdminState> {
+  const adminId = await requireAdmin("returns");
+  const requestId = String(formData.get("requestId") ?? "").trim();
+  const decision = String(formData.get("decision") ?? "").trim();
+  const note = String(formData.get("adminNote") ?? "").trim();
+
+  if (!requestId) return { message: "রিটার্ন রিকোয়েস্ট খুঁজে পাওয়া যায়নি" };
+  if (!["CUSTOMER", "SELLER", "50_50"].includes(decision)) {
+    return { errors: { decision: ["সিদ্ধান্ত নির্বাচন করুন"] } };
+  }
+
+  const request = await prisma.returnRequest.findUnique({
+    where: { id: requestId },
+    include: { order: true, orderItem: true },
+  });
+  if (!request) return { message: "রিটার্ন রিকোয়েস্ট খুঁজে পাওয়া যায়নি" };
+  if (!request.appealed) return { message: "এই রিকোয়েস্টে কোনো আপিল নেই" };
+  if (request.adminDecision) return { message: "এই আপিলের সিদ্ধান্ত আগেই দেওয়া হয়েছে" };
+
+  const itemTotal = Number(request.orderItem.price) * request.orderItem.quantity;
+  const refundAmount =
+    decision === "CUSTOMER" ? itemTotal : decision === "50_50" ? Math.round(itemTotal / 2) : null;
+
+  await prisma.returnRequest.update({
+    where: { id: requestId },
+    data: {
+      adminDecision: decision,
+      adminNote: note || null,
+      refundAmount,
+      status: decision === "SELLER" ? "REJECTED" : "REFUNDED",
+      processedAt: new Date(),
+    },
+  });
+
+  await logAudit(adminId, "UPDATE", "RETURN_APPEAL", requestId, {
+    orderId: request.orderId,
+    decision,
+    refundAmount,
+    note,
+  });
+
+  revalidatePath("/admin/returns");
+  revalidatePath("/seller/returns");
+  revalidatePath(`/seller/returns/${requestId}`);
+  revalidatePath("/account/orders");
+  return {
+    message:
+      decision === "CUSTOMER"
+        ? "কাস্টমারের পক্ষে সিদ্ধান্ত — সম্পূর্ণ রিফান্ড অনুমোদিত"
+        : decision === "50_50"
+          ? "৫০-৫০ সিদ্ধান্ত — অর্ধেক রিফান্ড অনুমোদিত"
+          : "সেলারের পক্ষে সিদ্ধান্ত — আপিল বাতিল",
+  };
+}
+
 // ===== ব্যানার ম্যানেজমেন্ট =====
 
 function parseBannerForm(formData: FormData) {

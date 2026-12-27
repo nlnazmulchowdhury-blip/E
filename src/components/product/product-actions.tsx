@@ -59,7 +59,7 @@ export function ProductActions({
           size={size}
           buyNow
           buyNowLabel={t("buyNow")}
-          className="h-10 flex-1 bg-brand text-base font-semibold text-[#111827] hover:bg-brand/90 md:h-11"
+          className="h-10 flex-1 bg-brand text-base font-semibold text-[#1F2937] hover:bg-brand/90 md:h-11"
         />
       </div>
     </div>

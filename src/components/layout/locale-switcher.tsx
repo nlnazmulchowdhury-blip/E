@@ -10,7 +10,7 @@ const options = [
   { code: "en", label: "EN" },
 ];
 
-export function LocaleSwitcher() {
+export function LocaleSwitcher({ tone = "light" }: { tone?: "light" | "dark" }) {
   const locale = useLocale();
   const router = useRouter();
 
@@ -21,7 +21,12 @@ export function LocaleSwitcher() {
   }
 
   return (
-    <div className="flex items-center overflow-hidden rounded-lg border text-xs font-semibold">
+    <div
+      className={cn(
+        "flex items-center overflow-hidden rounded-lg border text-xs font-semibold",
+        tone === "dark" && "border-white/20"
+      )}
+    >
       {options.map((o) => (
         <button
           key={o.code}
@@ -30,7 +35,13 @@ export function LocaleSwitcher() {
           aria-pressed={o.code === locale}
           className={cn(
             "cursor-pointer px-2.5 py-1.5 transition-colors",
-            o.code === locale ? "bg-navy text-white" : "text-muted-foreground hover:bg-muted"
+            o.code === locale
+              ? tone === "dark"
+                ? "bg-primary text-navy"
+                : "bg-navy text-white"
+              : tone === "dark"
+                ? "text-white/75 hover:bg-white/10"
+                : "text-muted-foreground hover:bg-muted"
           )}
         >
           {o.label}

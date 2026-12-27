@@ -97,23 +97,46 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "রিকোয়েস্ট পড়া যায়নি" }, { status: 400 });
   }
   const file = formData.get("file");
+  const kind = formData.get("kind") === "video" ? "video" : "image";
   if (!(file instanceof File)) {
-    return NextResponse.json({ error: "ছবির ফাইল দরকার" }, { status: 400 });
+    return NextResponse.json(
+      { error: kind === "video" ? "ভিডিওর ফাইল দরকার" : "ছবির ফাইল দরকার" },
+      { status: 400 }
+    );
   }
   if (file.size === 0) {
-    return NextResponse.json({ error: "ছবির ফাইল খালি" }, { status: 400 });
-  }
-  if (!ALLOWED_TYPES.has(resolveImageType(file))) {
     return NextResponse.json(
-      { error: "শুধু JPG/PNG/WebP/GIF ছবি আপলোড করা যাবে" },
+      { error: kind === "video" ? "ভিডিওর ফাইল খালি" : "ছবির ফাইল খালি" },
       { status: 400 }
     );
   }
-  if (file.size > MAX_SIZE) {
-    return NextResponse.json(
-      { error: "ছবি সর্বোচ্চ ৫MB হতে পারবে" },
-      { status: 400 }
-    );
+  if (kind === "video") {
+    const type = file.type.toLowerCase();
+    if (type !== "video/mp4") {
+      return NextResponse.json(
+        { error: "শুধু MP4 ভিডিও আপলোড করা যাবে" },
+        { status: 400 }
+      );
+    }
+    if (file.size > 100 * 1024 * 1024) {
+      return NextResponse.json(
+        { error: "ভিডিও সর্বোচ্চ 100MB হতে পারবে" },
+        { status: 400 }
+      );
+    }
+  } else {
+    if (!ALLOWED_TYPES.has(resolveImageType(file))) {
+      return NextResponse.json(
+        { error: "শুধু JPG/PNG/WebP/GIF ছবি আপলোড করা যাবে" },
+        { status: 400 }
+      );
+    }
+    if (file.size > MAX_SIZE) {
+      return NextResponse.json(
+        { error: "ছবি সর্বোচ্চ ৫MB হতে পারবে" },
+        { status: 400 }
+      );
+    }
   }
 
   const rawPurpose = formData.get("purpose");
@@ -132,10 +155,14 @@ export async function POST(req: Request) {
   const baseFolder = isAdminUpload
     ? "temobay/admin"
     : `temobay/sellers/${safeSegment(owner)}`;
-  const folder = `${baseFolder}/${purpose}`;
+  const folder =
+    kind === "video" ? `${baseFolder}/${purpose}/videos` : `${baseFolder}/${purpose}`;
 
   try {
-    const { url } = await uploadToCloudinary(file, { folder });
+    const { url } = await uploadToCloudinary(file, {
+      folder,
+      resourceType: kind === "video" ? "video" : "image",
+    });
     return NextResponse.json({ url });
   } catch (e) {
     console.error("[upload] Cloudinary ব্যর্থ:", e);

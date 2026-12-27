@@ -17,7 +17,7 @@ export function OpenSellerPanelButton({ sellerId }: { sellerId: string }) {
 // সেলার প্যানেলের উপর দেখানো অ্যাডমিন বার
 export function AdminSellerViewBar({ shopName }: { shopName: string }) {
   return (
-    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900">
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary bg-primary px-4 py-3 text-warning-hover">
       <p className="text-sm">
         <span className="font-semibold">অ্যাডমিন ভিউ:</span> আপনি <span className="font-semibold">{shopName}</span> শপের সেলার প্যানেলে আছেন। এখানে সব কিছু ম্যানেজ করতে পারবেন।
       </p>

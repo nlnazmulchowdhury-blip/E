@@ -135,7 +135,7 @@ export function CategoryPicker({
         aria-invalid={invalid || undefined}
         aria-label={placeholder}
         className={cn(
-          "flex h-10 w-full items-center justify-between gap-2 rounded-xl border bg-card px-4 text-left text-sm shadow-sm transition focus:outline-none focus:ring-2",
+          "flex h-11 w-full items-center justify-between gap-2 rounded-[0.5rem] border bg-card px-3 text-left text-sm transition-colors focus:outline-none focus:ring-2",
           invalid
             ? "border-destructive focus:border-destructive focus:ring-destructive/20"
             : "border-border focus:border-primary focus:ring-primary/20"

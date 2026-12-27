@@ -35,7 +35,7 @@ export function BannerIntervalForm({ defaultValue }: { defaultValue: number }) {
         </Button>
       </div>
       {state.message && !state.errors && (
-        <p className="pt-7 text-sm text-emerald-700">{state.message}</p>
+        <p className="pt-7 text-sm text-success-hover">{state.message}</p>
       )}
     </form>
   );

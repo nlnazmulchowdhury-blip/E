@@ -1,16 +1,18 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { MapPin, ShoppingBag } from "lucide-react";
+import { MapPin, ShoppingBag, AlertTriangle } from "lucide-react";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { resolveSellerProfile } from "@/lib/seller-context";
 import { dateLocaleFor, formatBDT, formatDate } from "@/lib/format";
 import { sellerNextStatuses, type OrderStatus } from "@/lib/order-status";
 import { updateOrderStatusAction } from "@/lib/actions/orders";
+import { packOrderForPickup, sendToSteadfast } from "@/lib/actions/seller-shipping";
 import { CancelOrderButton } from "@/components/seller/cancel-order-button";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { enforceOrderSla, slaLevel, slaMessage } from "@/lib/sla";
 
 export const dynamic = "force-dynamic";
 
@@ -19,34 +21,19 @@ export async function generateMetadata() {
   return { title: t("title") };
 }
 
-const STATUS_FILTERS: OrderStatus[] = [
-  "PENDING",
-  "CONFIRMED",
-  "PROCESSING",
-  "PACKED",
-  "SHIPPED",
-  "DELIVERED",
-  "CANCELLED",
-  "RETURNED",
-  "REFUNDED",
-];
+type TabKey = "new" | "toPack" | "toShip" | "completed";
 
-const STATUS_TONES: Record<string, string> = {
-  PENDING: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
-  CONFIRMED: "bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300",
-  PROCESSING: "bg-indigo-100 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300",
-  PACKED: "bg-indigo-100 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300",
-  SHIPPED: "bg-violet-100 text-violet-800 dark:bg-violet-500/15 dark:text-violet-300",
-  DELIVERED: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
-  CANCELLED: "bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300",
-  RETURNED: "bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300",
-  REFUNDED: "bg-slate-100 text-slate-700 dark:bg-slate-500/15 dark:text-slate-300",
-};
+const TABS: { key: TabKey; label: string; statuses: OrderStatus[] }[] = [
+  { key: "new", label: "New", statuses: ["PENDING"] },
+  { key: "toPack", label: "To Pack", statuses: ["CONFIRMED"] },
+  { key: "toShip", label: "To Ship", statuses: ["PROCESSING", "PACKED"] },
+  { key: "completed", label: "Completed", statuses: ["SHIPPED", "DELIVERED", "CANCELLED", "RETURNED", "REFUNDED"] },
+];
 
 export default async function SellerOrdersPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ status?: string; q?: string; page?: string }>;
+  searchParams?: Promise<{ tab?: string; q?: string; page?: string }>;
 }) {
   const sp = (await searchParams) ?? {};
   const session = await auth();
@@ -57,14 +44,18 @@ export default async function SellerOrdersPage({
     redirect("/access-denied");
   }
 
+  // SLA enforcement (auto-cancel 72h, penalty 48h)
+  await enforceOrderSla();
+
   const t = await getTranslations("SellerOrders");
   const tStatus = await getTranslations("OrderStatus");
   const tAction = await getTranslations("OrderAction");
   const dateLocale = dateLocaleFor(await getLocale());
 
-  const activeStatus = STATUS_FILTERS.includes(sp.status as OrderStatus)
-    ? (sp.status as OrderStatus)
-    : null;
+  const activeTab: TabKey = TABS.some((tab) => tab.key === sp.tab)
+    ? (sp.tab as TabKey)
+    : "new";
+  const tabDef = TABS.find((tab) => tab.key === activeTab)!;
   const q = (sp.q ?? "").trim();
   const page = Math.max(1, Number(sp.page) || 1);
 
@@ -86,13 +77,17 @@ export default async function SellerOrdersPage({
     take: 300,
   });
 
-  // স্ট্যাটাসভিত্তিক গণনা — ফিল্টার পিলে দেখানোর জন্য
-  const countByStatus = new Map<string, number>();
+  const tabCounts = new Map<TabKey, number>();
+  for (const tab of TABS) tabCounts.set(tab.key, 0);
   for (const order of orders) {
-    countByStatus.set(order.status, (countByStatus.get(order.status) ?? 0) + 1);
+    for (const tab of TABS) {
+      if (tab.statuses.includes(order.status as OrderStatus)) {
+        tabCounts.set(tab.key, (tabCounts.get(tab.key) ?? 0) + 1);
+      }
+    }
   }
 
-  let filtered = activeStatus ? orders.filter((o) => o.status === activeStatus) : orders;
+  let filtered = orders.filter((o) => tabDef.statuses.includes(o.status as OrderStatus));
   if (q) {
     const needle = q.toLowerCase();
     filtered = filtered.filter(
@@ -108,19 +103,10 @@ export default async function SellerOrdersPage({
   const currentPage = Math.min(page, totalPages);
   const paged = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
-  const statusFilters: { key: string; label: string; count: number }[] = [
-    { key: "all", label: t("all"), count: orders.length },
-    ...STATUS_FILTERS.map((status) => ({
-      key: status,
-      label: tStatus(status),
-      count: countByStatus.get(status) ?? 0,
-    })),
-  ];
-
-  function buildHref(overrides: { status?: string; page?: number }) {
+  function buildHref(overrides: { tab?: string; page?: number }) {
     const params = new URLSearchParams();
-    const status = overrides.status ?? activeStatus ?? undefined;
-    if (status) params.set("status", status);
+    const tab = overrides.tab ?? activeTab;
+    if (tab && tab !== "new") params.set("tab", tab);
     if (q) params.set("q", q);
     if (overrides.page && overrides.page > 1) params.set("page", String(overrides.page));
     const qs = params.toString();
@@ -131,56 +117,51 @@ export default async function SellerOrdersPage({
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold">{t("title")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
 
-      {/* স্ট্যাটাস ফিল্টার + সার্চ */}
-      <div className="space-y-3">
-        <div className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
-          <div className="flex w-max gap-1.5">
-            {statusFilters.map((filter) => {
-              const active = (activeStatus ?? "all") === filter.key;
-              return (
-                <Link
-                  key={filter.key}
-                  href={buildHref({ status: filter.key === "all" ? "" : filter.key })}
-                  className={cn(
-                    "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-                    active
-                      ? "border-primary bg-primary/10 text-primary"
-                      : "border-input text-muted-foreground hover:bg-primary/5 hover:text-foreground"
-                  )}
-                >
-                  {filter.label}
-                  <span
-                    className={cn(
-                      "rounded-full px-1.5 py-0.5 text-[10px] tabular-nums",
-                      active ? "bg-primary/15" : "bg-muted"
-                    )}
-                  >
-                    {filter.count}
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-
-        <form method="get" action="/seller/orders" className="flex gap-2">
-          {activeStatus && <input type="hidden" name="status" value={activeStatus} />}
-          <input
-            type="search"
-            name="q"
-            defaultValue={q}
-            placeholder={t("searchPlaceholder")}
-            aria-label={t("searchPlaceholder")}
-            className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-          />
-          <Button type="submit" size="sm" variant="outline" className="h-9 shrink-0">
-            {t("search")}
-          </Button>
-        </form>
+      {/* Tabs */}
+      <div className="flex w-full gap-1.5 overflow-x-auto pb-1">
+        {TABS.map((tab) => {
+          const active = activeTab === tab.key;
+          return (
+            <Link
+              key={tab.key}
+              href={buildHref({ tab: tab.key, page: 1 })}
+              className={cn(
+                "flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                active
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "border-input text-muted-foreground hover:bg-primary/5 hover:text-foreground"
+              )}
+            >
+              {tab.label}
+              <span
+                className={cn(
+                  "rounded-full px-1.5 py-0.5 text-[10px] tabular-nums",
+                  active ? "bg-primary/15" : "bg-muted"
+                )}
+              >
+                {tabCounts.get(tab.key) ?? 0}
+              </span>
+            </Link>
+          );
+        })}
       </div>
+
+      <form method="get" action="/seller/orders" className="flex gap-2">
+        {activeTab !== "new" && <input type="hidden" name="tab" value={activeTab} />}
+        <input
+          type="search"
+          name="q"
+          defaultValue={q}
+          placeholder={t("searchPlaceholder")}
+          aria-label={t("searchPlaceholder")}
+          className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-transparent px-3 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        />
+        <Button type="submit" size="sm" variant="outline" className="h-9 shrink-0">
+          {t("search")}
+        </Button>
+      </form>
 
       <p className="text-xs text-muted-foreground">{t("orderCount", { count: filtered.length })}</p>
 
@@ -196,6 +177,8 @@ export default async function SellerOrdersPage({
             const customer =
               order.parent?.shippingName ?? order.user?.name ?? t("customerFallback");
             const next = sellerNextStatuses(order.status);
+            const level = slaLevel(order.createdAt);
+            const showSla = activeTab !== "completed";
             return (
               <div key={order.id} className="rounded-2xl border bg-card p-4 shadow-sm sm:p-5">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -205,11 +188,24 @@ export default async function SellerOrdersPage({
                       <span
                         className={cn(
                           "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                          STATUS_TONES[order.status] ?? "bg-muted text-muted-foreground"
+                          "bg-muted text-muted-foreground"
                         )}
                       >
                         {tStatus(order.status as OrderStatus)}
                       </span>
+                      {showSla && level !== "ok" && (
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                            level === "warn" && "text-warning-hover",
+                            level === "miss" && "text-danger-hover",
+                            level === "cancel" && "text-danger-hover"
+                          )}
+                        >
+                          <AlertTriangle className="size-3" />
+                          {slaMessage(order.createdAt)}
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs text-muted-foreground">
                       {customer} · {t("itemsCount", { count: itemCount })} ·{" "}
@@ -225,21 +221,40 @@ export default async function SellerOrdersPage({
                   </div>
 
                   <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto lg:justify-end">
-                    {next.includes("CONFIRMED") && (
+                    {activeTab === "new" && next.includes("CONFIRMED") && (
                       <form action={updateOrderStatusAction.bind(null, order.id, "CONFIRMED")}>
                         <Button type="submit" size="sm">
                           {tAction("CONFIRMED")}
                         </Button>
                       </form>
                     )}
-                    {next.includes("PROCESSING") && (
-                      <form action={updateOrderStatusAction.bind(null, order.id, "PROCESSING")}>
-                        <Button type="submit" size="sm">
-                          {tAction("PROCESSING")}
-                        </Button>
-                      </form>
+                    {activeTab === "toPack" && (
+                      <>
+                        <form action={packOrderForPickup.bind(null, order.id)}>
+                          <Button type="submit" size="sm">
+                            Pack
+                          </Button>
+                        </form>
+                      </>
                     )}
-                    {next.includes("CANCELLED") && <CancelOrderButton orderId={order.id} />}
+                    {activeTab === "toShip" && (
+                      <>
+                        <form action={sendToSteadfast.bind(null, order.id)}>
+                          <Button type="submit" size="sm">
+                            Send to Steadfast
+                          </Button>
+                        </form>
+                      </>
+                    )}
+                    {next.includes("CANCELLED") && activeTab !== "completed" && (
+                      <CancelOrderButton orderId={order.id} />
+                    )}
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/seller/shipping/label/${order.id}`}>Print Label</Link>
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/seller/orders/invoice/${order.id}`}>Download Invoice</Link>
+                    </Button>
                     <Button asChild size="sm" variant="outline">
                       <Link href={`/seller/shipping/${order.id}`}>{t("detail")}</Link>
                     </Button>

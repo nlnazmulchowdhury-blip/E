@@ -256,7 +256,7 @@ export function ProductPreview({
             <p
               className={cn(
                 "pb-1 text-xs font-semibold",
-                outOfStock ? "text-red-600" : "text-green-600"
+                outOfStock ? "text-danger" : "text-success"
               )}
             >
               {outOfStock ? t("outOfStock") : t("inStock")}
@@ -286,7 +286,7 @@ export function ProductPreview({
               <ShoppingCart className="size-4" />
               {t("addToCart")}
             </span>
-            <span className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-brand text-sm font-semibold text-[#111827]">
+            <span className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-brand text-sm font-semibold text-[#1F2937]">
               <Zap className="size-4" />
               {t("buyNow")}
             </span>

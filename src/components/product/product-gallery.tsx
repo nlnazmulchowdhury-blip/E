@@ -1,19 +1,45 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TRANSITION_MS = 300;
 
+type GalleryMedia = { id: string; url: string; alt?: string | null; type: "image" | "video" };
+
+// YouTube লিংক হলে সরাসরি চালানো যায় না — embed লিংকে বদলাই
+function youtubeEmbedUrl(url: string): string | null {
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^www\./, "");
+    let id = "";
+    if (host === "youtu.be") id = u.pathname.slice(1).split("/")[0];
+    else if (host === "youtube.com" || host === "m.youtube.com" || host === "youtube-nocookie.com")
+      id = u.searchParams.get("v") ?? u.pathname.split("/")[2] ?? "";
+    return id ? `https://www.youtube.com/embed/${id}` : null;
+  } catch {
+    return null;
+  }
+}
+
 export function ProductGallery({
   images,
   title,
+  videoUrl,
 }: {
   images: { id: string; url: string; alt?: string | null }[];
   title: string;
+  videoUrl?: string | null;
 }) {
-  const count = images.length;
+  // ভিডিও থাকলে সেটি সবার প্রথমে দেখাই
+  const base: GalleryMedia[] = [
+    ...(videoUrl ? [{ id: "video", url: videoUrl, alt: title, type: "video" as const }] : []),
+    ...images.map((img) => ({ ...img, type: "image" as const })),
+  ];
+  const media: GalleryMedia[] =
+    base.length > 0 ? base : [{ id: "placeholder", url: "/placeholder.svg", alt: title, type: "image" }];
+  const count = media.length;
   const loop = count > 1;
 
   const [active, setActive] = useState(0);
@@ -76,19 +102,20 @@ export function ProductGallery({
     function onSelect(event: Event) {
       const url = (event as CustomEvent<{ url?: string }>).detail?.url;
       if (!url) return;
-      const index = images.findIndex((img) => img.url === url);
+      const index = media.findIndex((m) => m.type === "image" && m.url === url);
       if (index >= 0) goTo(index + 1);
     }
     window.addEventListener("product-image-select", onSelect);
     return () => window.removeEventListener("product-image-select", onSelect);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [images]);
+  }, [images, videoUrl]);
 
   const prev = () => goTo(pos - 1);
   const next = () => goTo(pos + 1);
 
   const beginDrag = (clientX: number) => {
-    if (!loop) return;
+    // ভিডিও চলাকালীন সোয়াইপ বন্ধ — যাতে ভিডিওর কন্ট্রোল কাজ করে
+    if (!loop || media[active]?.type === "video") return;
     startX.current = clientX;
     deltaX.current = 0;
     pointerActive.current = true;
@@ -128,8 +155,7 @@ export function ProductGallery({
     beginDrag(e.clientX);
   };
 
-  const base = count > 0 ? images : [{ id: "placeholder", url: "/placeholder.svg", alt: title }];
-  const slides = loop ? [base[count - 1], ...base, base[0]] : base;
+  const slides = loop ? [media[count - 1], ...media, media[0]] : media;
 
   return (
     <div className="flex flex-col gap-1 md:gap-2">
@@ -137,7 +163,10 @@ export function ProductGallery({
         <div
           ref={containerRef}
           className="group relative mx-auto w-[90%] overflow-hidden rounded-2xl border bg-white shadow-sm sm:w-full sm:max-w-[380px] md:max-w-[440px] lg:max-w-[540px] aspect-[5/4] [@media(min-height:680px)]:aspect-[271/286]"
-          style={{ touchAction: "pan-y", cursor: dragging ? "grabbing" : "grab" }}
+          style={{
+            touchAction: media[active]?.type === "video" ? "auto" : "pan-y",
+            cursor: media[active]?.type === "video" ? "default" : dragging ? "grabbing" : "grab",
+          }}
           onTouchStart={onTouchStart}
           onTouchMove={onTouchMove}
           onTouchEnd={endDrag}
@@ -154,17 +183,37 @@ export function ProductGallery({
               transition: dragging || instant ? "none" : `transform ${TRANSITION_MS}ms ease-out`,
             }}
           >
-            {slides.map((img, i) => (
-              <div key={`${img.id}-${i}`} className="relative h-full w-full shrink-0">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={img.url}
-                  alt={img.alt ?? title}
-                  fetchPriority={i === (loop ? 1 : 0) ? "high" : "auto"}
-                  decoding="async"
-                  className="size-full object-cover"
-                  draggable={false}
-                />
+            {slides.map((item, i) => (
+              <div key={`${item.id}-${i}`} className="relative h-full w-full shrink-0">
+                {item.type === "video" ? (
+                  youtubeEmbedUrl(item.url) ? (
+                    <iframe
+                      src={youtubeEmbedUrl(item.url) ?? undefined}
+                      title={title}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                      className="size-full border-0 bg-black"
+                    />
+                  ) : (
+                    <video
+                      src={item.url}
+                      controls
+                      playsInline
+                      preload="metadata"
+                      className="size-full bg-black object-contain"
+                    />
+                  )
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={item.url}
+                    alt={item.alt ?? title}
+                    fetchPriority={i === (loop ? 1 : 0) ? "high" : "auto"}
+                    decoding="async"
+                    className="size-full object-cover"
+                    draggable={false}
+                  />
+                )}
               </div>
             ))}
           </div>
@@ -174,17 +223,17 @@ export function ProductGallery({
                 type="button"
                 onClick={prev}
                 aria-label="আগের ছবি"
-                className="absolute left-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-transparent text-gray-800 transition opacity-5 hover:opacity-100 hover:bg-black/10 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:size-9 z-10 md:group-hover:opacity-100"
+                className="absolute left-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-transparent text-foreground transition opacity-5 hover:opacity-100 hover:bg-black/10 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:size-9 z-10 md:group-hover:opacity-100"
               >
-                <ChevronLeft className="size-4 md:size-5 text-gray-800 drop-shadow-sm" />
+                <ChevronLeft className="size-4 md:size-5 text-foreground drop-shadow-sm" />
               </button>
               <button
                 type="button"
                 onClick={next}
                 aria-label="পরের ছবি"
-                className="absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-transparent text-gray-800 transition opacity-5 hover:opacity-100 hover:bg-black/10 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:size-9 z-10 md:group-hover:opacity-100"
+                className="absolute right-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-transparent text-foreground transition opacity-5 hover:opacity-100 hover:bg-black/10 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary md:size-9 z-10 md:group-hover:opacity-100"
               >
-                <ChevronRight className="size-4 md:size-5 text-gray-800 drop-shadow-sm" />
+                <ChevronRight className="size-4 md:size-5 text-foreground drop-shadow-sm" />
               </button>
             </>
           )}
@@ -193,25 +242,31 @@ export function ProductGallery({
 
       {count > 1 && (
         <div className="mx-auto flex w-[90%] shrink-0 flex-row flex-wrap justify-start gap-1.5 sm:w-full sm:max-w-[380px] md:max-w-[440px] lg:max-w-[540px] md:gap-2">
-          {images.map((img, i) => (
+          {media.map((item, i) => (
             <button
-              key={img.id}
+              key={item.id}
               type="button"
               onClick={() => goTo(i + 1)}
-              aria-label={`ছবি ${i + 1}`}
+              aria-label={item.type === "video" ? "ভিডিও" : `ছবি ${i + 1}`}
               className={cn(
                 "relative shrink-0 overflow-hidden rounded-lg border-2 bg-muted transition-colors size-11 sm:size-14 md:size-16 lg:size-20",
                 i === active ? "border-primary" : "border-muted-foreground/25 hover:border-muted-foreground/50"
               )}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={img.url}
-                alt={img.alt ?? title}
-                loading="lazy"
-                decoding="async"
-                className="size-full object-cover"
-              />
+              {item.type === "video" ? (
+                <span className="flex size-full items-center justify-center bg-black text-white">
+                  <Play className="size-5 fill-current md:size-6" strokeWidth={1.8} />
+                </span>
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={item.url}
+                  alt={item.alt ?? title}
+                  loading="lazy"
+                  decoding="async"
+                  className="size-full object-cover"
+                />
+              )}
               {i === active && (
                 <span className="absolute inset-0 m-auto flex size-5 items-center justify-center rounded-full bg-white text-primary shadow-sm md:size-6">
                   <Check className="size-3.5 md:size-4" strokeWidth={3} />

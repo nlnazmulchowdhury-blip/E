@@ -75,6 +75,51 @@ export function uploadImageFile(
   });
 }
 
+// এমপি৪ ভিডিও আপলোড — সর্বোচ্চ 100MB, ছবির মতোই /api/upload-এ যায়
+export function uploadVideoFile(
+  file: File,
+  onProgress?: (percent: number) => void,
+  purpose: UploadPurpose = "products"
+): Promise<string> {
+  if (file.type.toLowerCase() !== "video/mp4") {
+    return Promise.reject(new Error("শুধু MP4 ভিডিও আপলোড করা যাবে"));
+  }
+  if (file.size === 0) return Promise.reject(new Error("ভিডিওর ফাইল খালি"));
+  if (file.size > 100 * 1024 * 1024) {
+    return Promise.reject(new Error("ভিডিও সর্বোচ্চ 100MB হতে পারবে"));
+  }
+
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("purpose", purpose);
+    fd.append("kind", "video");
+    xhr.open("POST", "/api/upload");
+    xhr.timeout = 300_000;
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && onProgress) {
+        onProgress(Math.round((e.loaded / e.total) * 100));
+      }
+    };
+    xhr.onload = () => {
+      try {
+        const data = JSON.parse(xhr.responseText) as { url?: string; error?: string };
+        if (xhr.status >= 200 && xhr.status < 300 && data.url) {
+          resolve(data.url);
+        } else {
+          reject(new Error(data.error ?? "ভিডিও আপলোড ব্যর্থ হয়েছে"));
+        }
+      } catch {
+        reject(new Error("ভিডিও আপলোড ব্যর্থ হয়েছে"));
+      }
+    };
+    xhr.onerror = () => reject(new Error("ভিডিও আপলোড ব্যর্থ হয়েছে"));
+    xhr.ontimeout = () => reject(new Error("ভিডিও আপলোড সময় পার হয়েছে, আবার চেষ্টা করুন"));
+    xhr.send(fd);
+  });
+}
+
 // Cloudinary থেকে ছবি মোছে (ব্রাউজার থেকে সরাসরি ডিলিট করার জন্য)
 export async function deleteImageByUrl(url: string): Promise<boolean> {
   if (!url || !url.includes("res.cloudinary.com")) return false;

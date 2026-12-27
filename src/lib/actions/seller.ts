@@ -11,6 +11,8 @@ import { generateUniqueShopUsername, isValidShopUsername, normalizeShopUsername 
 import { slugify, formatBDT } from "@/lib/format";
 import { clearPaymentOtp, consumePaymentOtp, createPaymentOtp, PAYMENT_METHODS, readVerifiedHistory, removeSavedNumber, replaceSavedNumber, type PaymentMethod } from "@/lib/payment-otp";
 import { deleteCloudinaryImagesByUrl } from "@/lib/cloudinary";
+import { parseAttributeValues, type AttributeData } from "@/lib/attributes";
+import * as XLSX from "xlsx";
 
 import { sendOtpSms, sendOtpWhatsApp } from "@/lib/sms";
 
@@ -283,6 +285,9 @@ export async function updateShopSettings(
   }
   if (formData.has("bannerUrl")) {
     shopData.bannerUrl = (formData.get("bannerUrl") as string)?.trim() || null;
+  }
+  if (formData.has("tinNumber")) {
+    shopData.tinNumber = (formData.get("tinNumber") as string)?.trim() || null;
   }
 
   // লোগো/কভার বদলালে বা সরালে পুরোনো Cloudinary ছবি মুছে দিই
@@ -601,9 +606,22 @@ function parseProductForm(formData: FormData): ParsedProduct {
     price: formData.get("price"),
     compareAtPrice: formData.get("compareAtPrice") || "",
     weight: formData.get("weight") || "",
+    sku: formData.get("sku") || "",
     categoryId: formData.get("categoryId"),
     stock: formData.get("stock"),
     imageUrls: formData.get("imageUrls"),
+    highlights: formData.get("highlights") || "",
+    videoUrl: formData.get("videoUrl") || "",
+    promotionImageUrl: formData.get("promotionImageUrl") || "",
+    promotionLongImageUrl: formData.get("promotionLongImageUrl") || "",
+    packageLength: formData.get("packageLength") || "",
+    packageWidth: formData.get("packageWidth") || "",
+    packageHeight: formData.get("packageHeight") || "",
+    dangerousGoods: formData.get("dangerousGoods") || "",
+    warrantyType: formData.get("warrantyType") || "",
+    warrantyDuration: formData.get("warrantyDuration") || "",
+    warrantyPolicy: formData.get("warrantyPolicy") || "",
+    returnPolicy: formData.get("returnPolicy") || "",
     status: "PENDING",
   });
   if (!parsed.success) {
@@ -614,6 +632,73 @@ function parseProductForm(formData: FormData): ParsedProduct {
     return { ok: false, errors: { compareAtPrice: ["আগের দাম দিন"] } };
   }
   return { ok: true, data: parsed.data };
+}
+
+// দারাজ স্টাইলের অতিরিক্ত ঐচ্ছিক ঘরগুলো — সব খালি হলেও null/ডিফল্ট থাকে
+function parseExtraProductFields(d: z.infer<typeof productSchema>) {
+  const highlights = String(d.highlights ?? "")
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 10);
+  const warrantyType = ["NONE", "BRAND", "SELLER"].includes(String(d.warrantyType))
+    ? String(d.warrantyType)
+    : null;
+  return {
+    highlights,
+    videoUrl: d.videoUrl ? d.videoUrl : null,
+    promotionImageUrl: d.promotionImageUrl ? d.promotionImageUrl : null,
+    promotionLongImageUrl: d.promotionLongImageUrl ? d.promotionLongImageUrl : null,
+    packageLength: typeof d.packageLength === "number" ? d.packageLength : null,
+    packageWidth: typeof d.packageWidth === "number" ? d.packageWidth : null,
+    packageHeight: typeof d.packageHeight === "number" ? d.packageHeight : null,
+    dangerousGoods: d.dangerousGoods === "true" || d.dangerousGoods === "1",
+    warrantyType,
+    warrantyDuration: warrantyType && warrantyType !== "NONE" ? d.warrantyDuration || null : null,
+    warrantyPolicy: d.warrantyPolicy ? d.warrantyPolicy : null,
+    returnPolicy: d.returnPolicy ? d.returnPolicy : null,
+  };
+}
+
+// ক্যাটাগরির DB-নির্ধারিত অ্যাট্রিবিউট (লুকানোসহ) — সেলার ফর্মের সার্ভার-যাচাইয়ের জন্য
+async function loadCategoryAttributesForForm(categoryId: string): Promise<AttributeData[]> {
+  const rows = await prisma.categoryAttribute?.findMany({
+    where: { categoryId },
+    include: { options: { orderBy: [{ sortOrder: "asc" }, { label: "asc" }] } },
+    orderBy: [{ sortOrder: "asc" }, { displayName: "asc" }],
+  });
+  if (!rows) return [];
+  return rows.map((a) => ({
+    id: a.id,
+    name: a.name,
+    displayName: a.displayName,
+    inputType: a.inputType,
+    isRequired: a.isRequired,
+    isFilterable: a.isFilterable,
+    isVisible: a.isVisible,
+    defaultValue: a.defaultValue,
+    validationConfig: a.validationConfig,
+    sortOrder: a.sortOrder,
+    options: a.options.map((o) => ({
+      id: o.id,
+      label: o.label,
+      value: o.value,
+      sortOrder: o.sortOrder,
+    })),
+  }));
+}
+
+// নতুন প্রোডাক্ট/ক্যাটাগরি পরিবর্তনে: চালু + লিফ (সন্তানবিহীন) ক্যাটাগরি বাধ্যতামূলক
+function validateCategoryForProduct(
+  category: { isActive?: boolean; _count?: { children?: number } } | null,
+  allowExistingInactive = false
+) {
+  if (!category) return "ক্যাটাগরি খুঁজে পাওয়া যায়নি";
+  if (!allowExistingInactive) {
+    if (category.isActive === false) return "এই ক্যাটাগরিটি এখন নিষ্ক্রিয় — অন্য ক্যাটাগরি নির্বাচন করুন";
+    if ((category._count?.children ?? 0) > 0) return "শেষ স্তরের (লিফ) ক্যাটাগরি নির্বাচন করুন";
+  }
+  return null;
 }
 
 async function uniqueProductSlug(title: string) {
@@ -636,9 +721,23 @@ export async function createSellerProduct(
   }
 
   const d = parsed.data;
-  const category = await prisma.category.findUnique({ where: { id: d.categoryId } });
-  if (!category) {
-    return { errors: { categoryId: ["ক্যাটাগরি খুঁজে পাওয়া যায়নি"] } };
+  const category = await prisma.category.findUnique({
+    where: { id: d.categoryId },
+    include: { _count: { select: { children: true } } },
+  });
+  const categoryError = validateCategoryForProduct(category);
+  if (categoryError) {
+    return { errors: { categoryId: [categoryError] } };
+  }
+
+  // DB-নિর্ধারিত দৃশ্যমান অ্যাট্রিবিউটের মান যাচাই
+  const categoryAttributes = await loadCategoryAttributesForForm(d.categoryId);
+  const parsedAttrs = parseAttributeValues(
+    categoryAttributes.filter((a) => a.isVisible !== false),
+    formData
+  );
+  if (!parsedAttrs.ok) {
+    return { errors: parsedAttrs.errors, message: "ফর্মে ভুল আছে" };
   }
 
   const slug = await uniqueProductSlug(d.title);
@@ -651,12 +750,17 @@ export async function createSellerProduct(
   const sizes = parseList(formData.get("sizes"));
   const optionImages = parseOptionImages(formData, { colors, sizes }, imageUrls);
 
+  const sku =
+    (typeof d.sku === "string" && d.sku.trim()) ||
+    `SKU-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
+
   await prisma.product.create({
     data: {
       title: d.title,
       slug,
       description: d.description,
       price: d.price,
+      sku,
       compareAtPrice: typeof d.compareAtPrice === "number" ? d.compareAtPrice : null,
       weight: typeof d.weight === "number" ? d.weight : null,
       status: "PENDING",
@@ -667,8 +771,20 @@ export async function createSellerProduct(
       colors,
       sizes,
       optionImages,
+      ...parseExtraProductFields(d),
       inventory: { create: { stock: d.stock } },
       images: { create: imageUrls.map((url, i) => ({ url, position: i })) },
+      ...(parsedAttrs.values.length > 0
+        ? {
+            attributeValues: {
+              create: parsedAttrs.values.map((v) => ({
+                attributeId: v.attributeId,
+                optionId: v.optionId,
+                value: v.value,
+              })),
+            },
+          }
+        : {}),
     },
   });
 
@@ -697,9 +813,23 @@ export async function updateSellerProduct(
   }
 
   const d = parsed.data;
-  const category = await prisma.category.findUnique({ where: { id: d.categoryId } });
-  if (!category) {
-    return { errors: { categoryId: ["ক্যাটাগরি খুঁজে পাওয়া যায়নি"] } };
+  const category = await prisma.category.findUnique({
+    where: { id: d.categoryId },
+    include: { _count: { select: { children: true } } },
+  });
+  // ক্যাটাগরি না বদলালে পুরোনো প্রোডাক্টের নিষ্ক্রিয়/প্যারেন্ট ক্যাটাগরি ছাড়
+  const categoryChanged = d.categoryId !== existing.categoryId;
+  const categoryError = validateCategoryForProduct(category, !categoryChanged);
+  if (categoryError) {
+    return { errors: { categoryId: [categoryError] } };
+  }
+
+  // DB-নির্ধারিত দৃশ্যমান অ্যাট্রিবিউটের মান যাচাই; লুকানো অ্যাট্রিবিউটের আগের মান অক্ষত থাকবে
+  const categoryAttributes = await loadCategoryAttributesForForm(d.categoryId);
+  const visibleAttributes = categoryAttributes.filter((a) => a.isVisible !== false);
+  const parsedAttrs = parseAttributeValues(visibleAttributes, formData);
+  if (!parsedAttrs.ok) {
+    return { errors: parsedAttrs.errors, message: "ফর্মে ভুল আছে" };
   }
 
   const slug = d.title === existing.title ? existing.slug : await uniqueProductSlug(d.title);
@@ -713,6 +843,9 @@ export async function updateSellerProduct(
   const optionImages = parseOptionImages(formData, { colors, sizes }, imageUrls);
 
   // এডিটের পর আবার অ্যাডমিন অনুমোদন লাগবে
+  const sku =
+    (typeof d.sku === "string" && d.sku.trim()) || existing.sku || `SKU-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
+
   await prisma.product.update({
     where: { id: productId },
     data: {
@@ -720,6 +853,7 @@ export async function updateSellerProduct(
       slug,
       description: d.description,
       price: d.price,
+      sku,
       compareAtPrice: typeof d.compareAtPrice === "number" ? d.compareAtPrice : null,
       weight: typeof d.weight === "number" ? d.weight : null,
       status: "PENDING",
@@ -727,8 +861,34 @@ export async function updateSellerProduct(
       colors,
       sizes,
       optionImages,
+      ...parseExtraProductFields(d),
     },
   });
+
+  // অ্যাট্রিবিউট মান: লুকানো অ্যাট্রিবিউটের পুরোনো মান রেখে বাকিগুলো নতুন করে লেখা হয়
+  if (prisma.productAttributeValue) {
+    const hiddenIds = new Set(
+      categoryAttributes.filter((a) => a.isVisible === false).map((a) => a.id)
+    );
+    const oldValues = await prisma.productAttributeValue.findMany({
+      where: { productId },
+      select: { attributeId: true, optionId: true, value: true },
+    });
+    const preserved = oldValues
+      .filter((row) => hiddenIds.has(row.attributeId))
+      .map((row) => ({
+        attributeId: row.attributeId,
+        optionId: row.optionId,
+        value: row.value,
+      }));
+    const rows = [...parsedAttrs.values, ...preserved];
+    await prisma.productAttributeValue.deleteMany({ where: { productId } });
+    if (rows.length > 0) {
+      await prisma.productAttributeValue.createMany({
+        data: rows.map((row) => ({ productId, ...row })),
+      });
+    }
+  }
 
   // বেস ইনভেন্টরি রো (variantId = null) — Prisma-র কম্পাউন্ড unique ইনপুট nullable
   // variantId সাপোর্ট করে না, তাই findFirst দিয়ে id ধরে আপডেট
@@ -913,4 +1073,306 @@ export async function requestWithdrawal(
 
   revalidatePath("/seller/earnings");
   return { message: "উইথড্র রিকোয়েস্ট জমা হয়েছে — অ্যাডমিন অনুমোদনের পর টাকা পাঠানো হবে" };
+}
+
+// ===== বাল্ক আপলোড — Excel থেকে একসাথে অনেক প্রোডাক্ট =====
+export type BulkUploadResult = {
+  created: number;
+  total: number;
+  errors: { row: number; message: string }[];
+  message?: string;
+};
+
+export async function bulkUploadSellerProducts(
+  _prevState: BulkUploadResult | null,
+  formData: FormData
+): Promise<BulkUploadResult> {
+  const { profile } = await requireSeller();
+
+  const file = formData.get("file") as File | null;
+  if (!file || file.size === 0) {
+    return { created: 0, total: 0, errors: [{ row: 0, message: "ফাইল দিন" }] };
+  }
+
+  const buf = Buffer.from(await file.arrayBuffer());
+  let workbook: XLSX.WorkBook;
+  try {
+    workbook = XLSX.read(buf, { type: "buffer" });
+  } catch {
+    return { created: 0, total: 0, errors: [{ row: 0, message: "ফাইল পড়া যায়নি — Excel/CSV দিন" }] };
+  }
+
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
+  if (!rows.length) {
+    return { created: 0, total: 0, errors: [{ row: 0, message: "ফাইলে কোনো ডাটা নেই" }] };
+  }
+
+  const categories = await prisma.category.findMany({
+    select: { id: true, name: true, slug: true },
+  });
+  const catByName = new Map(categories.map((c) => [c.name.toLowerCase(), c]));
+  const catBySlug = new Map(categories.map((c) => [c.slug.toLowerCase(), c]));
+
+  const errors: { row: number; message: string }[] = [];
+  let created = 0;
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const rowNum = i + 2;
+    const get = (key: string) => String(row[key] ?? "").trim();
+
+    const title = get("title");
+    const description = get("description");
+    const categoryRaw = get("category");
+    const priceStr = get("price");
+    const compareStr = get("compareAtPrice");
+    const stockStr = get("stock");
+    const skuRaw = get("sku");
+    const weightGStr = get("weightG");
+    const imagesRaw = get("imageUrls");
+    const colorsRaw = get("colors");
+    const sizesRaw = get("sizes");
+
+    // validate
+    const rowErrors: string[] = [];
+    if (title.length < 3) rowErrors.push("প্রোডাক্টের নাম দিন (কমপক্ষে ৩ অক্ষর)");
+    if (description.length < 10) rowErrors.push("বিবরণ দিন (কমপক্ষে ১০ অক্ষর)");
+    const price = Number(priceStr);
+    if (!Number.isFinite(price) || price <= 0) rowErrors.push("সঠিক দাম দিন");
+    const stock = Number(stockStr);
+    if (!Number.isInteger(stock) || stock < 0) rowErrors.push("স্টক পূর্ণ সংখ্যায় দিন");
+    const cat = categoryRaw
+      ? catByName.get(categoryRaw.toLowerCase()) ?? catBySlug.get(categoryRaw.toLowerCase())
+      : null;
+    if (!categoryRaw) rowErrors.push("ক্যাটাগরি দিন");
+    else if (!cat) rowErrors.push("ক্যাটাগরি খুঁজে পাওয়া যায়নি");
+    const imageUrls = imagesRaw
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (imageUrls.length === 0) rowErrors.push("অন্তত একটি ছবির লিংক দিন");
+    else if (imageUrls.some((u) => !/^(https?:\/\/|\/(?!\/))/i.test(u)))
+      rowErrors.push("ছবির লিংক সঠিক নয়");
+
+    if (rowErrors.length) {
+      errors.push({ row: rowNum, message: rowErrors.join("; ") });
+      continue;
+    }
+
+    const compareAtPrice = compareStr ? Number(compareStr) : null;
+    const weightKg = weightGStr ? Number(weightGStr) / 1000 : null;
+    const colors = colorsRaw
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const sizes = sizesRaw
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const sku = skuRaw || `SKU-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
+
+    try {
+      const slug = await (async () => {
+        let s = slugify(title);
+        if (await prisma.product.findUnique({ where: { slug: s } })) {
+          s = `${s}-${crypto.randomUUID().slice(0, 6)}`;
+        }
+        return s;
+      })();
+
+      await prisma.product.create({
+        data: {
+          title,
+          slug,
+          description,
+          price,
+          sku,
+          compareAtPrice: compareAtPrice && Number.isFinite(compareAtPrice) ? compareAtPrice : null,
+          weight: weightKg && Number.isFinite(weightKg) ? weightKg : null,
+          status: "PENDING",
+          isFlashSale: false,
+          flashSalePrice: null,
+          categoryId: cat!.id,
+          sellerId: profile.id,
+          colors,
+          sizes,
+          inventory: { create: { stock } },
+          images: { create: imageUrls.map((url, idx) => ({ url, position: idx })) },
+        },
+      });
+      created++;
+    } catch (e) {
+      errors.push({ row: rowNum, message: "সেভ করা যায়নি — " + (e instanceof Error ? e.message : "unknown") });
+    }
+  }
+
+  revalidatePath("/seller/products");
+  return {
+    created,
+    total: rows.length,
+    errors,
+    message:
+      errors.length === 0
+        ? `${created}টি প্রোডাক্ট জমা হয়েছে — অ্যাডমিন অনুমোদনের পর সাইটে দেখাবে`
+        : `${created}টি জমা হয়েছে, ${errors.length}টি লাইনে ভুল`,
+  };
+}
+
+
+export type BulkProductRow = {
+  row: number;
+  title: string;
+  category: string;
+  brand?: string;
+  mrp?: string;
+  price: string;
+  stock: string;
+  sku?: string;
+  weightG?: string;
+  description: string;
+  image1?: string;
+  image2?: string;
+  variant?: string;
+};
+
+export async function bulkCreateProducts(rows: BulkProductRow[]) {
+  const { profile } = await requireSeller();
+
+  const categories = await prisma.category.findMany({ select: { id: true, name: true, slug: true } });
+  const catByName = new Map(categories.map((c) => [c.name.toLowerCase(), c]));
+  const catBySlug = new Map(categories.map((c) => [c.slug.toLowerCase(), c]));
+
+  const existingSkus = new Set(
+    (await prisma.product.findMany({ where: { sellerId: profile.id }, select: { sku: true } }))
+      .map((p) => p.sku)
+      .filter(Boolean) as string[]
+  );
+  const seenSkus = new Set<string>();
+
+  const errors: { row: number; message: string }[] = [];
+  let created = 0;
+
+  for (const r of rows) {
+    const rowNum = r.row;
+    const title = (r.title || "").trim();
+    const description = (r.description || "").trim();
+    const categoryRaw = (r.category || "").trim();
+    const priceStr = (r.price || "").trim();
+    const mrpStr = (r.mrp || "").trim();
+    const stockStr = (r.stock || "").trim();
+    const skuRaw = (r.sku || "").trim();
+    const weightGStr = (r.weightG || "").trim();
+    const imageUrls = [r.image1, r.image2].map((s) => (s || "").trim()).filter(Boolean);
+
+    const rowErrors: string[] = [];
+    if (!title) rowErrors.push("Product Name খালি");
+    const price = Number(priceStr);
+    if (!Number.isFinite(price) || price <= 0) rowErrors.push("Selling Price 0 / খালি হইতে পারবো না");
+    const mrp = mrpStr ? Number(mrpStr) : null;
+    if (mrpStr && !Number.isFinite(mrp as number)) rowErrors.push("MRP সংখ্যায় দিন");
+    if (mrp !== null && price > (mrp as number)) rowErrors.push("বেচা দাম MRP এর থেকে বেশি হইতে পারবো না");
+    const stock = Number(stockStr);
+    if (!Number.isInteger(stock) || stock < 0) rowErrors.push("Stock মাইনাস / খালি হইতে পারবো না");
+    if (!categoryRaw) rowErrors.push("Category দিন");
+    const cat = categoryRaw ? catByName.get(categoryRaw.toLowerCase()) ?? catBySlug.get(categoryRaw.toLowerCase()) : null;
+    if (categoryRaw && !cat) rowErrors.push("Category সাইটে নাই");
+    if (!description) rowErrors.push("Description খালি");
+    if (weightGStr && !Number.isFinite(Number(weightGStr))) rowErrors.push("Weight সংখ্যায় দিন");
+
+    let sku = skuRaw;
+    if (sku) {
+      if (existingSkus.has(sku) || seenSkus.has(sku)) {
+        rowErrors.push("এই SKU আগেই আছে");
+      }
+    } else {
+      sku = "TB-" + Math.floor(100000 + Math.random() * 900000);
+    }
+
+    if (rowErrors.length) {
+      errors.push({ row: rowNum, message: rowErrors.join("; ") });
+      continue;
+    }
+
+    const weightKg = weightGStr ? Number(weightGStr) / 1000 : null;
+    const status = imageUrls.length === 0 ? "INACTIVE" : "PENDING";
+
+    try {
+      const slugBase = slugify(title);
+      let slug = slugBase;
+      if (await prisma.product.findUnique({ where: { slug } })) {
+        slug = slugBase + "-" + crypto.randomUUID().slice(0, 6);
+      }
+      await prisma.product.create({
+        data: {
+          title,
+          slug,
+          description,
+          price,
+          sku,
+          compareAtPrice: mrp !== null && Number.isFinite(mrp) ? mrp : null,
+          weight: weightKg && Number.isFinite(weightKg) ? weightKg : null,
+          status,
+          isFlashSale: false,
+          flashSalePrice: null,
+          categoryId: cat!.id,
+          sellerId: profile.id,
+          colors: [],
+          sizes: (r.variant || "").trim() ? [(r.variant || "").trim()] : [],
+          inventory: { create: { stock } },
+          images: { create: imageUrls.map((url, idx) => ({ url, position: idx })) },
+        },
+      });
+      created++;
+      if (sku) seenSkus.add(sku);
+    } catch (e) {
+      errors.push({ row: rowNum, message: "সেভ করা যায়নি — " + (e instanceof Error ? e.message : "unknown") });
+    }
+  }
+
+  revalidatePath("/seller/products");
+  return { created, total: rows.length, errors };
+}
+
+export async function bulkUpdateProducts(ids: string[], patch: { price?: number; stock?: number }) {
+  const { profile } = await requireSeller();
+  if (patch.price !== undefined && (!Number.isFinite(patch.price) || patch.price <= 0)) {
+    return { ok: false, error: "সঠিক দাম দিন" };
+  }
+  if (patch.stock !== undefined && (!Number.isInteger(patch.stock) || patch.stock < 0)) {
+    return { ok: false, error: "স্টক ০ বা তার বেশি পূর্ণ সংখ্যায় দিন" };
+  }
+  if (!ids.length) return { ok: false, error: "প্রোডাক্ট সিলেক্ট করুন" };
+  const products = await prisma.product.findMany({ where: { id: { in: ids }, sellerId: profile.id }, select: { id: true } });
+  const allowed = new Set(products.map((p) => p.id));
+  for (const id of ids) {
+    if (!allowed.has(id)) continue;
+    const data: any = {};
+    if (patch.price !== undefined) data.price = patch.price;
+    if (patch.stock !== undefined) {
+      const inv = await prisma.inventory.findFirst({ where: { productId: id } });
+      if (inv) await prisma.inventory.update({ where: { id: inv.id }, data: { stock: patch.stock } });
+      else await prisma.inventory.create({ data: { productId: id, stock: patch.stock } });
+    }
+    if (Object.keys(data).length) {
+      await prisma.product.update({ where: { id }, data });
+    }
+  }
+  revalidatePath("/seller/products");
+  return { ok: true };
+}
+
+export async function bulkApplyDiscount(ids: string[], percent: number) {
+  const { profile } = await requireSeller();
+  if (!Number.isFinite(percent) || percent <= 0 || percent >= 100) {
+    return { ok: false, error: "ছাড়ের শতাংশ ১ থেকে ৯৯ এর মধ্যে দিন" };
+  }
+  if (!ids.length) return { ok: false, error: "প্রোডাক্ট সিলেক্ট করুন" };
+  const products = await prisma.product.findMany({ where: { id: { in: ids }, sellerId: profile.id }, select: { id: true, price: true } });
+  for (const p of products) {
+    const newPrice = Math.round(Number(p.price) * (1 - percent / 100));
+    await prisma.product.update({ where: { id: p.id }, data: { price: newPrice } });
+  }
+  revalidatePath("/seller/products");
+  return { ok: true };
 }

@@ -61,7 +61,7 @@ export function LoginForm({
   return (
     <AuthShell>
       {registered && (
-        <p className="mb-5 rounded-2xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+        <p className="mb-5 rounded-2xl bg-success-soft px-4 py-3 text-sm text-success-hover">
           রেজিস্ট্রেশন সফল হয়েছে! এখন লগইন করুন।
         </p>
       )}

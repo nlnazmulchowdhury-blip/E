@@ -118,7 +118,7 @@ export default async function AdminProductsPage() {
           <header className="flex items-center justify-between gap-3 border-b bg-muted/40 px-4 py-2.5">
             <div className="flex items-center gap-2">
               <h2 className="text-sm font-semibold">অনুমোদনের অপেক্ষায়</h2>
-              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 tabular-nums">
+              <span className="rounded bg-primary px-1.5 py-0.5 text-[11px] font-semibold text-warning-hover tabular-nums">
                 {pending.length}
               </span>
             </div>

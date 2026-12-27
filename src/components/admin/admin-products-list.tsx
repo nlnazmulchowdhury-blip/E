@@ -50,16 +50,16 @@ const STATUS_LABELS: Record<ProductStatus, string> = {
 };
 
 const STATUS_DOT: Record<ProductStatus, string> = {
-  APPROVED: "bg-emerald-500",
-  PENDING: "bg-amber-500",
-  REJECTED: "bg-red-500",
-  INACTIVE: "bg-gray-400",
+  APPROVED: "bg-success",
+  PENDING: "bg-warning",
+  REJECTED: "bg-danger",
+  INACTIVE: "bg-secondary-soft",
 };
 
 const STATUS_TEXT: Record<ProductStatus, string> = {
-  APPROVED: "text-emerald-700",
-  PENDING: "text-amber-700",
-  REJECTED: "text-red-700",
+  APPROVED: "text-success-hover",
+  PENDING: "text-warning-hover",
+  REJECTED: "text-danger-hover",
   INACTIVE: "text-muted-foreground",
 };
 
@@ -78,8 +78,8 @@ const CELL_STATUS = "hidden w-24 shrink-0 sm:block";
 const CELL_MENU = "w-8 shrink-0";
 
 function stockColor(stock: number) {
-  if (stock <= 0) return "text-red-600";
-  if (stock < 10) return "text-amber-600";
+  if (stock <= 0) return "text-danger";
+  if (stock < 10) return "text-warning-hover";
   return "text-foreground";
 }
 

@@ -159,7 +159,7 @@ export function CouponForm({
       </div>
 
       {state.message && !state.errors && (
-        <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">
+        <p className="rounded-lg bg-success-soft p-3 text-sm text-success-hover">
           {state.message}{" "}
           <Link href="/admin/coupons" className="font-medium underline">
             কুপন লিস্টে যান

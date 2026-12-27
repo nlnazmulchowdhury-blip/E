@@ -383,7 +383,7 @@ export function ProductForm({
       </div>
 
       {state.message && !state.errors && (
-        <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">
+        <p className="rounded-lg bg-success-soft p-3 text-sm text-success-hover">
           {state.message}{" "}
           <Link href="/admin/products" className="font-medium underline">
             প্রোডাক্ট লিস্টে যান

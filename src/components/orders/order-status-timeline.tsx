@@ -20,14 +20,14 @@ export function OrderStatusTimeline({ status }: { status: string }) {
   }
   if (status === "RETURNED") {
     return (
-      <div className="flex items-center gap-3 rounded-lg bg-amber-500/10 p-4 text-sm font-medium text-amber-600">
+      <div className="flex items-center gap-3 rounded-lg bg-warning/10 p-4 text-sm font-medium text-warning-hover">
         <RotateCcw className="size-5" /> অর্ডারটি রিটার্ন করা হয়েছে
       </div>
     );
   }
   if (status === "REFUNDED") {
     return (
-      <div className="flex items-center gap-3 rounded-lg bg-emerald-500/10 p-4 text-sm font-medium text-emerald-600">
+      <div className="flex items-center gap-3 rounded-lg bg-success/10 p-4 text-sm font-medium text-success">
         <Undo2 className="size-5" /> টাকা ফেরত দেওয়া হয়েছে
       </div>
     );
@@ -44,13 +44,13 @@ export function OrderStatusTimeline({ status }: { status: string }) {
           <li key={step.key} className="flex gap-3">
             <div className="flex flex-col items-center">
               {done ? (
-                <CheckCircle2 className="size-6 text-emerald-500" />
+                <CheckCircle2 className="size-6 text-success" />
               ) : (
                 <Circle className="size-6 text-muted-foreground/40" />
               )}
               {!isLast && (
                 <span
-                  className={`w-px flex-1 ${done ? "bg-emerald-500" : "bg-muted"}`}
+                  className={`w-px flex-1 ${done ? "bg-success" : "bg-muted"}`}
                   style={{ minHeight: 16 }}
                 />
               )}
