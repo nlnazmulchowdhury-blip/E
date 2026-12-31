@@ -69,6 +69,10 @@ export function PreviewView({
         })),
         videoUrl: draft.videoUrl,
         description: draft.description,
+        highlights: (draft.highlights ?? "")
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter(Boolean),
         ratingAvg: 0,
         ratingCount: 0,
       }}

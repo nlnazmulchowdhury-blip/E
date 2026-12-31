@@ -9,4 +9,5 @@ export type PreviewDraft = {
   imageUrls: string[];
   videoUrl?: string;
   description: string;
+  highlights?: string;
 };

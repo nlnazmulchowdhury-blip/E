@@ -7,6 +7,7 @@ import {
   Clock3,
   Megaphone,
   ShoppingBag,
+  Truck,
   Wallet,
 } from "lucide-react";
 import { auth } from "@/auth";
@@ -19,6 +20,7 @@ import {
   getSellerCampaigns,
 } from "@/lib/seller-marketing";
 import { CampaignForm } from "@/components/seller/campaign-form";
+import { FreeDeliveryManager } from "@/components/seller/free-delivery-manager";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -70,7 +72,7 @@ export default async function SellerMarketingPage() {
   const [products, campaigns] = await Promise.all([
     prisma.product.findMany({
       where: { sellerId: profile.id, deletedAt: null },
-      select: { id: true, title: true },
+      select: { id: true, title: true, freeDelivery: true },
       orderBy: { createdAt: "desc" },
       take: 100,
     }),
@@ -111,6 +113,15 @@ export default async function SellerMarketingPage() {
             defaultEnd={defaultEnd}
           />
         </div>
+      </section>
+
+      <section>
+        <div className="mb-3 flex items-center gap-2">
+          <Truck className="size-5 text-primary" />
+          <h2 className="font-semibold">{t("freeDeliveryTitle")}</h2>
+        </div>
+        <p className="mb-3 text-sm text-muted-foreground">{t("freeDeliveryDesc")}</p>
+        <FreeDeliveryManager products={products} />
       </section>
 
       <section>

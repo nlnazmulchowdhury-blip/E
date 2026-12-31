@@ -343,8 +343,6 @@ model Product {
   // দারাজ স্টাইলের অতিরিক্ত তথ্য — সবই ঐচ্ছিক
   highlights      String[]  @default([])
   videoUrl        String?
-  promotionImageUrl String?
-  promotionLongImageUrl String?
   packageLength   Decimal?  @db.Decimal(8, 2)
   packageWidth    Decimal?  @db.Decimal(8, 2)
   packageHeight   Decimal?  @db.Decimal(8, 2)
@@ -353,6 +351,8 @@ model Product {
   warrantyDuration String?
   warrantyPolicy  String?
   returnPolicy    String?
+  // এই পণ্যের অর্ডারে ডেলিভারি চার্জ ফ্রি
+  freeDelivery    Boolean          @default(false)
   status          ProductStatus    @default(PENDING)
   isFlashSale     Boolean          @default(false)
   flashSalePrice  Decimal?         @db.Decimal(12, 2)

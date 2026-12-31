@@ -11,6 +11,7 @@ import { generateUniqueShopUsername, isValidShopUsername, normalizeShopUsername 
 import { slugify, formatBDT } from "@/lib/format";
 import { clearPaymentOtp, consumePaymentOtp, createPaymentOtp, PAYMENT_METHODS, readVerifiedHistory, removeSavedNumber, replaceSavedNumber, type PaymentMethod } from "@/lib/payment-otp";
 import { deleteCloudinaryImagesByUrl } from "@/lib/cloudinary";
+import { getSellerPanelConfig } from "@/lib/seller-panel";
 import { parseAttributeValues, type AttributeData } from "@/lib/attributes";
 import * as XLSX from "xlsx";
 
@@ -612,8 +613,6 @@ function parseProductForm(formData: FormData): ParsedProduct {
     imageUrls: formData.get("imageUrls"),
     highlights: formData.get("highlights") || "",
     videoUrl: formData.get("videoUrl") || "",
-    promotionImageUrl: formData.get("promotionImageUrl") || "",
-    promotionLongImageUrl: formData.get("promotionLongImageUrl") || "",
     packageLength: formData.get("packageLength") || "",
     packageWidth: formData.get("packageWidth") || "",
     packageHeight: formData.get("packageHeight") || "",
@@ -622,6 +621,7 @@ function parseProductForm(formData: FormData): ParsedProduct {
     warrantyDuration: formData.get("warrantyDuration") || "",
     warrantyPolicy: formData.get("warrantyPolicy") || "",
     returnPolicy: formData.get("returnPolicy") || "",
+    freeDelivery: formData.get("freeDelivery") || "",
     status: "PENDING",
   });
   if (!parsed.success) {
@@ -647,8 +647,6 @@ function parseExtraProductFields(d: z.infer<typeof productSchema>) {
   return {
     highlights,
     videoUrl: d.videoUrl ? d.videoUrl : null,
-    promotionImageUrl: d.promotionImageUrl ? d.promotionImageUrl : null,
-    promotionLongImageUrl: d.promotionLongImageUrl ? d.promotionLongImageUrl : null,
     packageLength: typeof d.packageLength === "number" ? d.packageLength : null,
     packageWidth: typeof d.packageWidth === "number" ? d.packageWidth : null,
     packageHeight: typeof d.packageHeight === "number" ? d.packageHeight : null,
@@ -657,6 +655,7 @@ function parseExtraProductFields(d: z.infer<typeof productSchema>) {
     warrantyDuration: warrantyType && warrantyType !== "NONE" ? d.warrantyDuration || null : null,
     warrantyPolicy: d.warrantyPolicy ? d.warrantyPolicy : null,
     returnPolicy: d.returnPolicy ? d.returnPolicy : null,
+    freeDelivery: d.freeDelivery === "true" || d.freeDelivery === "1",
   };
 }
 
@@ -754,6 +753,9 @@ export async function createSellerProduct(
     (typeof d.sku === "string" && d.sku.trim()) ||
     `SKU-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
 
+  // অ্যাডমিন অটো-অনুমোদন চালু রাখলে প্রোডাক্ট সরাসরি সাইটে দেখাবে
+  const panelConfig = await getSellerPanelConfig();
+
   await prisma.product.create({
     data: {
       title: d.title,
@@ -763,7 +765,7 @@ export async function createSellerProduct(
       sku,
       compareAtPrice: typeof d.compareAtPrice === "number" ? d.compareAtPrice : null,
       weight: typeof d.weight === "number" ? d.weight : null,
-      status: "PENDING",
+      status: panelConfig.autoApproveProducts ? "APPROVED" : "PENDING",
       isFlashSale: false,
       flashSalePrice: null,
       categoryId: d.categoryId,
@@ -789,7 +791,11 @@ export async function createSellerProduct(
   });
 
   revalidatePath("/seller/products");
-  return { message: "প্রোডাক্ট জমা হয়েছে — অ্যাডমিন অনুমোদনের পর সাইটে দেখাবে" };
+  return {
+    message: panelConfig.autoApproveProducts
+      ? "প্রোডাক্ট যোগ হয়েছে — সাইটে দেখাচ্ছে"
+      : "প্রোডাক্ট জমা হয়েছে — অ্যাডমিন অনুমোদনের পর সাইটে দেখাবে",
+  };
 }
 
 export async function updateSellerProduct(
@@ -842,7 +848,8 @@ export async function updateSellerProduct(
   const sizes = parseList(formData.get("sizes"));
   const optionImages = parseOptionImages(formData, { colors, sizes }, imageUrls);
 
-  // এডিটের পর আবার অ্যাডমিন অনুমোদন লাগবে
+  // এডিটের পর আবার অ্যাডমিন অনুমোদন লাগবে; অটো-অনুমোদন চালু থাকলে সরাসরি অনুমোদিত
+  const panelConfig = await getSellerPanelConfig();
   const sku =
     (typeof d.sku === "string" && d.sku.trim()) || existing.sku || `SKU-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
 
@@ -856,7 +863,7 @@ export async function updateSellerProduct(
       sku,
       compareAtPrice: typeof d.compareAtPrice === "number" ? d.compareAtPrice : null,
       weight: typeof d.weight === "number" ? d.weight : null,
-      status: "PENDING",
+      status: panelConfig.autoApproveProducts ? "APPROVED" : "PENDING",
       categoryId: d.categoryId,
       colors,
       sizes,
@@ -919,7 +926,11 @@ export async function updateSellerProduct(
 
   revalidatePath("/seller/products");
   revalidatePath(`/seller/products/${productId}/edit`);
-  return { message: "প্রোডাক্ট আপডেট হয়েছে — আবার অনুমোদনের অপেক্ষায়" };
+  return {
+    message: panelConfig.autoApproveProducts
+      ? "প্রোডাক্ট আপডেট হয়েছে"
+      : "প্রোডাক্ট আপডেট হয়েছে — আবার অনুমোদনের অপেক্ষায়",
+  };
 }
 
 export async function deleteSellerProduct(productId: string) {
@@ -1002,6 +1013,14 @@ export async function requestWithdrawal(
   }
 
   const { amount, method } = parsed.data;
+
+  // অ্যাডমিন নির্ধারিত সর্বনিম্ন উইথড্র সীমা
+  const panelConfig = await getSellerPanelConfig();
+  if (amount < panelConfig.minWithdrawal) {
+    return {
+      errors: { amount: [`সর্বনিম্ন ${formatBDT(panelConfig.minWithdrawal)} তুলতে পারবেন`] },
+    };
+  }
 
   if (method === "BANK" && (!profile.bankAccountNo || !profile.bankName)) {
     return {
@@ -1114,6 +1133,7 @@ export async function bulkUploadSellerProducts(
   const catByName = new Map(categories.map((c) => [c.name.toLowerCase(), c]));
   const catBySlug = new Map(categories.map((c) => [c.slug.toLowerCase(), c]));
 
+  const panelConfig = await getSellerPanelConfig();
   const errors: { row: number; message: string }[] = [];
   let created = 0;
 
@@ -1190,7 +1210,7 @@ export async function bulkUploadSellerProducts(
           sku,
           compareAtPrice: compareAtPrice && Number.isFinite(compareAtPrice) ? compareAtPrice : null,
           weight: weightKg && Number.isFinite(weightKg) ? weightKg : null,
-          status: "PENDING",
+          status: panelConfig.autoApproveProducts ? "APPROVED" : "PENDING",
           isFlashSale: false,
           flashSalePrice: null,
           categoryId: cat!.id,
@@ -1214,7 +1234,9 @@ export async function bulkUploadSellerProducts(
     errors,
     message:
       errors.length === 0
-        ? `${created}টি প্রোডাক্ট জমা হয়েছে — অ্যাডমিন অনুমোদনের পর সাইটে দেখাবে`
+        ? panelConfig.autoApproveProducts
+          ? `${created}টি প্রোডাক্ট যোগ হয়েছে — সাইটে দেখাচ্ছে`
+          : `${created}টি প্রোডাক্ট জমা হয়েছে — অ্যাডমিন অনুমোদনের পর সাইটে দেখাবে`
         : `${created}টি জমা হয়েছে, ${errors.length}টি লাইনে ভুল`,
   };
 }
@@ -1243,6 +1265,7 @@ export async function bulkCreateProducts(rows: BulkProductRow[]) {
   const catByName = new Map(categories.map((c) => [c.name.toLowerCase(), c]));
   const catBySlug = new Map(categories.map((c) => [c.slug.toLowerCase(), c]));
 
+  const panelConfig = await getSellerPanelConfig();
   const existingSkus = new Set(
     (await prisma.product.findMany({ where: { sellerId: profile.id }, select: { sku: true } }))
       .map((p) => p.sku)
@@ -1295,7 +1318,12 @@ export async function bulkCreateProducts(rows: BulkProductRow[]) {
     }
 
     const weightKg = weightGStr ? Number(weightGStr) / 1000 : null;
-    const status = imageUrls.length === 0 ? "INACTIVE" : "PENDING";
+    const status =
+      imageUrls.length === 0
+        ? "INACTIVE"
+        : panelConfig.autoApproveProducts
+          ? "APPROVED"
+          : "PENDING";
 
     try {
       const slugBase = slugify(title);

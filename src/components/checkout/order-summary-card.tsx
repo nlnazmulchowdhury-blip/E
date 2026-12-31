@@ -26,12 +26,14 @@ export function OrderSummaryCard({
   isDhaka: initialIsDhaka,
   totalWeight = 0,
   initialDistrict = "",
+  allFreeDelivery = false,
 }: {
   items: SummaryItem[];
   subtotal: number;
   isDhaka: boolean;
   totalWeight?: number;
   initialDistrict?: string;
+  allFreeDelivery?: boolean;
 }) {
   const t = useTranslations("Checkout");
   const [isDhaka, setIsDhaka] = useState(initialIsDhaka);
@@ -93,16 +95,18 @@ export function OrderSummaryCard({
   const fixedShipping =
     PRICING[method][isDhaka ? "inside" : "outside"];
   // ডেলিভারি চার্জ আগের মত (RedX বা ফিক্সড)
-  const shipping =
-    redxCharge != null
+  const shipping = allFreeDelivery
+    ? 0
+    : redxCharge != null
       ? method === "EXPRESS"
         ? redxCharge + 80
         : redxCharge
       : fixedShipping;
-  const weightAware = redxCharge != null && !redxFlat;
+  const weightAware = !allFreeDelivery && redxCharge != null && !redxFlat;
   // নিচে দেখানোর জন্য ওজন-ভিত্তিক হিসাব
-  const weightCharge =
-    totalWeight > 0 ? totalWeight * (isDhaka ? 15 : 30) : 0;
+  const weightCharge = allFreeDelivery
+    ? 0
+    : totalWeight > 0 ? totalWeight * (isDhaka ? 15 : 30) : 0;
 
   return (
     <Card className="sticky top-32">
@@ -179,8 +183,12 @@ export function OrderSummaryCard({
         </div>
         <div className="flex justify-between text-sm">
           <span className="text-muted-foreground">{t("deliveryCharge")}</span>
-          <span className="font-medium">
-            {loading ? t("calculating") : formatBDT(shipping)}
+          <span className={allFreeDelivery ? "font-medium text-success-hover" : "font-medium"}>
+            {allFreeDelivery
+              ? t("freeDeliveryLabel")
+              : loading
+                ? t("calculating")
+                : formatBDT(shipping)}
           </span>
         </div>
         {!weightAware && totalWeight > 0 && (

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 
 // এডিট পেজ থেকে ডিলিট — সফট ডিলিট শেষে লিস্ট পেজে ফিরে যায়,
@@ -9,14 +10,16 @@ import { Button } from "@/components/ui/button";
 export default function DeleteProductButton({
   action,
   redirectTo,
-  confirmMessage = "এই প্রোডাক্টটি ডিলিট করবেন? পুরোনো অর্ডারের রেকর্ড অক্ষত থাকবে, শুধু সাইট থেকে লুকিয়ে যাবে।",
+  confirmMessage,
 }: {
   action: () => Promise<void>;
   redirectTo: string;
   confirmMessage?: string;
 }) {
+  const t = useTranslations("SellerProducts");
   const router = useRouter();
   const [pending, setPending] = useState(false);
+  const confirmText = confirmMessage ?? t("deleteConfirm");
 
   return (
     <form
@@ -30,11 +33,11 @@ export default function DeleteProductButton({
         }
       }}
       onSubmit={(e) => {
-        if (!window.confirm(confirmMessage)) e.preventDefault();
+        if (!window.confirm(confirmText)) e.preventDefault();
       }}
     >
       <Button type="submit" variant="destructive" size="sm" disabled={pending}>
-        {pending ? "ডিলিট হচ্ছে..." : "প্রোডাক্ট ডিলিট করুন"}
+        {pending ? t("deletingProduct") : t("deleteProduct")}
       </Button>
     </form>
   );

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Eye, EyeOff, Plus } from "lucide-react";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { resolveSellerProfile } from "@/lib/seller-context";
 import { deleteSellerProduct, toggleSellerProductVisibility } from "@/lib/actions/seller";
@@ -43,6 +43,7 @@ export default async function SellerProductsPage({
   if (!session?.user) redirect("/login");
 
   const t = await getTranslations("SellerProducts");
+  const locale = (await getLocale()) === "en" ? "en" : "bn";
   const tStatus = await getTranslations("ProductStatus");
 
   const profile = await resolveSellerProfile(session);
@@ -186,17 +187,20 @@ export default async function SellerProductsPage({
                   </TableCell>
                   <TableCell>
                     {(() => {
-                      const q = listingQuality({
-                        title: p.title,
-                        description: p.description,
-                        price: p.price,
-                        compareAtPrice: p.compareAtPrice,
-                        weight: p.weight,
-                        sku: p.sku,
-                        colors: p.colors,
-                        sizes: p.sizes,
-                        images: p.images,
-                      });
+                      const q = listingQuality(
+                        {
+                          title: p.title,
+                          description: p.description,
+                          price: p.price,
+                          compareAtPrice: p.compareAtPrice,
+                          weight: p.weight,
+                          sku: p.sku,
+                          colors: p.colors,
+                          sizes: p.sizes,
+                          images: p.images,
+                        },
+                        locale
+                      );
                       const color =
                         q.score >= 90 ? "text-success" : q.score >= 60 ? "text-warning-hover" : "text-danger";
                       return (

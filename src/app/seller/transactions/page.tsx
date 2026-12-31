@@ -5,6 +5,14 @@ import { prisma } from "@/lib/prisma";
 import { resolveSellerProfile } from "@/lib/seller-context";
 import { formatBDT, formatDate, dateLocaleFor } from "@/lib/format";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  ReceiptText,
+  TrendingDown,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
 import { cn } from "cn";
 
 export const dynamic = "force-dynamic";
@@ -136,12 +144,55 @@ export default async function SellerTransactionsPage({
     })),
   ].sort((a, b) => b.date.getTime() - a.date.getTime());
 
+  const totalIn = transactions.filter((item) => item.credit).reduce((sum, item) => sum + item.amount, 0);
+  const totalOut = transactions.filter((item) => !item.credit).reduce((sum, item) => sum + item.amount, 0);
+  const net = totalIn - totalOut;
+
+  const kpis = [
+    {
+      label: t("totalIncome"),
+      value: money(totalIn),
+      icon: TrendingUp,
+      iconTone: "bg-success-soft text-success-hover",
+      valueTone: "text-success-hover",
+    },
+    {
+      label: t("totalWithdrawn"),
+      value: money(totalOut),
+      icon: TrendingDown,
+      iconTone: "bg-danger-soft text-danger",
+      valueTone: "text-danger",
+    },
+    {
+      label: t("netAmount"),
+      value: money(net),
+      icon: Wallet,
+      iconTone: "bg-primary-soft text-primary-hover",
+      valueTone: net < 0 ? "text-danger" : "text-foreground",
+    },
+    {
+      label: t("totalTransactions"),
+      value: t("transactionCount", { count: transactions.length }),
+      icon: ReceiptText,
+      iconTone: "bg-muted text-muted-foreground",
+      valueTone: "text-foreground",
+    },
+  ];
+
+  const statusTone = (key: string) =>
+    key === "PAID"
+      ? "bg-success-soft text-success-hover"
+      : key === "REJECTED"
+        ? "bg-danger-soft text-danger"
+        : "bg-primary-soft text-foreground";
+
+  const statusLabel = (key: string) => (tWd.has(key) ? tWd(key) : key);
+
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-6">
+      {/* হেডার */}
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <h1 className="text-xl font-bold leading-tight sm:text-2xl">
-          {t("recentTransactions")}
-        </h1>
+        <h1 className="text-xl font-bold leading-tight sm:text-2xl">{t("recentTransactions")}</h1>
         <div className="min-w-0 max-w-full">
           <DateRangePicker
             from={fromValue}
@@ -153,22 +204,78 @@ export default async function SellerTransactionsPage({
         </div>
       </div>
 
-      <section className="rounded-2xl border bg-card">
+      {/* সারসংক্ষেপ */}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {kpis.map((item) => {
+          const Icon = item.icon;
+          return (
+            <div key={item.label} className="rounded-2xl border bg-card p-4 shadow-sm">
+              <div className="flex items-start gap-3">
+                <span
+                  className={cn(
+                    "flex size-10 shrink-0 items-center justify-center rounded-xl",
+                    item.iconTone
+                  )}
+                >
+                  <Icon className="size-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-medium text-muted-foreground">{item.label}</p>
+                  <p
+                    className={cn(
+                      "mt-1 whitespace-nowrap text-xl font-bold leading-tight tracking-tight tabular-nums sm:text-2xl",
+                      item.valueTone
+                    )}
+                  >
+                    {item.value}
+                  </p>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* লেনদেনের তালিকা */}
+      <section className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+        <div className="flex items-center justify-between gap-3 border-b px-5 py-3.5">
+          <h2 className="text-sm font-semibold sm:text-base">{t("allTransactions")}</h2>
+          <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
+            {transactions.length}
+          </span>
+        </div>
         {transactions.length === 0 ? (
-          <p className="px-4 py-6 text-sm text-muted-foreground sm:px-5">
+          <div className="flex flex-col items-center justify-center gap-2 px-5 py-12 text-center text-sm text-muted-foreground">
+            <ReceiptText className="size-10 opacity-40" />
             {fromValue ? t("noTransactionsRange") : t("noTransactions")}
-          </p>
+          </div>
         ) : (
           <>
             {/* ফোনে কার্ড আকারে */}
             <ul className="divide-y md:hidden">
               {transactions.map((item) => (
-                <li key={item.id} className="flex items-start justify-between gap-3 px-4 py-3">
-                  <div className="min-w-0">
-                    <p className="wrap-anywhere text-sm font-medium">{item.title}</p>
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      {item.meta} · {formatDate(item.date, dateLocale)}
-                    </p>
+                <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span
+                      className={cn(
+                        "flex size-9 shrink-0 items-center justify-center rounded-full",
+                        item.credit
+                          ? "bg-success-soft text-success-hover"
+                          : "bg-primary-soft text-primary-hover"
+                      )}
+                    >
+                      {item.credit ? (
+                        <ArrowDownLeft className="size-4" />
+                      ) : (
+                        <ArrowUpRight className="size-4" />
+                      )}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="wrap-anywhere text-sm font-medium">{item.title}</p>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        {item.meta} · {formatDate(item.date, dateLocale)}
+                      </p>
+                    </div>
                   </div>
                   <div className="shrink-0 text-right">
                     <p
@@ -182,15 +289,11 @@ export default async function SellerTransactionsPage({
                     </p>
                     <span
                       className={cn(
-                        "mt-1 inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium",
-                        item.statusKey === "PAID"
-                          ? "bg-success-soft text-success-hover"
-                          : item.statusKey === "REJECTED"
-                            ? "bg-danger-soft text-danger"
-                            : "bg-primary text-warning-hover"
+                        "mt-1 inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium",
+                        statusTone(item.statusKey)
                       )}
                     >
-                      {tWd.has(item.statusKey) ? tWd(item.statusKey) : item.statusKey}
+                      {statusLabel(item.statusKey)}
                     </span>
                   </div>
                 </li>
@@ -202,21 +305,39 @@ export default async function SellerTransactionsPage({
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                    <th className="px-5 py-2 font-medium">{t("colDate")}</th>
-                    <th className="px-3 py-2 font-medium">{t("colDetail")}</th>
-                    <th className="px-3 py-2 text-right font-medium">{t("colAmount")}</th>
-                    <th className="px-5 py-2 text-right font-medium">{t("colStatus")}</th>
+                    <th className="px-5 py-2.5 font-medium">{t("colDate")}</th>
+                    <th className="px-3 py-2.5 font-medium">{t("colDetail")}</th>
+                    <th className="px-3 py-2.5 text-right font-medium">{t("colAmount")}</th>
+                    <th className="px-5 py-2.5 text-right font-medium">{t("colStatus")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
                   {transactions.map((item) => (
-                    <tr key={item.id}>
+                    <tr key={item.id} className="transition-colors hover:bg-muted/30">
                       <td className="whitespace-nowrap px-5 py-3 text-xs text-muted-foreground">
                         {formatDate(item.date, dateLocale)}
                       </td>
                       <td className="px-3 py-3">
-                        <p className="wrap-anywhere font-medium">{item.title}</p>
-                        <p className="text-[11px] text-muted-foreground">{item.meta}</p>
+                        <div className="flex items-center gap-3">
+                          <span
+                            className={cn(
+                              "flex size-9 shrink-0 items-center justify-center rounded-full",
+                              item.credit
+                                ? "bg-success-soft text-success-hover"
+                                : "bg-primary-soft text-primary-hover"
+                            )}
+                          >
+                            {item.credit ? (
+                              <ArrowDownLeft className="size-4" />
+                            ) : (
+                              <ArrowUpRight className="size-4" />
+                            )}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="wrap-anywhere font-medium">{item.title}</p>
+                            <p className="text-[11px] text-muted-foreground">{item.meta}</p>
+                          </div>
+                        </div>
                       </td>
                       <td
                         className={cn(
@@ -231,14 +352,10 @@ export default async function SellerTransactionsPage({
                         <span
                           className={cn(
                             "inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium",
-                            item.statusKey === "PAID"
-                              ? "bg-success-soft text-success-hover"
-                              : item.statusKey === "REJECTED"
-                                ? "bg-danger-soft text-danger"
-                                : "bg-primary text-warning-hover"
+                            statusTone(item.statusKey)
                           )}
                         >
-                          {tWd.has(item.statusKey) ? tWd(item.statusKey) : item.statusKey}
+                          {statusLabel(item.statusKey)}
                         </span>
                       </td>
                     </tr>

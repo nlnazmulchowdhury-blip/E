@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, Check, Circle, Lightbulb } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 
 export type ContentScoreInput = {
@@ -47,118 +48,117 @@ function scrollToField(id: string) {
   });
 }
 
-export function buildContentScore(v: ContentScoreInput): {
-  sections: ScoreSection[];
-  done: number;
-  total: number;
-  percent: number;
-  label: string;
-} {
+export function ContentScore({ input }: { input: ContentScoreInput }) {
+  const t = useTranslations("SellerContentScore");
+
   const sections: ScoreSection[] = [
     {
-      title: "প্রাথমিক তথ্য",
+      title: t("secBasic"),
       items: [
         {
-          label: "প্রোডাক্টের নাম দিন",
-          done: v.title.trim().length >= 3,
-          tip: "ব্র্যান্ড ও মডেলসহ পরিষ্কার নাম লিখুন — সার্চে সহজে পাওয়া যাবে",
+          label: t("itemTitle"),
+          done: input.title.trim().length >= 3,
+          tip: t("tipTitle"),
           target: "title",
         },
         {
-          label: "ক্যাটাগরি নির্বাচন করুন",
-          done: !!v.categoryId,
-          tip: "সঠিক ক্যাটাগরি দিলে কাস্টমার সহজে খুঁজে পাবে",
+          label: t("itemCategory"),
+          done: !!input.categoryId,
+          tip: t("tipCategory"),
           target: "categoryId",
         },
         {
-          label: "কমপক্ষে ৩টি ছবি দিন",
+          label: t("itemImages"),
           target: "product-images",
-          done: v.imageCount >= 3,
+          done: input.imageCount >= 3,
           tip:
-            v.imageCount > 0
-              ? `আরও ${Math.max(0, 3 - v.imageCount)}টি ছবি দিন`
-              : "প্রোডাক্টের ছবি দিন",
+            input.imageCount > 0
+              ? t("tipImagesMore", { count: Math.max(0, 3 - input.imageCount) })
+              : t("tipImagesNone"),
         },
       ],
     },
     {
-      title: "প্রোডাক্ট স্পেসিফিকেশন",
+      title: t("secSpecs"),
       items: [
-        v.attrTotal > 0
+        input.attrTotal > 0
           ? {
-              label: v.attrFilled >= v.attrTotal ? "সব তথ্য পূরণ হয়েছে" : `${v.attrFilled}/${v.attrTotal} তথ্য পূরণ করুন`,
-              done: v.attrFilled >= v.attrTotal,
-              tip: "যত বেশি তথ্য দেবেন, কাস্টমার তত আস্থা পাবে",
+              label:
+                input.attrFilled >= input.attrTotal
+                  ? t("itemAttrDone")
+                  : t("itemAttrFill", { filled: input.attrFilled, total: input.attrTotal }),
+              done: input.attrFilled >= input.attrTotal,
+              tip: t("tipAttr"),
               target: "product-attributes",
             }
           : {
-              label: "এই ক্যাটাগরিতে তথ্য নেই",
+              label: t("itemAttrNone"),
               done: true,
             },
       ],
     },
     {
-      title: "দাম, স্টক ও ভ্যারিয়েন্ট",
+      title: t("secPrice"),
       items: [
         {
-          label: "দাম দিন",
-          done: Number(v.price) > 0,
-          tip: "সঠিক দাম দিলে অর্ডার বাড়ে",
+          label: t("itemPrice"),
+          done: Number(input.price) > 0,
+          tip: t("tipPrice"),
           target: "price",
         },
         {
-          label: "আগের দাম দিন",
-          done: Number(v.compareAtPrice) > 0,
-          tip: "আগের দাম দিন — কাস্টমার ছাড় দেখবে",
+          label: t("itemCompare"),
+          done: Number(input.compareAtPrice) > 0,
+          tip: t("tipCompare"),
           target: "compareAtPrice",
         },
         {
-          label: "স্টক দিন",
-          done: hasText(v.stock) && Number(v.stock) > 0,
-          tip: "হাতে থাকা পরিমাণ লিখুন",
+          label: t("itemStock"),
+          done: hasText(input.stock) && Number(input.stock) > 0,
+          tip: t("tipStock"),
           target: "stock",
         },
       ],
     },
     {
-      title: "প্রোডাক্ট বিবরণ",
+      title: t("secDescription"),
       items: [
         {
-          label: "কমপক্ষে ১০ অক্ষরের বিবরণ",
-          done: v.description.trim().length >= 10,
-          tip: "কমপক্ষে ১০ অক্ষরে প্রোডাক্টের বিবরণ লিখুন",
+          label: t("itemDescription"),
+          done: input.description.trim().length >= 10,
+          tip: t("tipDescription"),
           target: "description",
         },
         {
-          label: "হাইলাইটস দিন",
-          done: hasText(v.highlights),
-          tip: "৩–৫টি মূল সুবিধা সংক্ষেপে লিখুন",
+          label: t("itemHighlights"),
+          done: hasText(input.highlights),
+          tip: t("tipHighlights"),
           target: "highlights",
         },
       ],
     },
     {
-      title: "শিপিং ও ওয়ারেন্টি",
+      title: t("secShipping"),
       items: [
         {
-          label: "প্যাকেজের ওজন দিন",
-          done: Number(v.weight) > 0,
-          tip: "সঠিক ওজন দিলে কুরিয়ার চার্জ ঠিক থাকে",
+          label: t("itemWeight"),
+          done: Number(input.weight) > 0,
+          tip: t("tipWeight"),
           target: "weight",
         },
         {
-          label: "প্যাকেজের মাপ দিন",
+          label: t("itemDimensions"),
           done:
-            Number(v.packageLength) > 0 &&
-            Number(v.packageWidth) > 0 &&
-            Number(v.packageHeight) > 0,
-          tip: "প্যাকেজের দৈর্ঘ্য, প্রস্থ ও উচ্চতা দিন",
+            Number(input.packageLength) > 0 &&
+            Number(input.packageWidth) > 0 &&
+            Number(input.packageHeight) > 0,
+          tip: t("tipDimensions"),
           target: "packageLength",
         },
         {
-          label: "ওয়ারেন্টির তথ্য দিন",
-          done: !!v.warrantyType,
-          tip: "ওয়ারেন্টি না থাকলে 'নেই' বেছে নিন",
+          label: t("itemWarranty"),
+          done: !!input.warrantyType,
+          tip: t("tipWarranty"),
           target: "warrantyType",
         },
       ],
@@ -174,12 +174,8 @@ export function buildContentScore(v: ContentScoreInput): {
     }
   }
   const percent = total > 0 ? Math.round((done / total) * 100) : 0;
-  const label = percent >= 75 ? "চমৎকার" : percent >= 45 ? "ভালো" : "দুর্বল";
-  return { sections, done, total, percent, label };
-}
+  const label = percent >= 75 ? t("excellent") : percent >= 45 ? t("good") : t("weak");
 
-export function ContentScore({ input }: { input: ContentScoreInput }) {
-  const { sections, percent, label } = buildContentScore(input);
   const firstOpen = sections
     .flatMap((s) => s.items)
     .find((item) => !item.done && item.tip);
@@ -191,13 +187,13 @@ export function ContentScore({ input }: { input: ContentScoreInput }) {
         : { text: "text-danger-hover", bar: "bg-danger" };
 
   return (
-    <aside className="space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:self-start lg:overflow-y-auto lg:pr-1 lg:[scrollbar-width:thin]">
+    <aside className="space-y-4">
       <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
         {/* উপরে স্কোর ও প্রগ্রেস বার */}
         <div className="space-y-3 p-4">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold">কনটেন্ট স্কোর</h2>
+              <h2 className="text-sm font-semibold">{t("title")}</h2>
             </div>
             <span
               className={cn(
@@ -214,7 +210,7 @@ export function ContentScore({ input }: { input: ContentScoreInput }) {
             aria-valuenow={percent}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-label="কনটেন্ট স্কোর"
+            aria-label={t("title")}
           >
             <div
               className={cn("h-full rounded-full transition-all duration-300", tone.bar)}
@@ -300,13 +296,13 @@ export function ContentScore({ input }: { input: ContentScoreInput }) {
           <span className="flex size-6 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
             <Lightbulb className="size-3.5" strokeWidth={1.8} />
           </span>
-          <h2 className="text-sm font-semibold">পরামর্শ</h2>
+          <h2 className="text-sm font-semibold">{t("tips")}</h2>
         </div>
         {firstOpen ? (
           <div className="space-y-3 p-4">
             <div className="space-y-1">
               <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                পরের ধাপ
+                {t("nextStep")}
               </p>
               <p className="text-sm font-semibold leading-5 text-foreground">{firstOpen.label}</p>
               <p className="text-xs leading-5 text-muted-foreground">{firstOpen.tip}</p>
@@ -317,7 +313,7 @@ export function ContentScore({ input }: { input: ContentScoreInput }) {
                 onClick={() => scrollToField(firstOpen.target as string)}
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-3 text-xs font-semibold text-primary-foreground transition-colors hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
-                ঘরে যান
+                {t("goToField")}
                 <ArrowRight className="size-3.5" strokeWidth={1.8} />
               </button>
             )}
@@ -327,9 +323,7 @@ export function ContentScore({ input }: { input: ContentScoreInput }) {
             <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-full bg-success-soft">
               <Check className="size-3 text-success-hover" strokeWidth={2} />
             </span>
-            <p className="text-xs leading-5 text-muted-foreground">
-              চমৎকার! সব তথ্য দেওয়া হয়েছে — এখন প্রোডাক্ট জমা দিতে পারেন।
-            </p>
+            <p className="text-xs leading-5 text-muted-foreground">{t("allDone")}</p>
           </div>
         )}
       </div>

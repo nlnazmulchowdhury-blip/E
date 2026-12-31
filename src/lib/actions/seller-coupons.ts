@@ -6,7 +6,12 @@ import { Prisma } from "@prisma/client";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { resolveSellerProfile } from "@/lib/seller-context";
-import type { SellerCouponType, StoredSellerCoupon } from "@/lib/coupons";
+import {
+  isPromoTool,
+  type PromoTool,
+  type SellerCouponType,
+  type StoredSellerCoupon,
+} from "@/lib/coupons";
 import { sellerCouponSettingKey } from "@/lib/seller-coupons";
 
 export type SellerCouponState = {
@@ -41,36 +46,93 @@ function optionalNumber(value: FormDataEntryValue | null) {
   return Number.isFinite(parsed) ? parsed : NaN;
 }
 
+const TOOL_TYPE: Record<PromoTool, SellerCouponType | null> = {
+  REGULAR_VOUCHER: null,
+  OTHER_VOUCHER: null,
+  FREE_SHIPPING: "FREE_SHIPPING",
+  FLEXI_COMBO: "COMBO",
+  EARLY_BIRD: "EARLY_BIRD",
+  COINS: "COINS",
+};
+
+const TOOL_CODE_PREFIX: Record<PromoTool, string> = {
+  REGULAR_VOUCHER: "VCH",
+  OTHER_VOUCHER: "VCH",
+  FREE_SHIPPING: "FS",
+  FLEXI_COMBO: "COMBO",
+  EARLY_BIRD: "EB",
+  COINS: "COIN",
+};
+
+function autoCode(tool: PromoTool) {
+  const random = Math.random().toString(36).slice(2, 8).toUpperCase();
+  return `${TOOL_CODE_PREFIX[tool]}-${random}`;
+}
+
 export async function createSellerCoupon(
   _prevState: SellerCouponState,
   formData: FormData
 ): Promise<SellerCouponState> {
   const profile = await requireSeller();
 
-  const code = String(formData.get("code") ?? "")
-    .trim()
-    .toUpperCase()
-    .replace(/\s+/g, "");
-  if (!/^[A-Z0-9_-]{3,32}$/.test(code)) {
-    return {
-      errors: {
-        code: ["কোড ৩–৩২ অক্ষরের হতে হবে; শুধু A-Z, 0-9, - এবং _ ব্যবহার করুন"],
-      },
-    };
+  const productIdRaw = String(formData.get("productId") ?? "").trim();
+  const productId = productIdRaw || null;
+
+  const toolRaw = String(formData.get("tool") ?? "REGULAR_VOUCHER");
+  const tool: PromoTool = isPromoTool(toolRaw) ? toolRaw : "REGULAR_VOUCHER";
+  const isVoucher = tool === "REGULAR_VOUCHER" || tool === "OTHER_VOUCHER";
+
+  // ভাউচারে কোড লাগবে; অন্য টুলে কোড নিজে তৈরি হবে
+  let code = "";
+  if (isVoucher) {
+    code = String(formData.get("code") ?? "")
+      .trim()
+      .toUpperCase()
+      .replace(/\s+/g, "");
+    if (!/^[A-Z0-9_-]{3,32}$/.test(code)) {
+      return {
+        errors: {
+          code: ["কোড ৩–৩২ অক্ষরের হতে হবে; শুধু A-Z, 0-9, - এবং _ ব্যবহার করুন"],
+        },
+      };
+    }
+  } else {
+    code = autoCode(tool);
   }
 
-  const typeRaw = String(formData.get("type") ?? "");
-  if (typeRaw !== "PERCENT" && typeRaw !== "FIXED") {
-    return { errors: { type: ["ডিসকাউন্টের ধরন নির্বাচন করুন"] } };
+  // ধরন ঠিক করা
+  let type: SellerCouponType;
+  if (isVoucher) {
+    const typeRaw = String(formData.get("type") ?? "");
+    if (typeRaw !== "PERCENT" && typeRaw !== "FIXED") {
+      return { errors: { type: ["ডিসকাউন্টের ধরন নির্বাচন করুন"] } };
+    }
+    type = typeRaw;
+  } else {
+    type = TOOL_TYPE[tool] as SellerCouponType;
   }
-  const type = typeRaw as SellerCouponType;
 
-  const value = Number(String(formData.get("value") ?? "").trim());
-  if (!Number.isFinite(value) || value <= 0) {
-    return { errors: { value: ["সঠিক ডিসকাউন্ট মান দিন"] } };
+  // মান যাচাই
+  let value = 0;
+  if (type !== "FREE_SHIPPING") {
+    value = Number(String(formData.get("value") ?? "").trim());
+    if (!Number.isFinite(value) || value <= 0) {
+      return { errors: { value: ["সঠিক ডিসকাউন্ট মান দিন"] } };
+    }
+    const maxValue = type === "FIXED" ? Number.MAX_SAFE_INTEGER : 100;
+    if (value > maxValue) {
+      return { errors: { value: ["শতাংশ ছাড় ১০০-এর বেশি হতে পারে না"] } };
+    }
   }
-  if (type === "PERCENT" && value > 100) {
-    return { errors: { value: ["শতাংশ ছাড় ১০০-এর বেশি হতে পারে না"] } };
+
+  // ফ্লেক্সি কম্বো: কতটি কিনলে ছাড়
+  let buyQuantity: number | null = null;
+  if (type === "COMBO") {
+    const qty = optionalNumber(formData.get("buyQuantity"));
+    if (qty == null || Number.isNaN(qty) || !Number.isInteger(qty) || qty < 2) {
+      return { errors: { buyQuantity: ["কমপক্ষে ২টি পণ্য দিন (পূর্ণ সংখ্যা)"] } };
+    }
+    buyQuantity = qty;
   }
 
   const minOrderAmount = optionalNumber(formData.get("minOrderAmount"));
@@ -78,9 +140,12 @@ export async function createSellerCoupon(
     return { errors: { minOrderAmount: ["সঠিক সর্বনিম্ন অর্ডার মান দিন"] } };
   }
 
-  const maxDiscount = optionalNumber(formData.get("maxDiscount"));
-  if (Number.isNaN(maxDiscount) || (maxDiscount != null && maxDiscount <= 0)) {
-    return { errors: { maxDiscount: ["সঠিক সর্বোচ্চ ছাড়ের মান দিন"] } };
+  let maxDiscount: number | null = null;
+  if (type === "PERCENT") {
+    maxDiscount = optionalNumber(formData.get("maxDiscount"));
+    if (Number.isNaN(maxDiscount) || (maxDiscount != null && maxDiscount <= 0)) {
+      return { errors: { maxDiscount: ["সঠিক সর্বোচ্চ ছাড়ের মান দিন"] } };
+    }
   }
 
   const usageLimit = optionalNumber(formData.get("usageLimit"));
@@ -99,10 +164,23 @@ export async function createSellerCoupon(
     return { errors: { endsAt: ["মেয়াদ শেষের সময় শুরুর সময়ের পরে হতে হবে"] } };
   }
 
+  // নির্দিষ্ট প্রোডাক্টে ছাড় দিতে চাইলে প্রোডাক্টটি সেলারের নিজের হতে হবে
+  let productTitle: string | null = null;
+  if (productId) {
+    const product = await prisma.product.findFirst({
+      where: { id: productId, sellerId: profile.id, deletedAt: null },
+      select: { id: true, title: true },
+    });
+    if (!product) {
+      return { errors: { productId: ["প্রোডাক্টটি পাওয়া যায়নি বা আপনার নয়"] } };
+    }
+    productTitle = product.title;
+  }
+
   const key = sellerCouponSettingKey(profile.id);
   const [setting, globalCoupon] = await Promise.all([
     prisma.siteSetting.findUnique({ where: { key } }),
-    prisma.coupon.findUnique({ where: { code } }),
+    isVoucher ? prisma.coupon.findUnique({ where: { code } }) : Promise.resolve(null),
   ]);
 
   const existing = Array.isArray(setting?.value)
@@ -131,6 +209,10 @@ export async function createSellerCoupon(
     endsAt: endsAt.toISOString(),
     isActive: formData.get("isActive") === "on",
     createdAt: new Date().toISOString(),
+    tool,
+    buyQuantity,
+    productId,
+    productTitle,
   };
 
   await prisma.siteSetting.upsert({
@@ -140,5 +222,5 @@ export async function createSellerCoupon(
   });
 
   revalidatePath("/seller/coupons");
-  return { message: "কুপন তৈরি হয়েছে।" };
+  return { message: "প্রমোশন তৈরি হয়েছে।" };
 }

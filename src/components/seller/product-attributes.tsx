@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import {
   attributeFieldKey,
@@ -71,6 +72,7 @@ export function ProductAttributeFields({
   /** কতটি ঘর পূরণ হয়েছে — Content Score-এ দেখানোর জন্য */
   onProgress?: (filled: number, total: number) => void;
 }) {
+  const t = useTranslations("SellerProductForm");
   const [state, setState] = useState<Record<string, string>>(() => {
     const out: Record<string, string> = {};
     for (const attr of attributes) out[attr.id] = initialValueFor(attr, initial);
@@ -111,10 +113,10 @@ export function ProductAttributeFields({
     <div className="space-y-4 rounded-xl border bg-muted/20 p-4">
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold">প্রোডাক্ট স্পেসিফিকেশন</h2>
+          <h2 className="text-base font-semibold">{t("attrsTitle")}</h2>
           <div className="flex items-center gap-3">
             <span className="text-xs font-medium text-muted-foreground">
-              {filledCount}/{totalCount} পূরণ হয়েছে
+              {t("attrsFilled", { filled: filledCount, total: totalCount })}
             </span>
             {(totalCount > COLLAPSED_COUNT || expanded) && (
               <button
@@ -122,7 +124,7 @@ export function ProductAttributeFields({
                 onClick={() => setExpanded((v) => !v)}
                 className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
               >
-                {expanded ? "কম দেখুন" : "আরও দেখুন"}
+                {expanded ? t("showLess") : t("showMore")}
                 {expanded ? (
                   <ChevronUp className="size-4" strokeWidth={1.8} />
                 ) : (
@@ -138,7 +140,7 @@ export function ProductAttributeFields({
           aria-valuemin={0}
           aria-valuemax={totalCount}
           aria-valuenow={filledCount}
-          aria-label="স্পেসিফিকেশন পূরণের অগ্রগতি"
+          aria-label={t("attrsProgress")}
         >
           <div
             className="h-full rounded-full bg-primary transition-all"
@@ -146,7 +148,7 @@ export function ProductAttributeFields({
           />
         </div>
         <p className="text-xs text-muted-foreground">
-          তথ্য পূরণ করলে প্রোডাক্ট খুঁজে পাওয়া সহজ হয়। এই ক্যাটাগরির জন্য নির্ধারিত তথ্যগুলো দিন।
+          {t("attrsHint")}
         </p>
       </div>
 
@@ -175,7 +177,7 @@ export function ProductAttributeFields({
                   className={inputBase}
                   aria-required={attr.isRequired}
                 >
-                  <option value="">— নির্বাচন করুন —</option>
+                  <option value="">{t("attrsSelect")}</option>
                   {attr.options.map((o) => (
                     <option key={o.id} value={o.id}>
                       {o.label}
@@ -232,7 +234,7 @@ export function ProductAttributeFields({
                     onChange={(e) => setValue(attr.id, e.target.checked ? "true" : "false")}
                     className="size-4 accent-primary"
                   />
-                  {current === "true" ? "হ্যাঁ" : "না"}
+                  {current === "true" ? t("attrsYes") : t("attrsNo")}
                 </label>
               );
               break;
@@ -242,7 +244,7 @@ export function ProductAttributeFields({
                 <div className="flex items-center gap-2">
                   <input
                     type="color"
-                    aria-label={`${label} রঙ বাছাই`}
+                    aria-label={t("attrColorAria", { label })}
                     value={/^#[0-9a-f]{6}$/i.test(current) ? current : "#000000"}
                     onChange={(e) => setValue(attr.id, e.target.value)}
                     className="h-10 w-12 shrink-0 cursor-pointer rounded-md border bg-card p-1"
@@ -299,7 +301,7 @@ export function ProductAttributeFields({
                       const nextAmount = splitMeasurement(current).amount;
                       setValue(attr.id, nextAmount ? `${nextAmount} ${nextUnit}` : "");
                     }}
-                    aria-label={`${label} একক`}
+                    aria-label={t("attrUnitAria", { label })}
                     className="h-10 w-24 shrink-0 rounded-md border border-input bg-card px-2 text-sm"
                   >
                     {units.map((u) => (
@@ -363,7 +365,7 @@ export function ProductAttributeFields({
           onClick={() => setExpanded(true)}
           className="w-full rounded-lg border border-dashed py-2 text-sm font-medium text-primary transition-colors hover:bg-primary/5"
         >
-          আরও {hiddenCount}টি তথ্য দেখুন
+          {t("attrsMore", { count: hiddenCount })}
         </button>
       )}
     </div>

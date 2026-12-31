@@ -4,6 +4,7 @@ import { formatBDT } from "@/lib/format";
 import { ProductGallery } from "@/components/product/product-gallery";
 import { StarRating } from "@/components/product/star-rating";
 import { Separator } from "@/components/ui/separator";
+import { ProductDescription } from "@/components/product/product-description";
 
 export type ProductDetailData = {
   title: string;
@@ -17,6 +18,8 @@ export type ProductDetailData = {
   images: { id: string; url: string; alt?: string | null }[];
   videoUrl?: string | null;
   description: string;
+  /** পণ্যের হাইলাইট — প্রতিটি লাইন একটি বুলেট */
+  highlights?: string[];
   ratingAvg: number;
   ratingCount: number;
 };
@@ -106,16 +109,12 @@ export function ProductDetailView({
 
           <Separator />
 
-          <div className="rounded-xl bg-muted/30 p-4">
-            <h2 className="mb-2 font-semibold">প্রোডাক্ট বিবরণ</h2>
-            <p className="whitespace-pre-line break-words text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
-              {data.description}
-            </p>
-          </div>
-
           {sellerCard}
         </div>
       </div>
+
+      {/* Description */}
+      <ProductDescription description={data.description} highlights={data.highlights} />
 
       {/* Reviews */}
       <section className="mt-14">

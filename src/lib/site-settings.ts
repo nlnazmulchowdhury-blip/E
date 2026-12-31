@@ -52,6 +52,11 @@ export const SITE_SETTING_KEYS = {
   paymentLogoCod: "payment.logo.cod",
   paymentLogoBkash: "payment.logo.bkash",
   paymentLogoNagad: "payment.logo.nagad",
+  // সেলার প্যানেল নিয়ন্ত্রণ (অ্যাডমিন)
+  sellerPanelModules: "sellerPanel.modules",
+  sellerPanelAnnouncement: "sellerPanel.announcement",
+  sellerPanelAutoApproveProducts: "sellerPanel.autoApproveProducts",
+  sellerPanelMinWithdrawal: "sellerPanel.minWithdrawal",
 } as const;
 
 export const PAYMENT_LOGO_KEYS: Record<string, string> = {

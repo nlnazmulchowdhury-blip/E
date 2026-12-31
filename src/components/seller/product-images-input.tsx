@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Loader2, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { uploadImageFile } from "@/lib/upload-image";
@@ -22,6 +23,7 @@ export function ProductImagesInput({
   invalid?: boolean;
   error?: string;
 }) {
+  const t = useTranslations("SellerProductForm");
   const urls = value
     .split(/\r?\n/)
     .map((s) => s.trim())
@@ -41,7 +43,7 @@ export function ProductImagesInput({
         added = [...added, url];
         onValueChange([...urls, ...added].join("\n"));
       } catch (e) {
-        setUploadError(e instanceof Error ? e.message : "ছবি আপলোড হয়নি");
+        setUploadError(e instanceof Error ? e.message : t("imagesUploadError"));
       } finally {
         setUploading((n) => Math.max(0, n - 1));
       }
@@ -65,13 +67,13 @@ export function ProductImagesInput({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={url}
-              alt={`প্রোডাক্টের ছবি ${i + 1}`}
+              alt={t("imagesAlt", { n: i + 1 })}
               className="size-full object-cover"
             />
             <button
               type="button"
               onClick={() => removeAt(i)}
-              aria-label={`ছবি ${i + 1} সরান`}
+              aria-label={t("imagesRemove", { n: i + 1 })}
               className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full bg-black/60 text-white transition-colors hover:bg-destructive"
             >
               <X className="size-3.5" strokeWidth={2} />
@@ -94,7 +96,7 @@ export function ProductImagesInput({
             e.preventDefault();
             void uploadFiles(Array.from(e.dataTransfer.files ?? []));
           }}
-          aria-label="ছবি যোগ করুন"
+          aria-label={t("imagesAddLabel")}
           className={cn(
             tileClass,
             "flex cursor-pointer flex-col items-center justify-center gap-1 border-2 border-dashed bg-muted/20 text-muted-foreground transition-colors hover:border-primary hover:bg-primary-soft hover:text-primary",
@@ -126,7 +128,7 @@ export function ProductImagesInput({
 
       {uploadError && <p className="text-xs text-destructive">{uploadError}</p>}
       {!uploadError && uploading > 0 && (
-        <p className="text-xs text-muted-foreground">ছবি আপলোড হচ্ছে…</p>
+        <p className="text-xs text-muted-foreground">{t("imagesUploading")}</p>
       )}
       {error && <p className="text-xs text-destructive">{error}</p>}
     </div>

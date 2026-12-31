@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard,
   Package,
@@ -53,7 +53,7 @@ type NavEntry =
       children: NavChild[];
     };
 
-const NAV_ITEMS: NavEntry[] = [
+const ALL_NAV_ITEMS: NavEntry[] = [
   { href: "/seller/shop", key: "shop", icon: Store },
   { href: "/seller", key: "dashboard", icon: LayoutDashboard, exact: true },
   {
@@ -130,6 +130,20 @@ function isGroupActive(entry: Extract<NavEntry, { children: NavChild[] }>, pathn
   return entry.children.some((c) => isChildActive(c, pathname));
 }
 
+// অ্যাডমিন-বন্ধ করা মডিউল মেনু থেকে বাদ দিই
+function filterByEnabled(entries: NavEntry[], enabled: Record<string, boolean>): NavEntry[] {
+  const out: NavEntry[] = [];
+  for (const entry of entries) {
+    if ("children" in entry) {
+      const children = entry.children.filter((c) => enabled[c.key] !== false);
+      if (children.length > 0) out.push({ ...entry, children });
+    } else if (enabled[entry.key] !== false) {
+      out.push(entry);
+    }
+  }
+  return out;
+}
+
 function flattenEntries(entries: NavEntry[]): NavChild[] {
   const out: NavChild[] = [];
   for (const e of entries) {
@@ -139,10 +153,17 @@ function flattenEntries(entries: NavEntry[]): NavChild[] {
   return out;
 }
 
-export function SellerNav({ variant }: { variant: "sidebar" | "mobile" }) {
+export function SellerNav({
+  variant,
+  enabledModules = {},
+}: {
+  variant: "sidebar" | "mobile";
+  enabledModules?: Record<string, boolean>;
+}) {
   const t = useTranslations("SellerNav");
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const items = useMemo(() => filterByEnabled(ALL_NAV_ITEMS, enabledModules), [enabledModules]);
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -164,7 +185,7 @@ export function SellerNav({ variant }: { variant: "sidebar" | "mobile" }) {
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
     const init: Record<string, boolean> = {};
-    for (const e of NAV_ITEMS) {
+    for (const e of ALL_NAV_ITEMS) {
       if ("children" in e) init[e.key] = isGroupActive(e, pathname);
     }
     return init;
@@ -174,18 +195,18 @@ export function SellerNav({ variant }: { variant: "sidebar" | "mobile" }) {
   useEffect(() => {
     setOpenGroups((prev) => {
       const next = { ...prev };
-      for (const e of NAV_ITEMS) {
+      for (const e of items) {
         if ("children" in e && isGroupActive(e, pathname)) next[e.key] = true;
       }
       return next;
     });
-  }, [pathname]);
+  }, [pathname, items]);
 
   const toggleGroup = (key: string) =>
     setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
 
   if (variant === "mobile") {
-    const allItems = flattenEntries(NAV_ITEMS);
+    const allItems = flattenEntries(items);
     const activeLabel = allItems.find((item) => isChildActive(item, pathname));
     return (
       <>
@@ -243,7 +264,7 @@ export function SellerNav({ variant }: { variant: "sidebar" | "mobile" }) {
 
           <nav className="flex-1 overflow-y-auto px-2 py-2">
             <ul className="space-y-0.5">
-              {NAV_ITEMS.map((entry) => {
+              {items.map((entry) => {
                 if ("children" in entry) {
                   const groupActive = isGroupActive(entry, pathname);
                   const open = openGroups[entry.key] ?? groupActive;
@@ -326,7 +347,7 @@ export function SellerNav({ variant }: { variant: "sidebar" | "mobile" }) {
 
   return (
     <nav className="space-y-1 pr-1" aria-label={t("menu")}>
-      {NAV_ITEMS.map((entry) => {
+      {items.map((entry) => {
         if ("children" in entry) {
           const groupActive = isGroupActive(entry, pathname);
           const open = openGroups[entry.key] ?? groupActive;

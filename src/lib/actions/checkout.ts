@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { Prisma } from "@prisma/client";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { checkoutSchema } from "@/lib/validation";
@@ -11,6 +12,8 @@ import { getDeliveryCouriers } from "@/lib/delivery-couriers";
 import { redxCharge, redxDeliveryAreas, redxPickupStores } from "@/lib/redx";
 import { recordFeedback } from "@/lib/gorse";
 import { getCodEligibility } from "@/lib/cod-eligibility";
+import { findSellerVoucherByCode, sellerCouponSettingKey } from "@/lib/seller-coupons";
+import { resolveSellerCouponStatus } from "@/lib/coupons";
 
 export type CheckoutState = {
   errors?: Record<string, string[]>;
@@ -178,23 +181,38 @@ export async function placeOrder(
 
   let discount = 0;
   let appliedCoupon: string | null = null;
+  // সেলারের ভাউচার হলে ছাড় শুধু ওই সেলারের পণ্যের ওপর প্রযোজ্য
+  let appliedSellerVoucher: { sellerId: string; couponId: string; code: string } | null = null;
 
   if (couponCode) {
     const coupon = await prisma.coupon.findUnique({ where: { code: couponCode.toUpperCase() } });
     const now = new Date();
-    const valid =
-      coupon &&
-      coupon.isActive &&
-      (!coupon.startsAt || coupon.startsAt <= now) &&
-      (!coupon.endsAt || coupon.endsAt >= now) &&
-      (!coupon.maxUses || coupon.usedCount < coupon.maxUses);
-    if (!valid) {
-      return { message: "কুপনটি অবৈধ বা মেয়াদোত্তীর্ণ" };
+    if (coupon) {
+      const valid =
+        coupon.isActive &&
+        (!coupon.startsAt || coupon.startsAt <= now) &&
+        (!coupon.endsAt || coupon.endsAt >= now) &&
+        (!coupon.maxUses || coupon.usedCount < coupon.maxUses);
+      if (!valid) {
+        return { message: "কুপনটি অবৈধ বা মেয়াদোত্তীর্ণ" };
+      }
+      appliedCoupon = coupon.code;
+    } else {
+      // অ্যাডমিন কুপনে না পেলে সেলারের রেগুলার ভাউচার খুঁজি
+      const found = await findSellerVoucherByCode(couponCode);
+      if (!found || resolveSellerCouponStatus(found.coupon) !== "ACTIVE") {
+        return { message: "কুপনটি অবৈধ বা মেয়াদোত্তীর্ণ" };
+      }
+      appliedSellerVoucher = {
+        sellerId: found.sellerId,
+        couponId: found.coupon.id,
+        code: found.coupon.code,
+      };
+      appliedCoupon = found.coupon.code;
     }
-    appliedCoupon = coupon.code;
   }
 
-  if (appliedCoupon) {
+  if (appliedCoupon && !appliedSellerVoucher) {
     const coupon = await prisma.coupon.findUnique({ where: { code: appliedCoupon } });
     if (coupon) {
       if (coupon.minOrderAmount && subtotal < Number(coupon.minOrderAmount)) {
@@ -208,6 +226,40 @@ export async function placeOrder(
           : Number(coupon.value);
       discount = Math.min(discount, subtotal);
     }
+  }
+
+  if (appliedSellerVoucher) {
+    const found = await findSellerVoucherByCode(appliedSellerVoucher.code);
+    const voucher = found?.coupon;
+    if (!voucher) return { message: "কুপনটি অবৈধ বা মেয়াদোত্তীর্ণ" };
+    const eligibleItems = cartItems.filter((item) => {
+      if (item.product.sellerId !== appliedSellerVoucher.sellerId) return false;
+      if (voucher.productId && item.product.id !== voucher.productId) return false;
+      return true;
+    });
+    const sellerSubtotal = eligibleItems.reduce(
+      (sum, item) => sum + (unitPrices.get(item.id) ?? 0) * item.quantity,
+      0
+    );
+    if (sellerSubtotal <= 0) {
+      const msg = voucher.productId && voucher.productTitle
+        ? `এই ভাউচারটি শুধু "${voucher.productTitle}" প্রোডাক্টে প্রযোজ্য`
+        : "এই ভাউচারটি শুধু এই সেলারের পণ্যে প্রযোজ্য";
+      return { message: msg };
+    }
+    if (voucher.minOrderAmount != null && sellerSubtotal < voucher.minOrderAmount) {
+      return {
+        message: `এই কুপন ব্যবহারের জন্য সর্বনিম্ন ${voucher.minOrderAmount} টাকার অর্ডার প্রয়োজন`,
+      };
+    }
+    discount =
+      voucher.type === "PERCENT"
+        ? Math.round((sellerSubtotal * Number(voucher.value)) / 100)
+        : Number(voucher.value);
+    if (voucher.type === "PERCENT" && voucher.maxDiscount != null) {
+      discount = Math.min(discount, voucher.maxDiscount);
+    }
+    discount = Math.min(discount, sellerSubtotal);
   }
 
   const totalWeight = cartItems.reduce(
@@ -242,7 +294,12 @@ export async function placeOrder(
     const pricing = DELIVERY_PRICING[deliveryMethod];
     shippingCharge = isDhaka ? pricing.inside : pricing.outside;
   }
-  const extraWeightCharge = weightAware ? 0 : weightCharge;
+  let extraWeightCharge = weightAware ? 0 : weightCharge;
+  // কার্টের সব পণ্যেই সেলার ফ্রি ডেলিভারি দিলে পুরো ডেলিভারি চার্জ ফ্রি
+  if (cartItems.length > 0 && cartItems.every((item) => item.product.freeDelivery)) {
+    shippingCharge = 0;
+    extraWeightCharge = 0;
+  }
   const total = subtotal + shippingCharge + extraWeightCharge - discount;
 
   // সার্ভার-সাইড COD/অগ্রিম যোগ্যতা যাচাই — ফ্রন্টএন্ড বাইপাস অসম্ভব
@@ -285,6 +342,14 @@ export async function placeOrder(
       0
     );
     groupSubtotals.set(key, gs);
+    if (appliedSellerVoucher) {
+      // সেলার ভাউচারের পুরো ছাড় শুধু ওই সেলারের সাব-অর্ডারে
+      groupDiscounts.set(
+        key,
+        key === appliedSellerVoucher.sellerId ? Math.min(gs, discount) : 0
+      );
+      continue;
+    }
     if (key === groupKeys[groupKeys.length - 1]) {
       groupDiscounts.set(key, Math.min(gs, remainingDiscount));
     } else {
@@ -445,11 +510,29 @@ export async function placeOrder(
         await tx.commission.create({ data: { ...row, status: "PENDING" } });
       }
 
-      if (appliedCoupon) {
+      if (appliedCoupon && !appliedSellerVoucher) {
         await tx.coupon.update({
           where: { code: appliedCoupon },
           data: { usedCount: { increment: 1 } },
         });
+      }
+
+      if (appliedSellerVoucher) {
+        // সেলারের ভাউচারের ব্যবহার সংখ্যা JSON-এর ভেতরে বাড়াই
+        const key = sellerCouponSettingKey(appliedSellerVoucher.sellerId);
+        const setting = await tx.siteSetting.findUnique({ where: { key } });
+        if (Array.isArray(setting?.value)) {
+          const next = (setting.value as unknown[]).map((entry) => {
+            if (!entry || typeof entry !== "object") return entry;
+            const row = entry as Record<string, unknown>;
+            if (row.id !== appliedSellerVoucher!.couponId) return entry;
+            return { ...row, usedCount: Number(row.usedCount ?? 0) + 1 };
+          });
+          await tx.siteSetting.update({
+            where: { key },
+            data: { value: next as Prisma.InputJsonValue },
+          });
+        }
       }
 
       return parent.id;

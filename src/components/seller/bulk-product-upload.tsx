@@ -2,8 +2,22 @@
 
 import { useState, useRef } from "react";
 import * as XLSX from "xlsx";
+import { useTranslations } from "next-intl";
+import Link from "next/link";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  CircleAlert,
+  Download,
+  FileSpreadsheet,
+  FileWarning,
+  RotateCcw,
+  UploadCloud,
+  XCircle,
+} from "lucide-react";
 import { bulkCreateProducts, type BulkProductRow } from "@/lib/actions/seller";
 import { Button } from "@/components/ui/button";
+import { cn } from "cn";
 
 const HEADERS = [
   "Product Name",
@@ -33,10 +47,11 @@ type ParsedRow = {
 type Props = { categories?: string[] };
 
 export function BulkProductUpload({ categories = [] }: Props) {
-  const [file, setFile] = useState<File | null>(null);
+  const t = useTranslations("SellerBulkUpload");
   const [dragOver, setDragOver] = useState(false);
   const [rows, setRows] = useState<ParsedRow[]>([]);
   const [fileName, setFileName] = useState("");
+  const [fileError, setFileError] = useState("");
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [createdCount, setCreatedCount] = useState(0);
@@ -64,9 +79,21 @@ export function BulkProductUpload({ categories = [] }: Props) {
     XLSX.writeFile(wb, "product-bulk-sample.xlsx");
   }
 
+  function resetFile() {
+    setRows([]);
+    setFileName("");
+    setFileError("");
+    setFinished(false);
+    setUploadErrors([]);
+    setCreatedCount(0);
+    setProgress({ done: 0, total: 0 });
+    if (fileRef.current) fileRef.current.value = "";
+  }
+
   async function parseFile(f: File) {
+    setFileError("");
     if (f.size > 5 * 1024 * 1024) {
-      alert("ফাইল 5MB এর বেশি হতে পারবে না");
+      setFileError(t("errFileTooBig"));
       return;
     }
     const buf = await f.arrayBuffer();
@@ -74,18 +101,18 @@ export function BulkProductUpload({ categories = [] }: Props) {
     try {
       wb = XLSX.read(buf, { type: "array" });
     } catch {
-      alert("ফাইল পড়া যায়নি");
+      setFileError(t("errReadFailed"));
       return;
     }
     const sheet = wb.Sheets[wb.SheetNames[0]];
     const aoa = XLSX.utils.sheet_to_json<any[]>(sheet, { header: 1, defval: "" });
     const dataRows = aoa.slice(1).filter((r) => (r || []).some((c) => String(c).trim() !== ""));
     if (dataRows.length > 1000) {
-      alert("সর্বোচ্চ ১০০০ লাইন");
+      setFileError(t("errTooManyRows"));
       return;
     }
     if (dataRows.length === 0) {
-      alert("ডাটা নেই");
+      setFileError(t("errNoData"));
       return;
     }
 
@@ -98,7 +125,7 @@ export function BulkProductUpload({ categories = [] }: Props) {
 
     const parsed: ParsedRow[] = dataRows.map((r, i) => {
       const cells = HEADERS.map((_, idx) => String(r[idx] ?? "").trim());
-      const [title, category, brand, mrp, price, stock, sku, weightG, description, img1, img2] = cells;
+      const [title, category, , mrp, price, stock, sku, weightG, description, img1, img2] = cells;
       const errors: string[] = [];
       const warnings: string[] = [];
 
@@ -125,7 +152,6 @@ export function BulkProductUpload({ categories = [] }: Props) {
       return { row: i + 2, cells, status, errors, warnings };
     });
 
-    setFile(f);
     setFileName(f.name);
     setRows(parsed);
     setFinished(false);
@@ -203,53 +229,122 @@ export function BulkProductUpload({ categories = [] }: Props) {
 
   if (finished) {
     return (
-      <div className="space-y-4 rounded-xl border bg-card p-6">
-        <p className="text-lg font-semibold text-success-hover">
-          ✅ Success! {createdCount}টা প্রোডাক্ট Upload হইছে
-        </p>
+      <div className="space-y-4">
+        <div className="rounded-2xl border bg-card p-6 text-center shadow-sm">
+          <CheckCircle2 className="mx-auto size-10 text-success-hover" aria-hidden="true" />
+          <h2 className="mt-3 text-lg font-semibold">{t("successTitle", { count: createdCount })}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t("successNote")}</p>
+        </div>
+
         {uploadErrors.length > 0 && (
-          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
-            {uploadErrors.length}টা লাইনে ভুল হইছে
-            <ul className="mt-2 space-y-1 text-xs">
+          <div className="rounded-2xl border border-danger/30 bg-danger-soft p-4">
+            <p className="flex items-center gap-2 text-sm font-semibold text-danger">
+              <AlertTriangle className="size-4" aria-hidden="true" />
+              {t("successErrors", { count: uploadErrors.length })}
+            </p>
+            <ul className="mt-2 max-h-56 space-y-1 overflow-auto text-xs text-danger">
               {uploadErrors.map((e, i) => (
-                <li key={i}>{e.row} নম্বর লাইন: {e.message}</li>
+                <li key={i}>
+                  {t("lineNo", { row: e.row })}: {e.message}
+                </li>
               ))}
             </ul>
           </div>
         )}
-        <Button asChild>
-          <a href="/seller/products">View Products</a>
-        </Button>
+
+        <div className="flex flex-wrap gap-3">
+          <Button asChild>
+            <Link href="/seller/products">{t("viewProducts")}</Link>
+          </Button>
+          <Button type="button" variant="outline" onClick={resetFile}>
+            <RotateCcw className="size-4" />
+            {t("uploadAnother")}
+          </Button>
+        </div>
       </div>
     );
   }
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-3">
-        <Button type="button" variant="outline" onClick={downloadTemplate}>
-          Download Template (.xlsx)
-        </Button>
-        <Button type="button" variant="outline" onClick={downloadSample}>
-          Download Sample (3টা উদাহরণসহ)
-        </Button>
-      </div>
+  const percent = progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
 
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragOver(true);
-        }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={handleDrop}
-        className={`flex min-h-[160px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center ${
-          dragOver ? "border-primary bg-primary/5" : "border-muted-foreground/30"
-        }`}
-        onClick={() => fileRef.current?.click()}
-      >
-        <p className="text-sm font-medium">Excel ফাইল এখানে দাও</p>
-        <p className="mt-1 text-xs text-muted-foreground">.xlsx / .csv, Max 5MB, Max 1000 লাইন</p>
-        {fileName && <p className="mt-2 text-xs">{fileName}</p>}
+  return (
+    <div className="space-y-5">
+      {/* ধাপ ১: টেমপ্লেট */}
+      <section className="rounded-2xl border bg-card p-5 shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <FileSpreadsheet className="size-5 shrink-0 text-primary-hover" aria-hidden="true" />
+            <h2 className="text-sm font-semibold sm:text-base">{t("templateTitle")}</h2>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={downloadTemplate}>
+              <Download className="size-4" />
+              {t("downloadTemplate")}
+            </Button>
+            <Button type="button" variant="outline" size="sm" onClick={downloadSample}>
+              <Download className="size-4" />
+              {t("downloadSample")}
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* ধাপ ২: ফাইল */}
+      <section className="rounded-2xl border bg-card p-5 shadow-sm">
+        <h2 className="mb-3 text-sm font-semibold sm:text-base">{t("uploadTitle")}</h2>
+
+        {rows.length === 0 ? (
+          <div
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") fileRef.current?.click();
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={handleDrop}
+            onClick={() => fileRef.current?.click()}
+            className={cn(
+              "flex min-h-[180px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition-colors",
+              dragOver
+                ? "border-primary bg-primary-soft/60"
+                : "border-muted-foreground/25 bg-muted/20 hover:border-primary-hover hover:bg-primary-soft/30"
+            )}
+          >
+            <UploadCloud className="size-8 text-primary-hover" aria-hidden="true" />
+            <p className="mt-3 text-sm font-medium">{t("dropTitle")}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t("dropHint")}</p>
+            <span className="mt-3 inline-flex items-center rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">
+              {t("browseFile")}
+            </span>
+            <p className="mt-2 text-[11px] text-muted-foreground">{t("limits")}</p>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/30 px-4 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <FileSpreadsheet className="size-6 shrink-0 text-primary-hover" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="wrap-anywhere text-sm font-medium">{fileName}</p>
+                <p className="text-xs text-muted-foreground">{t("rowCount", { count: rows.length })}</p>
+              </div>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={resetFile} disabled={uploading}>
+              <RotateCcw className="size-4" />
+              {t("changeFile")}
+            </Button>
+          </div>
+        )}
+
+        {fileError && (
+          <p className="mt-3 flex items-center gap-2 rounded-xl bg-danger-soft px-3 py-2 text-sm text-danger">
+            <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
+            {fileError}
+          </p>
+        )}
+
         <input
           ref={fileRef}
           type="file"
@@ -260,64 +355,96 @@ export function BulkProductUpload({ categories = [] }: Props) {
             if (f) parseFile(f);
           }}
         />
-      </div>
+      </section>
 
       {rows.length > 0 && (
         <>
-          <div className="flex flex-wrap gap-4 text-sm">
-            <span className="text-success-hover">✅ {okCount}টা ঠিক আছে</span>
-            <span className="text-danger-hover">❌ {errCount}টা ভুল</span>
-            <span className="text-warning-hover">⚠️ {warnCount}টা Warning</span>
+          {/* সারসংক্ষেপ */}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="flex items-center gap-3 rounded-2xl border bg-card p-4 shadow-sm">
+              <CheckCircle2 className="size-6 shrink-0 text-success-hover" aria-hidden="true" />
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">{t("summaryOk")}</p>
+                <p className="text-xl font-bold leading-tight text-success-hover tabular-nums">{okCount}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 rounded-2xl border bg-card p-4 shadow-sm">
+              <AlertTriangle className="size-6 shrink-0 text-primary-hover" aria-hidden="true" />
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">{t("summaryWarning")}</p>
+                <p className="text-xl font-bold leading-tight text-foreground tabular-nums">{warnCount}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 rounded-2xl border bg-card p-4 shadow-sm">
+              <XCircle className="size-6 shrink-0 text-danger" aria-hidden="true" />
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">{t("summaryError")}</p>
+                <p className="text-xl font-bold leading-tight text-danger tabular-nums">{errCount}</p>
+              </div>
+            </div>
           </div>
 
+          {/* ভুলের তালিকা */}
           {errCount > 0 && (
-            <>
-              <div className="max-h-64 overflow-auto rounded-lg border">
-                <table className="w-full text-xs">
-                  <thead className="bg-muted">
+            <section className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3.5">
+                <h2 className="flex items-center gap-2 text-sm font-semibold sm:text-base">
+                  <FileWarning className="size-4 text-danger" aria-hidden="true" />
+                  {t("errorsTitle")}
+                </h2>
+                <Button type="button" variant="outline" size="sm" onClick={downloadErrorReport}>
+                  <Download className="size-4" />
+                  {t("downloadErrorReport")}
+                </Button>
+              </div>
+              <div className="max-h-72 overflow-auto">
+                <table className="w-full text-xs sm:text-sm">
+                  <thead className="sticky top-0 bg-muted/70 text-left text-[11px] uppercase tracking-wide text-muted-foreground backdrop-blur">
                     <tr>
-                      <th className="p-2 text-left">লাইন</th>
-                      <th className="p-2 text-left">Product Name</th>
-                      <th className="p-2 text-left">ভুল</th>
+                      <th className="px-4 py-2.5 font-medium">{t("colLine")}</th>
+                      <th className="px-3 py-2.5 font-medium">{t("colProduct")}</th>
+                      <th className="px-4 py-2.5 font-medium">{t("colIssue")}</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y">
                     {rows
                       .filter((r) => r.status === "error")
                       .map((r) => (
-                        <tr key={r.row} className="border-t bg-danger-soft">
-                          <td className="p-2">{r.row}</td>
-                          <td className="p-2">{r.cells[0]}</td>
-                          <td className="p-2 text-danger-hover">{r.errors.join("; ")}</td>
+                        <tr key={r.row} className="bg-danger-soft/40">
+                          <td className="whitespace-nowrap px-4 py-2.5 font-medium tabular-nums">{r.row}</td>
+                          <td className="wrap-anywhere px-3 py-2.5">{r.cells[0] || "—"}</td>
+                          <td className="wrap-anywhere px-4 py-2.5 text-danger">{r.errors.join("; ")}</td>
                         </tr>
                       ))}
                   </tbody>
                 </table>
               </div>
-              <Button type="button" variant="outline" onClick={downloadErrorReport}>
-                Download Error Report
-              </Button>
-            </>
+            </section>
           )}
 
           {uploading && (
-            <div className="space-y-2">
-              <div className="h-2 w-full overflow-hidden rounded bg-muted">
-                <div
-                  className="h-full bg-primary transition-all"
-                  style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }}
-                />
+            <div className="rounded-2xl border bg-card p-4 shadow-sm">
+              <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+                <span>{t("uploading")}</span>
+                <span className="tabular-nums">{percent}%</span>
               </div>
-              <p className="text-xs text-muted-foreground">
-                {progress.done} / {progress.total} ({progress.total ? Math.round((progress.done / progress.total) * 100) : 0}%)
+              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
+                <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${percent}%` }} />
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground tabular-nums">
+                {progress.done} / {progress.total}
               </p>
             </div>
           )}
 
-          <div className="flex gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Button type="button" onClick={handleUpload} disabled={uploading || validRows.length === 0}>
-              {uploading ? "Upload হচ্ছে..." : `Upload ${validRows.length} Products`}
+              <UploadCloud className="size-4" />
+              {uploading ? t("uploading") : t("uploadButton", { count: validRows.length })}
             </Button>
+            {errCount > 0 && (
+              <p className="text-xs text-muted-foreground">{t("errorSkipNote", { count: errCount })}</p>
+            )}
           </div>
         </>
       )}

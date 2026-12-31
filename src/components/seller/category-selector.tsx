@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Search, Sparkles, X } from "lucide-react";
+import { ChevronRight, Search, X } from "lucide-react";
 import {
   buildCategoryTree,
   categoryPath,
   type CategoryNode,
 } from "@/lib/category-tree";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 export type SelectorCategory = CategoryNode & {
@@ -19,12 +18,7 @@ export type SelectorCategory = CategoryNode & {
 const RECENT_KEY = "seller:recentCategories";
 const RECENT_MAX = 5;
 
-type Suggestion = {
-  id: string;
-  name: string;
-  path: string;
-  pathIds: string[];
-};
+
 
 /**
  * প্রোডাক্ট যোগের প্রথম ধাপ: শুধু চালু ক্যাটাগরির গাছ থেকে লিফ ক্যাটাগরি বাছাই।
@@ -80,42 +74,6 @@ export function CategorySelector({
     }
   }
 
-  const [title, setTitle] = useState("");
-  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
-  const [suggestLoading, setSuggestLoading] = useState(false);
-  const [suggestTouched, setSuggestTouched] = useState(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const reqId = useRef(0);
-
-  // প্রোডাক্টের নাম থেকে সাজেশন — ডিবাউন্স করে API থেকে
-  useEffect(() => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-    const clean = title.trim();
-    if (clean.length < 2) {
-      setSuggestions([]);
-      setSuggestLoading(false);
-      setSuggestTouched(false);
-      return;
-    }
-    setSuggestLoading(true);
-    const id = ++reqId.current;
-    timerRef.current = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/categories/suggest?title=${encodeURIComponent(clean)}`);
-        const data = await res.json();
-        if (id !== reqId.current) return;
-        setSuggestions(Array.isArray(data.suggestions) ? data.suggestions : []);
-        setSuggestTouched(true);
-      } catch {
-        if (id === reqId.current) setSuggestions([]);
-      } finally {
-        if (id === reqId.current) setSuggestLoading(false);
-      }
-    }, 350);
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, [title]);
 
   const selectedPath = useMemo(
     () => (selected ? categoryPath(tree, selected) : []),
@@ -187,9 +145,9 @@ export function CategorySelector({
     return (
       <div
         key={`${col.level}-${col.parentId ?? "root"}`}
-        className="flex w-52 shrink-0 flex-col border-r last:border-r-0 sm:w-56"
+        className="flex min-w-[220px] flex-1 flex-col border-r last:border-r-0"
       >
-        {items.length > 4 && (
+        {col.level > 0 && items.length > 4 && (
           <div className="flex h-8 shrink-0 items-center gap-1.5 border-b px-2.5">
             <Search className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
             <input
@@ -203,7 +161,7 @@ export function CategorySelector({
             />
           </div>
         )}
-        <ul className="h-72 flex-1 overflow-y-auto py-1">
+        <ul className="h-[22rem] flex-1 overflow-y-auto py-1.5">
           {filtered.length === 0 ? (
             <li className="px-3 py-6 text-center text-xs text-muted-foreground">কিছু নেই</li>
           ) : (
@@ -252,59 +210,6 @@ export function CategorySelector({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border bg-card p-4 sm:p-5">
-        <div className="mb-2 flex items-center gap-2">
-          <Sparkles className="size-5 text-primary" strokeWidth={1.75} />
-          <h2 className="text-base font-semibold">প্রোডাক্টের নাম থেকে ক্যাটাগরি সাজেশন</h2>
-        </div>
-        <p className="mb-3 text-xs text-muted-foreground">
-          প্রোডাক্টের নাম লিখুন — মিলে যাওয়া ক্যাটাগরি নিচে দেখাবে। সাজেশনে ক্লিক না করলে কিছুই নির্বাচিত হবে না।
-        </p>
-        <Input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="যেমন: Samsung Galaxy A55 5G মোবাইল"
-          aria-label="প্রোডাক্টের নাম"
-          maxLength={120}
-        />
-        {suggestLoading && (
-          <p className="mt-2 text-xs text-muted-foreground">সাজেশন খোঁজা হচ্ছে...</p>
-        )}
-        {!suggestLoading && suggestTouched && suggestions.length > 0 && (
-          <ul className="mt-3 space-y-1.5">
-            {suggestions.map((s) => (
-              <li key={s.id}>
-                <button
-                  type="button"
-                  onClick={() => choose(s.id)}
-                  className={cn(
-                    "flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left transition-colors",
-                    selected === s.id
-                      ? "border-primary bg-primary/10"
-                      : "border-border hover:border-primary/40 hover:bg-muted/50"
-                  )}
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">{s.name}</span>
-                    <span className="block truncate text-xs text-muted-foreground">{s.path}</span>
-                  </span>
-                  {selected === s.id ? (
-                    <span className="shrink-0 text-xs font-medium text-primary">নির্বাচিত</span>
-                  ) : (
-                    <span className="shrink-0 text-xs text-primary">নির্বাচন করুন</span>
-                  )}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {!suggestLoading && suggestTouched && suggestions.length === 0 && title.trim().length >= 2 && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            মিলে যাওয়া ক্যাটাগরি পাওয়া যায়নি — নিচের তালিকা থেকে বেছে নিন।
-          </p>
-        )}
-      </div>
-
       {notice && (
         <p className="rounded-lg border border-warning/40 bg-warning-soft p-3 text-sm text-warning-hover">
           {notice}

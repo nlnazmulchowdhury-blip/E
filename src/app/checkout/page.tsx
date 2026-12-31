@@ -53,6 +53,8 @@ export default async function CheckoutPage() {
     0
   );
 
+  const allFreeDelivery = items.length > 0 && items.every((item) => item.product.freeDelivery);
+
   const defaultAddress = addresses.find((a) => a.isDefault) ?? addresses[0];
 
   const eligibility = await getCodEligibility({
@@ -82,7 +84,7 @@ export default async function CheckoutPage() {
       <h1 className="mb-8 text-2xl font-bold">{t("title")}</h1>
       <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
         <CheckoutForm addresses={addresses} codBlocked={codBlocked} advanceRequired={advanceRequired} />
-        <OrderSummaryCard items={summaryItems} subtotal={subtotal} isDhaka={isDhaka} totalWeight={totalWeight} initialDistrict={defaultAddress?.district ?? ""} />
+        <OrderSummaryCard items={summaryItems} subtotal={subtotal} isDhaka={isDhaka} totalWeight={totalWeight} initialDistrict={defaultAddress?.district ?? ""} allFreeDelivery={allFreeDelivery} />
       </div>
     </div>
   );

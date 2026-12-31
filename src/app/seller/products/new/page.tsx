@@ -59,17 +59,14 @@ export default async function SellerNewProductPage({
 
   if (!selected) {
     return (
-      <div className="max-w-2xl">
+      <div className="mx-auto w-full max-w-3xl">
         <Button asChild variant="ghost" size="sm" className="mb-4 -ml-2">
           <Link href="/seller/products">
             <ArrowLeft className="size-4" />
             {tSeller("backToList")}
           </Link>
         </Button>
-        <h1 className="mb-2 text-2xl font-bold">{t("newTitle")}</h1>
-        <p className="mb-6 text-sm text-muted-foreground">
-          ধাপ ১: প্রোডাক্টের ক্যাটাগরি নির্বাচন করুন
-        </p>
+        <h1 className="mb-4 text-2xl font-bold">{t("newTitle")}</h1>
         <CategorySelector categories={categoryOptions} notice={notice} />
       </div>
     );
@@ -96,16 +93,19 @@ export default async function SellerNewProductPage({
   }));
 
   return (
-    <div className="w-full">
-      <Button asChild variant="ghost" size="sm" className="mb-4 -ml-2">
-        <Link href="/seller/products">
-          <ArrowLeft className="size-4" />
-          {tSeller("backToList")}
-        </Link>
-      </Button>
-      <h1 className="mb-2 text-2xl font-bold">{t("newTitle")}</h1>
-
+    <div className="mx-auto w-full max-w-7xl">
       <SellerProductForm
+        headerStart={
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button asChild variant="ghost" size="sm" className="-ml-2">
+              <Link href="/seller/products">
+                <ArrowLeft className="size-4" />
+                {tSeller("backToList")}
+              </Link>
+            </Button>
+            <h1 className="text-2xl font-bold">{t("newTitle")}</h1>
+          </div>
+        }
         categories={categoryOptions}
         defaults={{
           title: "",
@@ -117,8 +117,6 @@ export default async function SellerNewProductPage({
           categoryId: selected.id,
           highlights: "",
           videoUrl: "",
-          promotionImageUrl: "",
-          promotionLongImageUrl: "",
           packageLength: "",
           packageWidth: "",
           packageHeight: "",

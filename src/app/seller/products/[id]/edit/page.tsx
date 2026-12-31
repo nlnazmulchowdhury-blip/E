@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/prisma";
 import { resolveSellerProfile } from "@/lib/seller-context";
 import { stockOf } from "@/lib/inventory";
@@ -33,6 +33,7 @@ export default async function SellerEditProductPage({
   if (!session?.user) redirect("/login");
 
   const t = await getTranslations("SellerProductForm");
+  const locale = (await getLocale()) === "en" ? "en" : "bn";
   const tSeller = await getTranslations("Seller");
   const tStatus = await getTranslations("ProductStatus");
 
@@ -109,20 +110,32 @@ export default async function SellerEditProductPage({
   const hasVariants = inventoryRows.some((row) => row.variantId !== null);
   const totalStock = stockOf(inventoryRows);
 
-  const quality = listingQuality({
-    title: product.title,
-    description: product.description,
-    price: product.price,
-    compareAtPrice: product.compareAtPrice,
-    weight: product.weight,
-    sku: product.sku,
-    colors: product.colors,
-    sizes: product.sizes,
-    images: product.images,
-  });
+  const quality = listingQuality(
+    {
+      title: product.title,
+      description: product.description,
+      price: product.price,
+      compareAtPrice: product.compareAtPrice,
+      weight: product.weight,
+      sku: product.sku,
+      colors: product.colors,
+      sizes: product.sizes,
+      images: product.images,
+    },
+    locale
+  );
+  // স্কোরের মন্তব্য locale অনুযায়ী (bangla/en)
+  const qualityLabel =
+    locale === "en"
+      ? quality.label
+      : quality.label === "Excellent"
+        ? "চমৎকার"
+        : quality.label === "Good"
+          ? "ভালো"
+          : "দুর্বল";
 
   return (
-    <div className="max-w-6xl">
+    <div className="mx-auto w-full max-w-7xl">
       <Button asChild variant="ghost" size="sm" className="mb-4 -ml-2">
         <Link href="/seller/products">
           <ArrowLeft className="size-4" />
@@ -139,7 +152,7 @@ export default async function SellerEditProductPage({
       </div>
       <div className="mb-6 rounded-lg border p-4">
         <div className="mb-2 flex items-center gap-2">
-          <span className="text-sm font-medium">Listing Quality Score</span>
+          <span className="text-sm font-medium">{t("listingQualityScore")}</span>
           <span
             className={`text-lg font-bold ${
               quality.score >= 90
@@ -149,7 +162,7 @@ export default async function SellerEditProductPage({
                   : "text-danger"
             }`}
           >
-            {quality.score}/100 ({quality.label})
+            {quality.score}/100 ({qualityLabel})
           </span>
         </div>
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
@@ -177,8 +190,6 @@ export default async function SellerEditProductPage({
           sizeImages: optionImages.sizes ?? {},
           highlights: product.highlights.join("\n"),
           videoUrl: product.videoUrl ?? "",
-          promotionImageUrl: product.promotionImageUrl ?? "",
-          promotionLongImageUrl: product.promotionLongImageUrl ?? "",
           packageLength: product.packageLength?.toString() ?? "",
           packageWidth: product.packageWidth?.toString() ?? "",
           packageHeight: product.packageHeight?.toString() ?? "",
@@ -187,6 +198,7 @@ export default async function SellerEditProductPage({
           warrantyDuration: product.warrantyDuration ?? "",
           warrantyPolicy: product.warrantyPolicy ?? "",
           returnPolicy: product.returnPolicy ?? "",
+          freeDelivery: product.freeDelivery,
         }}
         stockReadOnly={hasVariants}
         attributes={attributes}

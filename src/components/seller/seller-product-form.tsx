@@ -1,8 +1,9 @@
 "use client";
 
-import { useTranslations } from "next-intl";
-import { useActionState, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { useActionState, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import {
   createSellerProduct,
   updateSellerProduct,
@@ -11,7 +12,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { ImageUrlInput } from "@/components/shared/image-url-input";
 import { CategoryPicker, type PickerCategory } from "@/components/shared/category-picker";
 import { ProductImagesInput } from "@/components/seller/product-images-input";
 import {
@@ -25,8 +25,8 @@ import {
 import { PREVIEW_DRAFT_KEY } from "@/lib/preview-draft";
 import { cn } from "@/lib/utils";
 import { ChevronDown, Check, Eye } from "lucide-react";
-import { Bold, Italic, Underline, List, ListOrdered, AlignLeft, Image as ImageIcon, Maximize2 } from "lucide-react";
-import { Undo2, Redo2, Eraser, Table2, Code2, AlignCenter, AlignRight, AlignJustify, Palette } from "lucide-react";
+import { Maximize2 } from "lucide-react";
+import { AdvancedDescriptionEditor } from "@/components/seller/advanced-description-editor";
 import { ContentScore } from "@/components/seller/content-score";
 import { RichTextEditor } from "@/components/seller/rich-text-editor";
 import { uploadVideoFile } from "@/lib/upload-image";
@@ -55,8 +55,6 @@ type ProductDefaults = {
   sizeImages?: Record<string, string>;
   highlights?: string;
   videoUrl?: string;
-  promotionImageUrl?: string;
-  promotionLongImageUrl?: string;
   packageLength?: string;
   packageWidth?: string;
   packageHeight?: string;
@@ -65,20 +63,10 @@ type ProductDefaults = {
   warrantyDuration?: string;
   warrantyPolicy?: string;
   returnPolicy?: string;
+  freeDelivery?: boolean;
 };
 
-const WARRANTY_DURATIONS = [
-  "3 Months",
-  "6 Months",
-  "7 Months",
-  "8 Months",
-  "9 Months",
-  "10 Months",
-  "11 Months",
-  "1 Year",
-  "2 Years",
-  "3 Years",
-];
+const WARRANTY_DURATIONS = ["3 Months", "6 Months", "1 Year", "2 Years", "3 Years"];
 
 // দারাজের মতো ভাঁজ করা সেকশন কার্ড
 function FormSection({
@@ -130,6 +118,26 @@ const COLOR_OPTIONS = [
 ];
 
 const SIZE_OPTIONS = ["XS", "S", "M", "L", "XL", "XXL", "৩৬", "৩৮", "৪০", "৪২", "ফ্রি সাইজ"];
+
+// ভ্যারিয়েন্টের মান DB-তে আগের মতোই বাংলাতেই থাকে — শুধু দেখানোর নাম ভাষা অনুযায়ী বদলায়
+const COLOR_KEYS: Record<string, string> = {
+  "কালো": "colorBlack",
+  "সাদা": "colorWhite",
+  "লাল": "colorRed",
+  "নীল": "colorBlue",
+  "সবুজ": "colorGreen",
+  "হলুদ": "colorYellow",
+  "গোলাপি": "colorPink",
+  "ধূসর": "colorGray",
+  "বাদামি": "colorBrown",
+  "নেভি": "colorNavy",
+  "মেরুন": "colorMaroon",
+  "অফ-হোয়াইট": "colorOffWhite",
+};
+
+const SIZE_KEYS: Record<string, string> = {
+  "ফ্রি সাইজ": "freeSize",
+};
 
 // কালার/সাইজ চিপ — ক্লিক করলে বাছাই হয় বা বাদ যায়
 function OptionChip({
@@ -185,6 +193,7 @@ export function SellerProductForm({
   stockReadOnly = false,
   attributes = [],
   initialAttributeValues = {},
+  headerStart,
 }: {
   categories: CategoryOption[];
   defaults?: ProductDefaults;
@@ -195,6 +204,8 @@ export function SellerProductForm({
   attributes?: AttributeData[];
   /** এডিটে আগের সংরক্ষিত অ্যাট্রিবিউট মান */
   initialAttributeValues?: AttributeInitialValues;
+  /** হেডারের বাম পাশে দেখানোর জিনিস (যেমন: ব্যাক লিংক ও শিরোনাম) */
+  headerStart?: ReactNode;
 }) {
   const action = productId
     ? updateSellerProduct.bind(null, productId)
@@ -202,6 +213,9 @@ export function SellerProductForm({
   const [state, formAction, pending] = useActionState<SellerState, FormData>(action, {});
 
   const t = useTranslations("SellerProductForm");
+  const locale = useLocale();
+  const optionLabel = (keyMap: Record<string, string>, value: string) =>
+    locale === "en" && keyMap[value] ? t(keyMap[value]) : value;
   const [values, setValues] = useState({
     title: defaults?.title ?? "",
     categoryId: defaults?.categoryId ?? "",
@@ -214,8 +228,6 @@ export function SellerProductForm({
     sku: defaults?.sku ?? "",
     highlights: defaults?.highlights ?? "",
     videoUrl: defaults?.videoUrl ?? "",
-    promotionImageUrl: defaults?.promotionImageUrl ?? "",
-    promotionLongImageUrl: defaults?.promotionLongImageUrl ?? "",
     packageLength: defaults?.packageLength ?? "",
     packageWidth: defaults?.packageWidth ?? "",
     packageHeight: defaults?.packageHeight ?? "",
@@ -225,6 +237,7 @@ export function SellerProductForm({
     returnPolicy: defaults?.returnPolicy ?? "",
   });
   const [dangerousGoods, setDangerousGoods] = useState(defaults?.dangerousGoods ?? false);
+  const [freeDelivery, setFreeDelivery] = useState(defaults?.freeDelivery ?? false);
   const [videoSource, setVideoSource] = useState<VideoSource>("UPLOAD");
   const [videoUploading, setVideoUploading] = useState(false);
   const [videoProgress, setVideoProgress] = useState(0);
@@ -267,7 +280,7 @@ export function SellerProductForm({
       const url = await uploadVideoFile(file, (pct) => setVideoProgress(pct), "products");
       setValues((prev) => ({ ...prev, videoUrl: url }));
     } catch (e) {
-      setVideoError(e instanceof Error ? e.message : "ভিডিও আপলোড ব্যর্থ হয়েছে");
+      setVideoError(e instanceof Error ? e.message : t("videoUploadFailed"));
     } finally {
       setVideoUploading(false);
     }
@@ -349,8 +362,36 @@ export function SellerProductForm({
   // ওজনের একক — কেজি বা গ্রাম; সাবমিটের সময় কেজিতে রূপান্তর হয়
   const [weightUnit, setWeightUnit] = useState<WeightUnit>("kg");
   const [unitOpen, setUnitOpen] = useState(false);
+  const [unitMenuPos, setUnitMenuPos] = useState<{ top: number; left: number; width: number } | null>(null);
   const unitRef = useRef<HTMLDivElement>(null);
+  const unitButtonRef = useRef<HTMLButtonElement>(null);
+  const unitMenuRef = useRef<HTMLUListElement>(null);
   const weightKg = weightToKg(values.weight, weightUnit);
+
+  function toggleUnitMenu() {
+    if (unitOpen) {
+      setUnitOpen(false);
+      return;
+    }
+    const rect = unitButtonRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setUnitMenuPos({ top: rect.bottom + 6, left: rect.left, width: rect.width });
+    setUnitOpen(true);
+  }
+
+  useEffect(() => {
+    if (!unitOpen) return;
+    function updatePos() {
+      const rect = unitButtonRef.current?.getBoundingClientRect();
+      if (rect) setUnitMenuPos({ top: rect.bottom + 6, left: rect.left, width: rect.width });
+    }
+    window.addEventListener("scroll", updatePos, true);
+    window.addEventListener("resize", updatePos);
+    return () => {
+      window.removeEventListener("scroll", updatePos, true);
+      window.removeEventListener("resize", updatePos);
+    };
+  }, [unitOpen]);
 
   function changeWeightUnit(next: WeightUnit) {
     if (next === weightUnit) return;
@@ -404,8 +445,6 @@ export function SellerProductForm({
         sku: "",
         highlights: "",
         videoUrl: "",
-        promotionImageUrl: "",
-        promotionLongImageUrl: "",
         packageLength: "",
         packageWidth: "",
         packageHeight: "",
@@ -414,7 +453,15 @@ export function SellerProductForm({
         warrantyPolicy: "",
         returnPolicy: "",
       }));
+      // আগের প্রোডাক্টের কালার/সাইজ ও তাদের ছবিও খালি করি
+      setColors([]);
+      setSizes([]);
+      setColorImages({});
+      setSizeImages({});
+      setCustomColor("");
+      setCustomSize("");
       setDangerousGoods(false);
+      setFreeDelivery(false);
       setVideoSource("UPLOAD");
       setVideoError(null);
       setWeightUnit("kg");
@@ -455,7 +502,10 @@ export function SellerProductForm({
 
   useEffect(() => {
     function onDoc(e: MouseEvent) {
-      if (unitRef.current && !unitRef.current.contains(e.target as Node)) setUnitOpen(false);
+      const target = e.target as Node;
+      const insideTrigger = unitRef.current?.contains(target) ?? false;
+      const insideMenu = unitMenuRef.current?.contains(target) ?? false;
+      if (!insideTrigger && !insideMenu) setUnitOpen(false);
     }
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
@@ -465,7 +515,7 @@ export function SellerProductForm({
   const previewCategory = categories.find((c) => c.id === values.categoryId);
   const previewOpened = useRef(false);
 
-  function savePreviewDraft() {
+  function savePreviewDraft(descriptionOverride?: string) {
     try {
       localStorage.setItem(
         PREVIEW_DRAFT_KEY,
@@ -477,7 +527,8 @@ export function SellerProductForm({
           stock: values.stock,
           imageUrls: toLines(values.imageUrls),
           videoUrl: values.videoUrl,
-          description: values.description,
+          description: descriptionOverride ?? values.description,
+          highlights: values.highlights,
         })
       );
     } catch {
@@ -491,30 +542,31 @@ export function SellerProductForm({
     if (previewOpened.current) savePreviewDraft();
   }, [values]);
 
-  function openPreview() {
+  function openPreview(descriptionOverride?: string) {
     previewOpened.current = true;
-    savePreviewDraft();
+    savePreviewDraft(descriptionOverride);
     window.open("/products/preview", "_blank", "noopener");
   }
 
   return (
     <form action={formAction} onSubmit={handleSubmit} noValidate className="seller-product-form relative space-y-5">
-      <div className="flex justify-end">
-        <Button type="button" variant="outline" size="sm" onClick={openPreview} className="gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {headerStart}
+        <Button type="button" variant="outline" size="sm" onClick={() => openPreview()} className="ml-auto gap-1.5">
           <Eye className="size-4" strokeWidth={1.8} />
-          প্রিভিউ
+          {t("preview")}
         </Button>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="min-w-0 space-y-5">
-      <FormSection title="প্রাথমিক তথ্য">
+      <FormSection title={t("sectionBasic")}>
       <div className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="min-w-0 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <label htmlFor="title" className="text-sm font-medium">
-              প্রোডাক্টের নাম <span className="text-destructive">*</span>
+              {t("productName")} <span className="text-destructive">*</span>
             </label>
             <span className="text-xs tabular-nums text-muted-foreground">
               {values.title.length}/255
@@ -534,9 +586,9 @@ export function SellerProductForm({
           )}
         </div>
 
-        <div className="space-y-1.5">
+        <div className="min-w-0 space-y-1.5">
           <label htmlFor="categoryId" className="block text-sm font-medium">
-            ক্যাটাগরি <span className="text-destructive">*</span>
+            {t("category")} <span className="text-destructive">*</span>
           </label>
           <CategoryPicker
             id="categoryId"
@@ -553,7 +605,7 @@ export function SellerProductForm({
           )}
           {recentCategories.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs text-muted-foreground">সম্প্রতি ব্যবহৃত:</span>
+              <span className="text-xs text-muted-foreground">{t("recentlyUsed")}</span>
               {recentCategories.map((c) => (
                 <button
                   key={c.id}
@@ -576,7 +628,7 @@ export function SellerProductForm({
 
       <div id="product-images" className="scroll-mt-24 space-y-1.5">
         <label className="block text-sm font-medium">
-          প্রোডাক্টের ছবি <span className="text-destructive">*</span>
+          {t("productImages")} <span className="text-destructive">*</span>
         </label>
         <ProductImagesInput
           id="imageUrls"
@@ -589,60 +641,15 @@ export function SellerProductForm({
       </div>
       </div>
 
-      <div className="space-y-2 border-t pt-4">
-        <p className="text-sm font-medium">
-          প্রমোশন ছবি{" "}
-          <span className="text-xs font-normal text-muted-foreground">(ঐচ্ছিক)</span>
-        </p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <label htmlFor="promotionLongImageUrl" className="block text-xs font-medium text-muted-foreground">
-              লম্বা ছবি
-            </label>
-            <ImageUrlInput
-              id="promotionLongImageUrl"
-              name="promotionLongImageUrl"
-              value={values.promotionLongImageUrl}
-              onValueChange={(v) => setValues((prev) => ({ ...prev, promotionLongImageUrl: v }))}
-              single
-              dropzone
-              hideLabel
-              invalid={!!state.errors?.promotionLongImageUrl}
-            />
-            {state.errors?.promotionLongImageUrl?.[0] && (
-              <p className="text-xs text-destructive">{state.errors.promotionLongImageUrl[0]}</p>
-            )}
-          </div>
-          <div className="space-y-1.5">
-            <label htmlFor="promotionImageUrl" className="block text-xs font-medium text-muted-foreground">
-              সাদা ব্যাকগ্রাউন্ডের ছবি
-            </label>
-            <ImageUrlInput
-              id="promotionImageUrl"
-              name="promotionImageUrl"
-              value={values.promotionImageUrl}
-              onValueChange={(v) => setValues((prev) => ({ ...prev, promotionImageUrl: v }))}
-              single
-              dropzone
-              hideLabel
-              invalid={!!state.errors?.promotionImageUrl}
-            />
-            {state.errors?.promotionImageUrl?.[0] && (
-              <p className="text-xs text-destructive">{state.errors.promotionImageUrl[0]}</p>
-            )}
-          </div>
-        </div>
-      </div>
-
       <div className="space-y-3 border-t pt-4">
         <p className="text-sm font-medium">
-          ভিডিও <span className="text-xs font-normal text-muted-foreground">(ঐচ্ছিক)</span>
+          {t("video")} <span className="text-xs font-normal text-muted-foreground">{t("optional")}</span>
         </p>
         <input type="hidden" name="videoUrl" value={values.videoUrl} />
-        <div className="flex flex-wrap gap-2" role="group" aria-label="ভিডিওর ধরন">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t("videoType")}>
           {([
-            { value: "UPLOAD", label: "ভিডিও আপলোড" },
-            { value: "YOUTUBE", label: "YouTube লিংক" },
+            { value: "UPLOAD", label: t("videoUpload") },
+            { value: "YOUTUBE", label: t("youtubeLink") },
             { value: "MEDIA", label: "Media Center" },
           ] as const).map((opt) => (
             <label
@@ -688,7 +695,7 @@ export function SellerProductForm({
                 type="button"
                 onClick={() => videoFileRef.current?.click()}
                 disabled={videoUploading}
-                aria-label="ভিডিও বাছুন"
+                aria-label={t("videoChoose")}
                 className="flex size-11 shrink-0 items-center justify-center rounded-lg border bg-background text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground disabled:opacity-60"
               >
                 {videoUploading ? (
@@ -699,13 +706,13 @@ export function SellerProductForm({
               </button>
               <div className="min-w-0 flex-1 text-xs text-muted-foreground">
                 {videoUploading ? (
-                  <p>ভিডিও আপলোড হচ্ছে... {videoProgress}%</p>
+                  <p>{t("videoUploading", { percent: videoProgress })}</p>
                 ) : values.videoUrl ? (
                   <p className="break-all text-foreground">
-                    ভিডিও যুক্ত হয়েছে: <span className="text-muted-foreground">{values.videoUrl}</span>
+                    {t("videoAdded")} <span className="text-muted-foreground">{values.videoUrl}</span>
                   </p>
                 ) : (
-                  <p>MP4 ফাইল, সর্বোচ্চ 100MB ও 60 সেকেন্ড</p>
+                  <p>{t("videoSpecs")}</p>
                 )}
               </div>
               {values.videoUrl && !videoUploading && (
@@ -716,7 +723,7 @@ export function SellerProductForm({
                   className="h-7 text-xs text-destructive hover:bg-destructive/10"
                   onClick={() => setValues((prev) => ({ ...prev, videoUrl: "" }))}
                 >
-                  সরান
+                  {t("remove")}
                 </Button>
               )}
             </div>
@@ -733,7 +740,7 @@ export function SellerProductForm({
                   ? "https://www.youtube.com/watch?v=..."
                   : "https://..."
               }
-              aria-label={videoSource === "YOUTUBE" ? "YouTube লিংক" : "Media Center লিংক"}
+              aria-label={videoSource === "YOUTUBE" ? t("youtubeLink") : t("mediaCenterLink")}
               aria-invalid={!!state.errors?.videoUrl}
             />
           </div>
@@ -746,7 +753,7 @@ export function SellerProductForm({
 
       <div id="product-attributes" className="scroll-mt-24">
       {attrLoading && (
-        <p className="text-sm text-muted-foreground">এই ক্যাটাগরির তথ্যগুলো লোড হচ্ছে...</p>
+        <p className="text-sm text-muted-foreground">{t("attrsLoading")}</p>
       )}
       {!attrLoading && attrDefs.length > 0 && (
         <ProductAttributeFields
@@ -773,172 +780,361 @@ export function SellerProductForm({
       )}
       </div>
 
-      <FormSection title="দাম, স্টক ও ভ্যারিয়েন্ট">
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="space-y-2">
-          <label htmlFor="price" className="block text-sm font-medium">
-            দাম <span className="text-destructive">*</span>
-          </label>
-          <Input
-            id="price"
-            name="price"
-            type="number"
-            min="0"
-            step="0.01"
-            value={values.price}
-            onChange={(e) => setValues((prev) => ({ ...prev, price: e.target.value }))}
-            placeholder={t("pricePlaceholder")}
-            aria-invalid={invalid.price}
-          />
-          {errorFor("price", "priceRequired") && (
-            <p className="text-xs text-destructive">{errorFor("price", "priceRequired")}</p>
-          )}
+      <FormSection title={t("sectionPrice")}>
+      {/* ভ্যারিয়েন্ট — কালার ও সাইজ */}
+      <div className="space-y-4 rounded-lg border bg-muted/40 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-semibold">
+            <span className="mr-0.5 text-destructive">*</span>
+            {t("variants")}
+          </p>
+          <span className="rounded-full border bg-card px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+            {t("variantsCount", { count: colors.length + sizes.length })}
+          </span>
         </div>
-        <div className="space-y-2">
-          <label htmlFor="compareAtPrice" className="block text-sm font-medium">
-            আগের দাম <span className="text-destructive">*</span>
-          </label>
-          <Input
-            id="compareAtPrice"
-            name="compareAtPrice"
-            type="number"
-            min="0"
-            step="0.01"
-            value={values.compareAtPrice}
-            onChange={(e) => setValues((prev) => ({ ...prev, compareAtPrice: e.target.value }))}
-            placeholder={t("comparePlaceholder")}
-            aria-invalid={invalid.compareAtPrice}
-          />
-          {errorFor("compareAtPrice", "compareRequired") && (
-            <p className="text-xs text-destructive">{errorFor("compareAtPrice", "compareRequired")}</p>
-          )}
-        </div>
-        <div className="space-y-2">
-          <label htmlFor="stock" className="block text-sm font-medium">
-            স্টক <span className="text-destructive">*</span>
-          </label>
-          <Input
-            id="stock"
-            name="stock"
-            type="number"
-            min="0"
-            step="1"
-            value={values.stock}
-            readOnly={stockReadOnly}
-            onChange={(e) => setValues((prev) => ({ ...prev, stock: e.target.value }))}
-            placeholder={t("stockPlaceholder")}
-            aria-invalid={invalid.stock}
-          />
-          {errorFor("stock", "stockRequired") && (
-            <p className="text-xs text-destructive">{errorFor("stock", "stockRequired")}</p>
-          )}
-          {stockReadOnly && (
-            <p className="text-xs text-muted-foreground">
-              {t("variantStockNote")}
-            </p>
-          )}
-        </div>
-      </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="space-y-2 sm:col-span-2">
-          {/* আসল ওজন (কেজি) হিডেন ইনপুটে যায় — সার্ভার/ডাটাবেস লজিক আগের মতোই থাকে */}
-          <input type="hidden" name="weight" value={weightKg} />
-          <div className="flex items-center gap-2">
-            <Input
-              id="weight"
-              type="number"
-              min="0"
-              step={weightUnit === "g" ? "1" : "0.001"}
-              inputMode="decimal"
-              value={values.weight}
-              onChange={(e) => setValues((prev) => ({ ...prev, weight: e.target.value }))}
-              placeholder={
-                weightUnit === "g" ? t("weightGramPlaceholder") : t("weightPlaceholder")
-              }
-              aria-label={weightUnit === "g" ? t("weightGramPlaceholder") : t("weightPlaceholder")}
-              aria-invalid={!!state.errors?.weight}
-            />
-            <div
-              ref={unitRef}
-              className="relative shrink-0"
-              onKeyDown={(e) => {
-                if (e.key === "Escape") setUnitOpen(false);
-              }}
-            >
-              <button
-                type="button"
-                id="weightUnit"
-                aria-haspopup="listbox"
-                aria-expanded={unitOpen}
-                aria-label={t("weightUnitLabel")}
-                onClick={() => setUnitOpen((v) => !v)}
-                className={cn(
-                  "flex h-8 w-24 items-center justify-between gap-1 rounded-lg border bg-card px-3 text-sm transition-colors focus:outline-none focus-visible:ring-2",
-                  unitOpen
-                    ? "border-primary ring-2 ring-primary/20"
-                    : "border-input hover:border-primary/40"
-                )}
-              >
-                <span>{weightUnit === "kg" ? t("unitKg") : t("unitGram")}</span>
-                <ChevronDown
-                  className={cn(
-                    "size-4 shrink-0 text-muted-foreground transition-transform duration-150 ease-out",
-                    unitOpen && "rotate-180"
-                  )}
-                  strokeWidth={1.75}
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <div className="space-y-2">
+            <p className="text-sm font-medium">{t("colors")}</p>
+            <input type="hidden" name="colors" value={colors.join(",")} />
+            <div className="flex flex-wrap gap-1.5">
+              {Array.from(new Set([...COLOR_OPTIONS, ...colors])).map((color) => (
+                <OptionChip
+                  key={color}
+                  label={optionLabel(COLOR_KEYS, color)}
+                  selected={colors.includes(color)}
+                  onToggle={() => setColors((prev) => toggle(prev, color))}
                 />
-              </button>
-              {unitOpen && (
-                <ul
-                  role="listbox"
-                  aria-label={t("weightUnitLabel")}
-                  className="absolute right-0 z-50 mt-1.5 w-full overflow-hidden rounded-lg border bg-card p-1 shadow-lg"
-                >
-                  {(["kg", "g"] as const).map((unit) => {
-                    const active = weightUnit === unit;
-                    return (
-                      <li key={unit} role="option" aria-selected={active}>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <Input
+                value={customColor}
+                onChange={(e) => setCustomColor(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addCustom(customColor, setColors, () => setCustomColor(""));
+                  }
+                }}
+                placeholder={t("otherColor")}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => addCustom(customColor, setColors, () => setCustomColor(""))}
+              >
+                {t("add")}
+              </Button>
+            </div>
+
+            <input type="hidden" name="colorImages" value={JSON.stringify(colorImages)} />
+            {colors.length > 0 && imageOptions.length > 0 && (
+              <div className="space-y-2 rounded-lg bg-card p-3">
+                <p className="text-xs text-muted-foreground">
+                  {t("colorImageHint")}
+                </p>
+                {colors.map((color) => (
+                  <div key={color} className="flex items-start gap-2">
+                    <span className="w-20 shrink-0 pt-1 text-sm">{optionLabel(COLOR_KEYS, color)}</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {imageOptions.map((url) => (
                         <button
+                          key={url}
                           type="button"
-                          onClick={() => {
-                            changeWeightUnit(unit);
-                            setUnitOpen(false);
-                          }}
+                          onClick={() =>
+                            setColorImages((prev) => ({
+                              ...prev,
+                              [color]: prev[color] === url ? "" : url,
+                            }))
+                          }
+                          aria-pressed={colorImages[color] === url}
                           className={cn(
-                            "flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors",
-                            active
-                              ? "bg-primary font-semibold text-primary-foreground"
-                              : "text-foreground hover:bg-primary/10"
+                            "size-11 overflow-hidden rounded-md border-2 transition-colors",
+                            colorImages[color] === url
+                              ? "border-primary"
+                              : "border-transparent hover:border-primary/40"
                           )}
                         >
-                          {unit === "kg" ? t("unitKg") : t("unitGram")}
-                          {active && <Check className="size-4 shrink-0" strokeWidth={1.75} />}
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={url} alt="" className="size-full object-cover" />
                         </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-          {state.errors?.weight?.[0] && (
-            <p className="text-xs text-destructive">{state.errors.weight[0]}</p>
-          )}
+
+          <div className="space-y-2">
+            <p className="text-sm font-medium">{t("sizes")}</p>
+            <input type="hidden" name="sizes" value={sizes.join(",")} />
+            <div className="flex flex-wrap gap-1.5">
+              {Array.from(new Set([...SIZE_OPTIONS, ...sizes])).map((size) => (
+                <OptionChip
+                  key={size}
+                  label={optionLabel(SIZE_KEYS, size)}
+                  selected={sizes.includes(size)}
+                  onToggle={() => setSizes((prev) => toggle(prev, size))}
+                />
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <Input
+                value={customSize}
+                onChange={(e) => setCustomSize(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addCustom(customSize, setSizes, () => setCustomSize(""));
+                  }
+                }}
+                placeholder={t("otherSize")}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => addCustom(customSize, setSizes, () => setCustomSize(""))}
+              >
+                {t("add")}
+              </Button>
+            </div>
+
+            <input type="hidden" name="sizeImages" value={JSON.stringify(sizeImages)} />
+            {sizes.length > 0 && imageOptions.length > 0 && (
+              <div className="space-y-2 rounded-lg bg-card p-3">
+                <p className="text-xs text-muted-foreground">
+                  {t("sizeImageHint")}
+                </p>
+                {sizes.map((size) => (
+                  <div key={size} className="flex items-start gap-2">
+                    <span className="w-20 shrink-0 pt-1 text-sm">{optionLabel(SIZE_KEYS, size)}</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {imageOptions.map((url) => (
+                        <button
+                          key={url}
+                          type="button"
+                          onClick={() =>
+                            setSizeImages((prev) => ({
+                              ...prev,
+                              [size]: prev[size] === url ? "" : url,
+                            }))
+                          }
+                          aria-pressed={sizeImages[size] === url}
+                          className={cn(
+                            "size-11 overflow-hidden rounded-md border-2 transition-colors",
+                            sizeImages[size] === url
+                              ? "border-primary"
+                              : "border-transparent hover:border-primary/40"
+                          )}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={url} alt="" className="size-full object-cover" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
+      {/* দাম ও স্টক — টেবিল স্টাইল */}
       <div className="space-y-2">
-        <label htmlFor="sku" className="block text-sm font-medium">
-          সেলার SKU <span className="text-xs font-normal text-muted-foreground">(ঐচ্ছিক)</span>
-        </label>
-        <Input
-          id="sku"
-          name="sku"
-          value={values.sku ?? ""}
-          onChange={(e) => setValues((prev) => ({ ...prev, sku: e.target.value }))}
-          placeholder="SKU (ঐচ্ছিক — না দিলে অটো তৈরি হবে)"
-        />
+        <p className="text-sm font-medium">
+          <span className="mr-0.5 text-destructive">*</span>
+          {t("priceStockTitle")}
+        </p>
+        <div className="rounded-lg border">
+            <div className="hidden grid-cols-[1.2fr_1.2fr_1fr_1fr_1.4fr] divide-x border-b bg-muted/50 text-center text-xs font-semibold sm:grid">
+              <div className="px-3 py-2">
+                <span className="mr-0.5 text-destructive">*</span>
+                {t("priceLabel")}
+              </div>
+              <div className="px-3 py-2">
+                <span className="mr-0.5 text-destructive">*</span>
+                {t("comparePriceLabel")}
+              </div>
+              <div className="px-3 py-2">{t("stockLabel")}</div>
+              <div className="px-3 py-2">{t("weightLabel")}</div>
+              <div className="px-3 py-2">{t("sellerSku")}</div>
+            </div>
+            <div className="grid grid-cols-1 divide-y sm:grid-cols-[1.2fr_1.2fr_1fr_1fr_1.4fr] sm:divide-x sm:divide-y-0">
+              <div className="min-w-0 space-y-1.5 p-3">
+                <span className="block text-xs font-semibold sm:hidden">
+                  <span className="mr-0.5 text-destructive">*</span>
+                  {t("priceLabel")}
+                </span>
+                <Input
+                  id="price"
+                  name="price"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={values.price}
+                  onChange={(e) => setValues((prev) => ({ ...prev, price: e.target.value }))}
+                  placeholder={t("pricePlaceholder")}
+                  aria-label={t("priceLabel")}
+                  aria-invalid={invalid.price}
+                />
+                {errorFor("price", "priceRequired") && (
+                  <p className="text-xs text-destructive">{errorFor("price", "priceRequired")}</p>
+                )}
+              </div>
+              <div className="min-w-0 space-y-1.5 p-3">
+                <span className="block text-xs font-semibold sm:hidden">
+                  <span className="mr-0.5 text-destructive">*</span>
+                  {t("comparePriceLabel")}
+                </span>
+                <Input
+                  id="compareAtPrice"
+                  name="compareAtPrice"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={values.compareAtPrice}
+                  onChange={(e) => setValues((prev) => ({ ...prev, compareAtPrice: e.target.value }))}
+                  placeholder={t("comparePlaceholder")}
+                  aria-label={t("comparePriceLabel")}
+                  aria-invalid={invalid.compareAtPrice}
+                />
+                {errorFor("compareAtPrice", "compareRequired") && (
+                  <p className="text-xs text-destructive">{errorFor("compareAtPrice", "compareRequired")}</p>
+                )}
+              </div>
+              <div className="min-w-0 space-y-1.5 p-3">
+                <span className="block text-xs font-semibold sm:hidden">{t("stockLabel")}</span>
+                <Input
+                  id="stock"
+                  name="stock"
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={values.stock}
+                  readOnly={stockReadOnly}
+                  onChange={(e) => setValues((prev) => ({ ...prev, stock: e.target.value }))}
+                  placeholder={t("stockPlaceholder")}
+                  aria-label={t("stockLabel")}
+                  aria-invalid={invalid.stock}
+                />
+                {errorFor("stock", "stockRequired") && (
+                  <p className="text-xs text-destructive">{errorFor("stock", "stockRequired")}</p>
+                )}
+              </div>
+              <div className="min-w-0 space-y-1.5 p-3">
+                <span className="block text-xs font-semibold sm:hidden">{t("weightLabel")}</span>
+                {/* আসল ওজন (কেজি) হিডেন ইনপুটে যায় — সার্ভার/ডাটাবেস লজিক আগের মতোই থাকে */}
+                <input type="hidden" name="weight" value={weightKg} />
+                <Input
+                  id="weight"
+                  type="number"
+                  min="0"
+                  step={weightUnit === "g" ? "1" : "0.001"}
+                  inputMode="decimal"
+                  value={values.weight}
+                  onChange={(e) => setValues((prev) => ({ ...prev, weight: e.target.value }))}
+                  placeholder={
+                    weightUnit === "g" ? t("weightGramPlaceholder") : t("weightPlaceholder")
+                  }
+                  aria-label={t("weightLabel")}
+                  aria-invalid={!!state.errors?.weight}
+                />
+                <div
+                  ref={unitRef}
+                  className="relative"
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") setUnitOpen(false);
+                  }}
+                >
+                  <button
+                    type="button"
+                    id="weightUnit"
+                    aria-haspopup="listbox"
+                    aria-expanded={unitOpen}
+                    aria-label={t("weightUnitLabel")}
+                    ref={unitButtonRef}
+                    onClick={toggleUnitMenu}
+                    className={cn(
+                      "flex h-9 w-full items-center justify-between gap-1 rounded-lg border bg-card px-3 text-sm transition-colors focus:outline-none focus-visible:ring-2",
+                      unitOpen
+                        ? "border-primary ring-2 ring-primary/20"
+                        : "border-input hover:border-primary/40"
+                    )}
+                  >
+                    <span>{weightUnit === "kg" ? t("unitKg") : t("unitGram")}</span>
+                    <ChevronDown
+                      className={cn(
+                        "size-4 shrink-0 text-muted-foreground transition-transform duration-150 ease-out",
+                        unitOpen && "rotate-180"
+                      )}
+                      strokeWidth={1.75}
+                    />
+                  </button>
+                  {unitOpen &&
+                    unitMenuPos &&
+                    createPortal(
+                    <ul
+                      ref={unitMenuRef}
+                      role="listbox"
+                      aria-label={t("weightUnitLabel")}
+                      style={{
+                        position: "fixed",
+                        top: unitMenuPos.top,
+                        left: unitMenuPos.left,
+                        width: unitMenuPos.width,
+                      }}
+                      className="z-[100] overflow-hidden rounded-lg border bg-card p-1 shadow-lg"
+                    >
+                      {(["kg", "g"] as const).map((unit) => {
+                        const active = weightUnit === unit;
+                        return (
+                          <li key={unit} role="option" aria-selected={active}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                changeWeightUnit(unit);
+                                setUnitOpen(false);
+                              }}
+                              className={cn(
+                                "flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors",
+                                active
+                                  ? "bg-primary font-semibold text-primary-foreground"
+                                  : "text-foreground hover:bg-primary/10"
+                              )}
+                            >
+                              {unit === "kg" ? t("unitKg") : t("unitGram")}
+                              {active && <Check className="size-4 shrink-0" strokeWidth={1.75} />}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>,
+                    document.body
+                  )}
+                </div>
+                {state.errors?.weight?.[0] && (
+                  <p className="text-xs text-destructive">{state.errors.weight[0]}</p>
+                )}
+              </div>
+              <div className="min-w-0 space-y-1.5 p-3">
+                <span className="block text-xs font-semibold sm:hidden">{t("sellerSku")}</span>
+                <Input
+                  id="sku"
+                  name="sku"
+                  value={values.sku ?? ""}
+                  onChange={(e) => setValues((prev) => ({ ...prev, sku: e.target.value }))}
+                  placeholder={t("skuPlaceholder")}
+                  aria-label={t("sellerSku")}
+                />
+              </div>
+            </div>
+        </div>
+        {stockReadOnly && (
+          <p className="text-xs text-muted-foreground">{t("variantStockNote")}</p>
+        )}
       </div>
 
       {categoryDialogOpen && (
@@ -958,10 +1154,10 @@ export function SellerProductForm({
             className="relative w-full max-w-sm rounded-xl border bg-card p-5 shadow-xl"
           >
             <h2 id="category-change-title" className="text-base font-semibold">
-              ক্যাটাগরি পরিবর্তন করবেন?
+              {t("categoryChangeTitle")}
             </h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              ক্যাটাগরি পরিবর্তন করলে আগের ক্যাটাগরির অ্যাট্রিবিউটে দেওয়া সব তথ্য মুছে যাবে এবং নতুন ক্যাটাগরির তথ্য আসবে। আপনি নিশ্চিত?
+              {t("categoryChangeBody")}
             </p>
             <div className="mt-4 flex justify-end gap-2">
               <Button
@@ -972,184 +1168,30 @@ export function SellerProductForm({
                   setPendingCategoryId(null);
                 }}
               >
-                বাতিল
+                {t("cancel")}
               </Button>
               <Button type="button" onClick={confirmCategoryChange}>
-                হ্যাঁ, পরিবর্তন করুন
+                {t("categoryChangeConfirm")}
               </Button>
             </div>
           </div>
         </div>
       )}
-
-      <div className="space-y-2">
-        <p className="text-sm font-medium">ভ্যারিয়েন্ট (কালার ও সাইজ)</p>
-        <p className="text-xs text-muted-foreground">
-          একাধিক অপশন থাকলে (যেমন কালার বা সাইজ) বাছাই করুন — না থাকলে খালি রাখুন
-        </p>
-      </div>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <div className="space-y-2">
-          <p className="text-sm font-medium">{t("colors")}</p>
-          <input type="hidden" name="colors" value={colors.join(",")} />
-          <div className="flex flex-wrap gap-1.5">
-            {Array.from(new Set([...COLOR_OPTIONS, ...colors])).map((color) => (
-              <OptionChip
-                key={color}
-                label={color}
-                selected={colors.includes(color)}
-                onToggle={() => setColors((prev) => toggle(prev, color))}
-              />
-            ))}
-          </div>
-          <div className="flex gap-2">
-            <Input
-              value={customColor}
-              onChange={(e) => setCustomColor(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  addCustom(customColor, setColors, () => setCustomColor(""));
-                }
-              }}
-              placeholder={t("otherColor")}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => addCustom(customColor, setColors, () => setCustomColor(""))}
-            >
-              {t("add")}
-            </Button>
-          </div>
-
-          <input type="hidden" name="colorImages" value={JSON.stringify(colorImages)} />
-          {colors.length > 0 && imageOptions.length > 0 && (
-            <div className="space-y-2 rounded-lg bg-muted/40 p-3">
-              <p className="text-xs text-muted-foreground">
-                {t("colorImageHint")}
-              </p>
-              {colors.map((color) => (
-                <div key={color} className="flex items-start gap-2">
-                  <span className="w-20 shrink-0 pt-1 text-sm">{color}</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {imageOptions.map((url) => (
-                      <button
-                        key={url}
-                        type="button"
-                        onClick={() =>
-                          setColorImages((prev) => ({
-                            ...prev,
-                            [color]: prev[color] === url ? "" : url,
-                          }))
-                        }
-                        aria-pressed={colorImages[color] === url}
-                        className={cn(
-                          "size-11 overflow-hidden rounded-md border-2 transition-colors",
-                          colorImages[color] === url
-                            ? "border-primary"
-                            : "border-transparent hover:border-primary/40"
-                        )}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={url} alt="" className="size-full object-cover" />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="space-y-2">
-          <p className="text-sm font-medium">{t("sizes")}</p>
-          <input type="hidden" name="sizes" value={sizes.join(",")} />
-          <div className="flex flex-wrap gap-1.5">
-            {Array.from(new Set([...SIZE_OPTIONS, ...sizes])).map((size) => (
-              <OptionChip
-                key={size}
-                label={size}
-                selected={sizes.includes(size)}
-                onToggle={() => setSizes((prev) => toggle(prev, size))}
-              />
-            ))}
-          </div>
-          <div className="flex gap-2">
-            <Input
-              value={customSize}
-              onChange={(e) => setCustomSize(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  addCustom(customSize, setSizes, () => setCustomSize(""));
-                }
-              }}
-              placeholder={t("otherSize")}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => addCustom(customSize, setSizes, () => setCustomSize(""))}
-            >
-              {t("add")}
-            </Button>
-          </div>
-
-          <input type="hidden" name="sizeImages" value={JSON.stringify(sizeImages)} />
-          {sizes.length > 0 && imageOptions.length > 0 && (
-            <div className="space-y-2 rounded-lg bg-muted/40 p-3">
-              <p className="text-xs text-muted-foreground">
-                {t("sizeImageHint")}
-              </p>
-              {sizes.map((size) => (
-                <div key={size} className="flex items-start gap-2">
-                  <span className="w-20 shrink-0 pt-1 text-sm">{size}</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {imageOptions.map((url) => (
-                      <button
-                        key={url}
-                        type="button"
-                        onClick={() =>
-                          setSizeImages((prev) => ({
-                            ...prev,
-                            [size]: prev[size] === url ? "" : url,
-                          }))
-                        }
-                        aria-pressed={sizeImages[size] === url}
-                        className={cn(
-                          "size-11 overflow-hidden rounded-md border-2 transition-colors",
-                          sizeImages[size] === url
-                            ? "border-primary"
-                            : "border-transparent hover:border-primary/40"
-                        )}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={url} alt="" className="size-full object-cover" />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
       </FormSection>
 
-      <FormSection title="পণ্যের বিবরণ">
+      <FormSection title={t("sectionDescription")}>
       {/* Main Description */}
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-medium">Main Description</p>
           <div className="flex items-center gap-2">
-            <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 border-orange-400 text-orange-600 hover:bg-orange-50" onClick={() => setAdvancedOpen(true)}>
+            <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 border-primary text-primary hover:bg-primary-soft hover:text-primary" onClick={() => setAdvancedOpen(true)}>
               <Maximize2 className="size-3.5" />
-              উন্নত মোড
+              {t("advancedMode")}
             </Button>
-            <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5">
+            <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5" onClick={() => openPreview()}>
               <Eye className="size-3.5" />
-              প্রদর্শন
+              {t("showPreview")}
             </Button>
           </div>
         </div>
@@ -1164,68 +1206,34 @@ export function SellerProductForm({
         )}
       </div>
 
-      {/* Product Description (secondary) */}
-      <div className="space-y-2">
-        <p className="text-sm font-medium">Product Description</p>
-        <div className="overflow-hidden rounded-lg border bg-background">
-          <div className="flex flex-wrap items-center gap-1 border-b bg-muted/40 px-2 py-1.5">
-            <button type="button" className="rounded px-1.5 py-1 text-xs font-semibold text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Heading">H ▾</button>
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Bold"><Bold className="size-4" /></button>
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Italic"><Italic className="size-4" /></button>
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Underline"><Underline className="size-4" /></button>
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Bullet list"><List className="size-4" /></button>
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Numbered list"><ListOrdered className="size-4" /></button>
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Align"><AlignLeft className="size-4" /></button>
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Image"><ImageIcon className="size-4" /></button>
-            <Maximize2 className="ml-auto size-4 text-muted-foreground" />
-          </div>
-          <Textarea
-            rows={4}
-            placeholder="Please input"
-            className="border-0 focus-visible:ring-0"
-          />
-        </div>
-      </div>
-
       {/* Highlights */}
       <div className="space-y-2">
         <label htmlFor="highlights" className="block text-sm font-medium">
-          <span className="text-destructive">* </span>পণ্যের হাইলাইট
+          {t("highlightsLabel")}
         </label>
-        <div className="overflow-hidden rounded-lg border bg-background">
-          <div className="flex flex-wrap items-center gap-1 border-b bg-muted/40 px-2 py-1.5">
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Bullet list"><List className="size-4" /></button>
-            <button type="button" className="rounded px-1.5 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Dropdown">▾</button>
-          </div>
-          <Textarea
-            id="highlights"
-            name="highlights"
-            rows={3}
-            value={values.highlights}
-            onChange={(e) => setValues((prev) => ({ ...prev, highlights: e.target.value }))}
-            placeholder="Please input"
-            aria-invalid={!!state.errors?.highlights}
-            className="border-0 focus-visible:ring-0"
-          />
-        </div>
+        <Textarea
+          id="highlights"
+          name="highlights"
+          rows={3}
+          value={values.highlights}
+          onChange={(e) => setValues((prev) => ({ ...prev, highlights: e.target.value }))}
+          placeholder={t("highlightsPlaceholder")}
+          aria-invalid={!!state.errors?.highlights}
+        />
         {state.errors?.highlights?.[0] && (
           <p className="text-xs text-destructive">{state.errors.highlights[0]}</p>
         )}
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground">ভাষা:</span>
-          <select className="h-8 rounded-md border bg-background px-2 text-xs">
-            <option>English</option>
-            <option>বাংলা</option>
-          </select>
-        </div>
+        <p className="text-xs text-muted-foreground">
+          {t("highlightsHint")}
+        </p>
       </div>
       </FormSection>
 
-      <FormSection title="শিপিং ও ওয়ারেন্টি">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <FormSection title={t("sectionShipping")}>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="space-y-2">
           <label htmlFor="packageLength" className="block text-sm font-medium">
-            প্যাকেজের দৈর্ঘ্য (সেমি)
+            {t("packageLength")}
           </label>
           <Input
             id="packageLength"
@@ -1244,7 +1252,7 @@ export function SellerProductForm({
         </div>
         <div className="space-y-2">
           <label htmlFor="packageWidth" className="block text-sm font-medium">
-            প্যাকেজের প্রস্থ (সেমি)
+            {t("packageWidth")}
           </label>
           <Input
             id="packageWidth"
@@ -1263,7 +1271,7 @@ export function SellerProductForm({
         </div>
         <div className="space-y-2">
           <label htmlFor="packageHeight" className="block text-sm font-medium">
-            প্যাকেজের উচ্চতা (সেমি)
+            {t("packageHeight")}
           </label>
           <Input
             id="packageHeight"
@@ -1282,9 +1290,28 @@ export function SellerProductForm({
         </div>
       </div>
 
+      <div className="rounded-lg border border-primary/40 bg-primary-soft/40 p-3">
+        <label className="flex cursor-pointer items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            name="freeDelivery"
+            value="true"
+            checked={freeDelivery}
+            onChange={(e) => setFreeDelivery(e.target.checked)}
+            className="mt-0.5 size-4 rounded border-input accent-primary"
+          />
+          <span>
+            <span className="block font-medium">{t("freeDelivery")}</span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">
+              {t("freeDeliveryHint")}
+            </span>
+          </span>
+        </label>
+      </div>
+
       <div className="space-y-2">
-        <p className="text-sm font-medium">ডেঞ্জারাস গুডস</p>
-        <div className="flex flex-wrap gap-4" role="group" aria-label="ডেঞ্জারাস গুডস">
+        <p className="text-sm font-medium">{t("dangerousGoods")}</p>
+        <div className="flex flex-wrap gap-4" role="group" aria-label={t("dangerousGoods")}>
           <label className="flex cursor-pointer items-center gap-2 text-sm">
             <input
               type="radio"
@@ -1294,7 +1321,7 @@ export function SellerProductForm({
               onChange={() => setDangerousGoods(false)}
               className="size-4 accent-primary"
             />
-            কোনোটিই নয়
+            {t("dangerousNone")}
           </label>
           <label className="flex cursor-pointer items-center gap-2 text-sm">
             <input
@@ -1305,14 +1332,14 @@ export function SellerProductForm({
               onChange={() => setDangerousGoods(true)}
               className="size-4 accent-primary"
             />
-            ব্যাটারি / দাহ্য / তরল পদার্থ আছে
+            {t("dangerousYes")}
           </label>
         </div>
       </div>
 
       <div className="space-y-2">
         <label htmlFor="warrantyType" className="block text-sm font-medium">
-          ওয়ারেন্টির ধরন
+          {t("warrantyType")}
         </label>
         <select
           id="warrantyType"
@@ -1327,17 +1354,17 @@ export function SellerProductForm({
           }
           className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm"
         >
-          <option value="">— নির্বাচন করুন —</option>
-          <option value="NONE">ওয়ারেন্টি নেই</option>
-          <option value="BRAND">ব্র্যান্ড ওয়ারেন্টি</option>
-          <option value="SELLER">সেলার ওয়ারেন্টি</option>
+          <option value="">{t("selectOption")}</option>
+          <option value="NONE">{t("warrantyNone")}</option>
+          <option value="BRAND">{t("warrantyBrand")}</option>
+          <option value="SELLER">{t("warrantySeller")}</option>
         </select>
       </div>
 
       {values.warrantyType && values.warrantyType !== "NONE" && (
         <div className="space-y-2">
           <label htmlFor="warrantyDuration" className="block text-sm font-medium">
-            ওয়ারেন্টির সময়
+            {t("warrantyDuration")}
           </label>
           <select
             id="warrantyDuration"
@@ -1346,7 +1373,7 @@ export function SellerProductForm({
             onChange={(e) => setValues((prev) => ({ ...prev, warrantyDuration: e.target.value }))}
             className="h-10 w-full rounded-md border border-input bg-card px-3 text-sm"
           >
-            <option value="">— নির্বাচন করুন —</option>
+            <option value="">{t("selectOption")}</option>
             {WARRANTY_DURATIONS.map((d) => (
               <option key={d} value={d}>
                 {d}
@@ -1356,37 +1383,45 @@ export function SellerProductForm({
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="min-w-0 space-y-2">
           <label htmlFor="warrantyPolicy" className="block text-sm font-medium">
-            ওয়ারেন্টি নীতি <span className="text-xs font-normal text-muted-foreground">(ঐচ্ছিক)</span>
+            {t("warrantyPolicy")} <span className="text-xs font-normal text-muted-foreground">{t("optional")}</span>
           </label>
           <Textarea
             id="warrantyPolicy"
             name="warrantyPolicy"
             rows={2}
+            maxLength={500}
             value={values.warrantyPolicy}
             onChange={(e) => setValues((prev) => ({ ...prev, warrantyPolicy: e.target.value }))}
             aria-invalid={!!state.errors?.warrantyPolicy}
           />
+          {state.errors?.warrantyPolicy?.[0] && (
+            <p className="text-xs text-destructive">{state.errors.warrantyPolicy[0]}</p>
+          )}
         </div>
         <div className="space-y-2">
           <label htmlFor="returnPolicy" className="block text-sm font-medium">
-            রিটার্ন নীতি <span className="text-xs font-normal text-muted-foreground">(ঐচ্ছিক)</span>
+            {t("returnPolicy")} <span className="text-xs font-normal text-muted-foreground">{t("optional")}</span>
           </label>
           <Textarea
             id="returnPolicy"
             name="returnPolicy"
             rows={2}
+            maxLength={500}
             value={values.returnPolicy}
             onChange={(e) => setValues((prev) => ({ ...prev, returnPolicy: e.target.value }))}
             aria-invalid={!!state.errors?.returnPolicy}
           />
+          {state.errors?.returnPolicy?.[0] && (
+            <p className="text-xs text-destructive">{state.errors.returnPolicy[0]}</p>
+          )}
         </div>
       </div>
       </FormSection>
 
-      <div className="flex items-center gap-3 pt-1">
+      <div className="sticky bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 -mx-2 flex items-center gap-3 border-t bg-background/95 px-2 py-3 backdrop-blur md:bottom-0">
         <Button type="submit" disabled={pending}>
           {pending ? t("submitting") : productId ? t("update") : t("create")}
         </Button>
@@ -1422,119 +1457,18 @@ export function SellerProductForm({
       />
       </div>
       {advancedOpen && (
-        <div className="fixed inset-0 z-[90] flex flex-col bg-background">
-          {/* Header */}
-          <div className="flex items-center justify-between border-b px-4 py-3">
-            <h2 className="text-base font-semibold text-foreground md:text-lg">
-              পণ্যের বিবরণ: উন্নত মোড
-            </h2>
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => setAdvancedOpen(false)}>
-                বাতিল করুন
-              </Button>
-              <Button type="button" variant="outline" size="sm" onClick={() => { setAdvancedOpen(false); openPreview(); }}>
-                প্রদর্শন
-              </Button>
-              <Button type="button" size="sm" className="bg-orange-500 text-white hover:bg-orange-600" onClick={() => setAdvancedOpen(false)}>
-                বিবরণ সংরক্ষণ করুন
-              </Button>
-            </div>
-          </div>
-
-          {/* Toolbar */}
-          <div className="flex flex-wrap items-center gap-1 border-b bg-muted/30 px-3 py-2">
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Undo"><Undo2 className="size-4" /></button>
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Redo"><Redo2 className="size-4" /></button>
-            <span className="mx-1 h-5 w-px bg-border" />
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Paint"><Palette className="size-4" /></button>
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Eraser"><Eraser className="size-4" /></button>
-            <span className="mx-1 h-5 w-px bg-border" />
-            <button type="button" className="rounded px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">11 ▾</button>
-            <span className="mx-1 h-5 w-px bg-border" />
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Bold"><Bold className="size-4" /></button>
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Italic"><Italic className="size-4" /></button>
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Underline"><Underline className="size-4" /></button>
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Color"><span className="text-xs font-bold text-foreground">A</span><span className="block h-0.5 w-3 bg-primary" /></button>
-            <span className="mx-1 h-5 w-px bg-border" />
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Align left"><AlignLeft className="size-4" /></button>
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Align center"><AlignCenter className="size-4" /></button>
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Align right"><AlignRight className="size-4" /></button>
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Justify"><AlignJustify className="size-4" /></button>
-            <span className="mx-1 h-5 w-px bg-border" />
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Bullet list"><List className="size-4" /></button>
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Numbered list"><ListOrdered className="size-4" /></button>
-            <span className="mx-1 h-5 w-px bg-border" />
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Table"><Table2 className="size-4" /></button>
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Image"><ImageIcon className="size-4" /></button>
-            <button type="button" className="rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Code"><Code2 className="size-4" /></button>
-          </div>
-
-          {/* Body */}
-          <div className="flex min-h-0 flex-1">
-            {/* Sidebar */}
-            <aside className="w-64 shrink-0 overflow-y-auto border-r bg-muted/20 p-3">
-              <div className="mb-3 flex border-b">
-                <button type="button" className="flex-1 border-b-2 border-orange-500 px-2 py-1.5 text-sm font-semibold text-orange-600">উপাদান</button>
-                <button type="button" className="flex-1 px-2 py-1.5 text-sm font-medium text-muted-foreground">টেমপ্লেট</button>
-              </div>
-
-              <div className="space-y-4">
-                <div>
-                  <div className="mb-2 flex items-center justify-between text-sm font-semibold">
-                    <span>ছবি ⓘ</span>
-                    <span className="text-muted-foreground">^</span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <div className="flex h-16 items-center justify-center rounded border bg-background"><ImageIcon className="size-5 text-muted-foreground" /></div>
-                    <div className="flex h-16 items-center justify-center gap-1 rounded border bg-background"><ImageIcon className="size-4 text-muted-foreground" /><ImageIcon className="size-4 text-muted-foreground" /></div>
-                    <div className="flex h-16 items-center justify-center gap-1 rounded border bg-background"><ImageIcon className="size-3 text-muted-foreground" /><ImageIcon className="size-3 text-muted-foreground" /><ImageIcon className="size-3 text-muted-foreground" /></div>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="mb-2 flex items-center justify-between text-sm font-semibold">
-                    <span>টেক্সট এবং চিত্র ⓘ</span>
-                    <span className="text-muted-foreground">^</span>
-                  </div>
-                  <div className="space-y-2">
-                    <div className="flex h-14 items-center gap-2 rounded border bg-background p-2">
-                      <div className="size-8 rounded bg-muted" />
-                      <div className="flex-1 space-y-1"><span className="block h-1.5 w-full rounded bg-muted" /><span className="block h-1.5 w-4/5 rounded bg-muted" /><span className="block h-1.5 w-3/5 rounded bg-muted" /></div>
-                    </div>
-                    <div className="flex h-14 items-center gap-2 rounded border bg-background p-2">
-                      <div className="flex-1 space-y-1"><span className="block h-1.5 w-full rounded bg-muted" /><span className="block h-1.5 w-4/5 rounded bg-muted" /><span className="block h-1.5 w-3/5 rounded bg-muted" /></div>
-                      <div className="size-8 rounded bg-muted" />
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="mb-2 flex items-center justify-between text-sm font-semibold">
-                    <span>ফ্রি ডিজাইন ⓘ</span>
-                    <span className="text-muted-foreground">^</span>
-                  </div>
-                  <div className="flex h-14 items-center gap-2 rounded border bg-background p-2">
-                    <div className="size-8 rounded bg-muted" />
-                    <div className="flex-1 space-y-1"><span className="block h-1.5 w-full rounded bg-muted" /><span className="block h-1.5 w-4/5 rounded bg-muted" /><span className="block h-1.5 w-3/5 rounded bg-muted" /></div>
-                  </div>
-                </div>
-              </div>
-            </aside>
-
-            {/* Main editor */}
-            <main className="min-w-0 flex-1 overflow-y-auto p-4">
-              <div className="mx-auto max-w-3xl">
-                <textarea
-                  value={values.description}
-                  onChange={(e) => setValues((prev) => ({ ...prev, description: e.target.value }))}
-                  placeholder="Please input"
-                  className="min-h-[420px] w-full resize-y rounded-lg border bg-background p-4 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
-                />
-              </div>
-            </main>
-          </div>
-        </div>
+        <AdvancedDescriptionEditor
+          value={values.description}
+          images={imageOptions}
+          onSave={(html) => {
+            setValues((prev) => ({ ...prev, description: html }));
+            setAdvancedOpen(false);
+          }}
+          onCancel={() => setAdvancedOpen(false)}
+          onPreview={(html) => openPreview(html)}
+        />
       )}
+
     </form>
   );
 }

@@ -1,30 +1,33 @@
 import { Eye, RotateCcw } from "lucide-react";
+import { getTranslations } from "next-intl/server";
 import { openSellerPanel, closeSellerPanel } from "@/lib/actions/admin-seller-view";
 import { Button } from "@/components/ui/button";
 
 // অ্যাডমিন প্যানেল থেকে সেলার প্যানেল খোলার বাটন
-export function OpenSellerPanelButton({ sellerId }: { sellerId: string }) {
+export async function OpenSellerPanelButton({ sellerId }: { sellerId: string }) {
+  const t = await getTranslations("Seller");
   return (
     <form action={openSellerPanel.bind(null, sellerId)}>
       <Button type="submit" size="sm" variant="outline">
         <Eye className="size-4" />
-        সেলার প্যানেল
+        {t("sellerPanelBtn")}
       </Button>
     </form>
   );
 }
 
 // সেলার প্যানেলের উপর দেখানো অ্যাডমিন বার
-export function AdminSellerViewBar({ shopName }: { shopName: string }) {
+export async function AdminSellerViewBar({ shopName }: { shopName: string }) {
+  const t = await getTranslations("Seller");
   return (
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary bg-primary px-4 py-3 text-warning-hover">
       <p className="text-sm">
-        <span className="font-semibold">অ্যাডমিন ভিউ:</span> আপনি <span className="font-semibold">{shopName}</span> শপের সেলার প্যানেলে আছেন। এখানে সব কিছু ম্যানেজ করতে পারবেন।
+        <span className="font-semibold">{t("adminViewPrefix")}</span> {t("adminViewBeforeShop")} <span className="font-semibold">{shopName}</span> {t("adminViewAfterShop")}
       </p>
       <form action={closeSellerPanel}>
         <Button type="submit" size="sm" variant="outline">
           <RotateCcw className="size-4" />
-          অ্যাডমিন প্যানেলে ফিরুন
+          {t("backToAdminPanel")}
         </Button>
       </form>
     </div>

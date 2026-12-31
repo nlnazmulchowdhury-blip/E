@@ -31,6 +31,8 @@ export default async function CartPage() {
     return sum + unitPrice * item.quantity;
   }, 0);
 
+  const allFreeDelivery = items.every((item) => item.product.freeDelivery);
+
   if (items.length === 0) {
     return (
       <div className="mx-auto flex max-w-7xl flex-col items-center gap-4 px-4 py-20 text-center">
@@ -131,7 +133,9 @@ export default async function CartPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t("deliveryCharge")}</span>
-                <span className="font-medium">{t("atCheckout")}</span>
+                <span className={allFreeDelivery ? "font-medium text-success-hover" : "font-medium"}>
+                  {allFreeDelivery ? t("free") : t("atCheckout")}
+                </span>
               </div>
               <div className="flex justify-between border-t pt-3 text-base">
                 <span className="font-semibold">{t("total")}</span>

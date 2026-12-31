@@ -76,6 +76,7 @@ export default async function ProductPage({
         images: product.images,
         videoUrl: product.videoUrl,
         description: product.description,
+        highlights: product.highlights,
         ratingAvg: product.ratingAvg,
         ratingCount: product.ratingCount,
       }}

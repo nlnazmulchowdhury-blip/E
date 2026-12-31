@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
     address: { findFirst: vi.fn() },
     cartItem: { findMany: vi.fn() },
     coupon: { findUnique: vi.fn(), update: vi.fn() },
+    siteSetting: { findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
     order: { count: vi.fn() },
     $transaction: vi.fn(),
   },
@@ -45,6 +46,7 @@ function makeTx() {
     transaction: { create: vi.fn() },
     commission: { create: vi.fn() },
     coupon: { update: vi.fn() },
+    siteSetting: { findUnique: vi.fn(), update: vi.fn() },
   };
 }
 
@@ -147,6 +149,7 @@ beforeEach(() => {
     addressLine: "House 12, Road 5",
   });
   mocks.prisma.order.count.mockResolvedValue(0);
+  mocks.prisma.siteSetting.findMany.mockResolvedValue([]);
 });
 
 describe("placeOrder — Parent + Sub-orders", () => {
@@ -312,5 +315,62 @@ describe("placeOrder — Parent + Sub-orders", () => {
 
     expect(result).toEqual({ message: "কুপনটি অবৈধ বা মেয়াদোত্তীর্ণ" });
     expect(mocks.prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("সেলারের রেগুলার ভাউচারে শুধু ওই সেলারের পণ্যে ছাড় হয় ও usedCount বাড়ে", async () => {
+    const tx = makeTx();
+    const voucher = {
+      id: "v-1",
+      code: "VCH-ABC123",
+      type: "PERCENT",
+      value: 10,
+      minOrderAmount: 1000,
+      maxDiscount: 300,
+      usageLimit: 5,
+      usedCount: 1,
+      startsAt: "2020-01-01T00:00:00.000Z",
+      endsAt: "2099-01-01T00:00:00.000Z",
+      isActive: true,
+      createdAt: "2020-01-01T00:00:00.000Z",
+      tool: "REGULAR_VOUCHER",
+    };
+    const setting = { key: "seller-coupons:seller-1", value: [voucher] };
+    mocks.prisma.cartItem.findMany.mockResolvedValue(groupItems());
+    mocks.prisma.coupon.findUnique.mockResolvedValue(null);
+    mocks.prisma.siteSetting.findMany.mockResolvedValue([setting]);
+    tx.siteSetting.findUnique.mockResolvedValue(setting);
+    tx.siteSetting.update.mockResolvedValue({});
+    mocks.prisma.$transaction.mockImplementation(async (cb: (t: unknown) => Promise<string>) =>
+      cb(tx)
+    );
+    tx.inventory.updateMany.mockResolvedValue({ count: 1 });
+    tx.order.create
+      .mockResolvedValueOnce({ id: "parent-1" })
+      .mockResolvedValueOnce({
+        id: "sub-1",
+        items: [
+          { id: "oi-1", price: 2499, quantity: 1 },
+          { id: "oi-2", price: 999, quantity: 1 },
+        ],
+      })
+      .mockResolvedValueOnce({ id: "sub-2", items: [{ id: "oi-3", price: 1150, quantity: 1 }] });
+
+    await expect(
+      placeOrder({}, checkoutForm({ couponCode: "vch-abc123" }))
+    ).rejects.toThrow("NEXT_REDIRECT");
+
+    const parentCall = tx.order.create.mock.calls[0][0].data;
+    // সেলার সাবটোটাল ৩৪৯৮-এর ১০% = ৩৫০, সর্বোচ্চ ৩০০
+    expect(Number(parentCall.discount)).toBe(300);
+    expect(parentCall.couponCode).toBe("VCH-ABC123");
+    expect(Number(parentCall.total)).toBe(4648 + 60 - 300);
+    const sub1 = tx.order.create.mock.calls[1][0].data;
+    const sub2 = tx.order.create.mock.calls[2][0].data;
+    expect(Number(sub1.discount)).toBe(300);
+    expect(Number(sub2.discount)).toBe(0);
+    expect(tx.coupon.update).not.toHaveBeenCalled();
+    expect(tx.siteSetting.update).toHaveBeenCalledTimes(1);
+    const saved = tx.siteSetting.update.mock.calls[0][0].data.value;
+    expect(saved[0].usedCount).toBe(2);
   });
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import {
   Bold,
@@ -28,6 +29,7 @@ export function RichTextEditor({
   placeholder?: string;
   className?: string;
 }) {
+  const t = useTranslations("SellerProductForm");
   const ref = useRef<HTMLDivElement | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
   const [imageOpen, setImageOpen] = useState(false);
@@ -107,10 +109,10 @@ export function RichTextEditor({
                 setLinkValue("");
               }
             }}
-            placeholder="লিংকের ঠিকানা"
+            placeholder={t("richLinkPlaceholder")}
             className="h-8 flex-1 rounded-md border bg-background px-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary/30"
           />
-          <button type="button" onClick={submitLink} className="rounded-md bg-primary px-2 py-1 text-xs font-semibold text-primary-foreground">যোগ</button>
+          <button type="button" onClick={submitLink} className="rounded-md bg-primary px-2 py-1 text-xs font-semibold text-primary-foreground">{t("richAdd")}</button>
         </div>
       )}
       {imageOpen && (
@@ -128,10 +130,10 @@ export function RichTextEditor({
                 setImageValue("");
               }
             }}
-            placeholder="ছবির ঠিকানা"
+            placeholder={t("richImagePlaceholder")}
             className="h-8 flex-1 rounded-md border bg-background px-2 text-xs focus:outline-none focus:ring-2 focus:ring-primary/30"
           />
-          <button type="button" onClick={submitImage} className="rounded-md bg-primary px-2 py-1 text-xs font-semibold text-primary-foreground">যোগ</button>
+          <button type="button" onClick={submitImage} className="rounded-md bg-primary px-2 py-1 text-xs font-semibold text-primary-foreground">{t("richAdd")}</button>
         </div>
       )}
       <div

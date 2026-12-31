@@ -1,16 +1,20 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
-  faArrowsRotate,
-  faChartColumn,
-  faWallet,
-} from "@fortawesome/free-solid-svg-icons";
+  ArrowDownLeft,
+  ArrowRight,
+  ArrowUpRight,
+  BarChart3,
+  Clock3,
+  ReceiptText,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { resolveSellerProfile } from "@/lib/seller-context";
-import { formatBDT, dateLocaleFor } from "@/lib/format";
+import { formatBDT, formatDate, dateLocaleFor } from "@/lib/format";
 import { WithdrawalForm } from "@/components/seller/withdrawal-form";
 import { SettlementCalculator } from "@/components/seller/settlement-calculator";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
@@ -177,12 +181,12 @@ function IncomeChart({
       <title>{label}</title>
       <defs>
         <linearGradient id="income-area-fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#6B7280" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="#6B7280" stopOpacity="0.02" />
+          <stop offset="0%" stopColor="#F4B400" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#F4B400" stopOpacity="0.02" />
         </linearGradient>
         <linearGradient id="withdrawal-area-fill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#F4B400" stopOpacity="0.22" />
-          <stop offset="100%" stopColor="#F4B400" stopOpacity="0.02" />
+          <stop offset="0%" stopColor="#1F2937" stopOpacity="0.12" />
+          <stop offset="100%" stopColor="#1F2937" stopOpacity="0.02" />
         </linearGradient>
       </defs>
 
@@ -215,7 +219,7 @@ function IncomeChart({
       <path
         d={incomeLine}
         fill="none"
-        stroke="#6B7280"
+        stroke="#F4B400"
         strokeWidth="2.5"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -224,7 +228,7 @@ function IncomeChart({
       <path
         d={withdrawalLine}
         fill="none"
-        stroke="#F4B400"
+        stroke="#1F2937"
         strokeWidth="2.5"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -247,7 +251,7 @@ function IncomeChart({
             cx={xAt(index)}
             cy={yAt(point.value)}
             r="3"
-            fill="#6B7280"
+            fill="#F4B400"
             stroke="#ffffff"
             strokeWidth="1.2"
           >
@@ -277,6 +281,8 @@ export default async function SellerEarningsPage({
   searchParams: Promise<{ from?: string; to?: string }>;
 }) {
   const t = await getTranslations("SellerEarnings");
+  const tWd = await getTranslations("WithdrawStatus");
+  const tMethod = await getTranslations("PaymentMethodName");
   const dateLocale = dateLocaleFor(await getLocale());
   const session = await auth();
   if (!session?.user) redirect("/login");
@@ -333,7 +339,7 @@ export default async function SellerEarningsPage({
   const fromValue = validFrom ? isoDay(validFrom) : validTo ? isoDay(validTo) : "";
   const toValue = validTo ? isoDay(validTo) : validFrom ? isoDay(validFrom) : "";
 
-  const [commissions, withdrawalList, savedNumbers] = await Promise.all([
+  const [commissions, withdrawalList, savedNumbers, recentCommissions] = await Promise.all([
     prisma.commission.findMany({
       where: { sellerId: profile.id, createdAt: { gte: rangeStart, lte: rangeEnd } },
       select: { amount: true, createdAt: true },
@@ -343,6 +349,12 @@ export default async function SellerEarningsPage({
       orderBy: { requestedAt: "desc" },
     }),
     readVerifiedHistory(profile.id),
+    prisma.commission.findMany({
+      where: { sellerId: profile.id },
+      include: { orderItem: { select: { title: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 6,
+    }),
   ]);
 
   // চালু নম্বরটি সবার আগে, তারপর অন্য সেভ করা নম্বরগুলো
@@ -407,50 +419,89 @@ export default async function SellerEarningsPage({
     0
   );
 
-  const stats = [
+  const kpis = [
     {
-      label: t("walletBalance"),
+      label: t("availableBalanceLabel"),
       value: money(balance),
-      note: t("walletBalanceNote"),
-      icon: faWallet,
-      tone: "border bg-card",
-      iconTone: "text-primary",
+      note: t("availableNote"),
+      icon: Wallet,
+      iconTone: "bg-success-soft text-success-hover",
+      valueTone: "text-success-hover",
     },
     {
-      label: t("withdrawRequests"),
-      value: money(pendingWithdrawalTotal),
-      note: t("pendingCount", { count: pendingWithdrawals.length }),
-      icon: faArrowsRotate,
-      tone: "border bg-card",
-      iconTone: "text-primary",
+      label: t("pendingBalanceLabel"),
+      value: money(pendingBalance),
+      note: t("pendingBalanceNote"),
+      icon: Clock3,
+      iconTone: "bg-primary-soft text-primary-hover",
+      valueTone: "text-foreground",
+    },
+    {
+      label: t("monthlyEarningsLabel"),
+      value: money(monthlyEarnings),
+      note: t("monthlyEarningsNote"),
+      icon: TrendingUp,
+      iconTone: "bg-primary-soft text-primary-hover",
+      valueTone: "text-foreground",
     },
     {
       label: t("totalTransactions"),
       value: t("transactionCount", { count: transactionCount }),
       note: t("sinceAccount"),
-      icon: faChartColumn,
-      useBarChartFill: true,
-      tone: "border bg-card",
-      iconTone: "text-primary",
+      icon: ReceiptText,
+      iconTone: "bg-muted text-muted-foreground",
+      valueTone: "text-foreground",
     },
   ];
 
+  // সাম্প্রতিক লেনদেন — কমিশন ও উত্তোলন মিলিয়ে সর্বশেষ ৬টি
+  const recentTx = [
+    ...recentCommissions.map((item) => ({
+      id: `c-${item.id}`,
+      date: item.createdAt,
+      title: item.orderItem.title,
+      meta: t("orderMeta", { id: item.orderId.slice(-6).toUpperCase() }),
+      amount: Number(item.amount),
+      credit: true,
+      statusKey: item.status === "PAID" ? "PAID" : "PENDING",
+    })),
+    ...withdrawalList.slice(0, 6).map((item) => ({
+      id: `w-${item.id}`,
+      date: item.requestedAt,
+      title: t("withdrawalTitle", {
+        method: tMethod.has(item.method) ? tMethod(item.method) : item.method,
+      }),
+      meta: t("requestMeta", { id: item.id.slice(-6).toUpperCase() }),
+      amount: Number(item.amount),
+      credit: false,
+      statusKey: item.status,
+    })),
+  ]
+    .sort((a, b) => b.date.getTime() - a.date.getTime())
+    .slice(0, 6);
+
+  const statusTone = (key: string) =>
+    key === "PAID"
+      ? "bg-success-soft text-success-hover"
+      : key === "REJECTED"
+        ? "bg-danger-soft text-danger"
+        : "bg-primary-soft text-foreground";
 
   return (
     <div className="space-y-6">
       {/* হেডার */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div>
-            <h1 className="text-2xl font-bold leading-tight">{t("title")}</h1>
-          </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-xl font-bold leading-tight sm:text-2xl">{t("title")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("headerSubtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/seller/transactions"
-            className="inline-flex items-center gap-1 rounded-full border bg-card px-3 py-1.5 text-xs font-medium hover:bg-muted"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:border-primary/60 hover:bg-primary-soft"
           >
-            {t("recentTransactions")} →
+            {t("recentTransactions")}
+            <ArrowRight className="size-3.5" />
           </Link>
           <DateRangePicker
             from={fromValue}
@@ -462,80 +513,55 @@ export default async function SellerEarningsPage({
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border bg-success-soft p-4">
-          <p className="text-xs font-medium text-success-hover">Available Balance</p>
-          <p className="mt-1 text-2xl font-bold text-success-hover">{money(balance)}</p>
-          <p className="mt-1 text-[11px] text-success">এখন তুলতে পারবেন</p>
-        </div>
-        <div className="rounded-2xl border bg-primary p-4">
-          <p className="text-xs font-medium text-warning-hover">Pending Balance</p>
-          <p className="mt-1 text-2xl font-bold text-warning-hover">{money(pendingBalance)}</p>
-          <p className="mt-1 text-[11px] text-warning-hover">Delivered, ৭ দিন হয়নি</p>
-        </div>
-        <div className="rounded-2xl border bg-card p-4">
-          <p className="text-xs font-medium text-muted-foreground">Total Earnings (এই মাসে)</p>
-          <p className="mt-1 text-2xl font-bold">{money(monthlyEarnings)}</p>
-        </div>
-      </div>
-
-      {/* স্ট্যাট টাইল */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {stats.map((stat) => (
-          <div key={stat.label} className={cn("rounded-2xl p-4", stat.tone)}>
-            <div className="flex items-start gap-3">
-              <span
-                className={cn(
-                  "flex size-11 shrink-0 items-center justify-center rounded-xl shadow-sm",
-                  stat.iconTone
-                )}
-              >
-                {stat.useBarChartFill ? (
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="16"
-                    height="16"
-                    fill="currentColor"
-                    viewBox="0 0 16 16"
-                    className="size-5"
-                    aria-hidden="true"
+      {/* মূল তথ্য */}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {kpis.map((item) => {
+          const Icon = item.icon;
+          return (
+            <div key={item.label} className="rounded-2xl border bg-card p-4 shadow-sm">
+              <div className="flex items-start gap-3">
+                <span
+                  className={cn(
+                    "flex size-10 shrink-0 items-center justify-center rounded-xl",
+                    item.iconTone
+                  )}
+                >
+                  <Icon className="size-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-medium text-muted-foreground">{item.label}</p>
+                  <p
+                    className={cn(
+                      "mt-1 whitespace-nowrap text-xl font-bold leading-tight tracking-tight tabular-nums sm:text-2xl",
+                      item.valueTone
+                    )}
                   >
-                    <path d="M1 11a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1zm5-4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1zm5-5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1z" />
-                  </svg>
-                ) : (
-                  <FontAwesomeIcon icon={stat.icon} className="size-5" />
-                )}
-              </span>
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-muted-foreground">{stat.label}</p>
-                <p className="mt-1 whitespace-nowrap text-2xl font-bold leading-none tracking-tight tabular-nums">
-                  {stat.value}
-                </p>
-                <p className="mt-2 text-[11px] text-muted-foreground">{stat.note}</p>
+                    {item.value}
+                  </p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">{item.note}</p>
+                </div>
               </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           {/* আয়ের গ্রাফ */}
-          <section className="rounded-2xl border bg-card p-5">
-            <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="font-semibold">{t("incomeChart")}</h2>
+          <section className="rounded-2xl border bg-card p-5 shadow-sm">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold sm:text-base">{t("incomeChart")}</h2>
+              <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2.5 rounded-full bg-primary" />
+                  {t("totalIncome")}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2.5 rounded-full bg-foreground" />
+                  {t("withdrawRequests")}
+                </span>
               </div>
-            </div>
-            <div className="mb-3 flex items-center justify-center gap-6 text-xs">
-              <span className="inline-flex items-center gap-2">
-                <span className="size-2.5 rounded-full bg-[#6B7280]" />
-                {t("totalIncome")}
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <span className="size-2.5 rounded-full bg-[#F4B400]" />
-                {t("withdrawRequests")}
-              </span>
             </div>
             {periodIncome > 0 || withdrawalPoints.some((p) => p.value > 0) ? (
               <IncomeChart
@@ -545,36 +571,108 @@ export default async function SellerEarningsPage({
               />
             ) : (
               <div className="flex h-64 flex-col items-center justify-center gap-2 rounded-xl bg-muted/40 text-sm text-muted-foreground">
-                <FontAwesomeIcon icon={faChartColumn} className="size-10 opacity-40" />
+                <BarChart3 className="size-10 opacity-40" />
                 {t("noIncome")}
               </div>
             )}
           </section>
+
+          {/* সাম্প্রতিক লেনদেন */}
+          <section className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+            <div className="flex items-center justify-between gap-3 border-b px-5 py-3.5">
+              <h2 className="text-sm font-semibold sm:text-base">{t("recentTransactions")}</h2>
+              <Link
+                href="/seller/transactions"
+                className="inline-flex items-center gap-1 text-xs font-medium text-primary-hover hover:underline"
+              >
+                {t("viewAll")}
+                <ArrowRight className="size-3" />
+              </Link>
+            </div>
+            {recentTx.length === 0 ? (
+              <p className="px-5 py-6 text-sm text-muted-foreground">{t("noTransactions")}</p>
+            ) : (
+              <ul className="divide-y">
+                {recentTx.map((item) => (
+                  <li key={item.id} className="flex items-center justify-between gap-3 px-5 py-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        className={cn(
+                          "flex size-9 shrink-0 items-center justify-center rounded-full",
+                          item.credit
+                            ? "bg-success-soft text-success-hover"
+                            : "bg-primary-soft text-primary-hover"
+                        )}
+                      >
+                        {item.credit ? (
+                          <ArrowDownLeft className="size-4" />
+                        ) : (
+                          <ArrowUpRight className="size-4" />
+                        )}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="wrap-anywhere text-sm font-medium">{item.title}</p>
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                          {item.meta} · {formatDate(item.date, dateLocale)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p
+                        className={cn(
+                          "whitespace-nowrap text-sm font-semibold tabular-nums",
+                          item.credit ? "text-success" : "text-danger"
+                        )}
+                      >
+                        {item.credit ? "+" : "−"}
+                        {money(item.amount)}
+                      </p>
+                      <span
+                        className={cn(
+                          "mt-1 inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-medium",
+                          statusTone(item.statusKey)
+                        )}
+                      >
+                        {tWd.has(item.statusKey) ? tWd(item.statusKey) : item.statusKey}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </div>
 
-        <div className="relative rounded-2xl bg-[linear-gradient(150deg,#14213d_0%,#1a2b4a_60%,#22375e_100%)] text-white shadow-lg">
+        <div className="h-fit rounded-2xl border bg-card shadow-sm lg:sticky lg:top-4">
           {/* ওয়ালেট ব্যালেন্স কার্ড */}
-          <section className="relative overflow-hidden rounded-t-2xl p-5">
-            <div className="pointer-events-none absolute -right-8 -top-8 size-32 rounded-full bg-white/5" />
-            <div className="pointer-events-none absolute -bottom-10 -left-6 size-28 rounded-full bg-[#F4B400]/10" />
+          <section className="relative overflow-hidden rounded-t-2xl bg-primary-soft p-5">
+            <div className="pointer-events-none absolute -right-8 -top-8 size-32 rounded-full bg-primary/15" />
+            <div className="pointer-events-none absolute -bottom-10 -left-6 size-28 rounded-full bg-primary/10" />
             <div className="relative flex items-start justify-between gap-3">
               <div>
                 <div className="mb-3 flex items-center gap-2">
-                  <span className="flex size-9 items-center justify-center rounded-xl bg-white/10">
-                    <FontAwesomeIcon icon={faWallet} className="size-4" />
+                  <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+                    <Wallet className="size-4" />
                   </span>
-                  <p className="text-sm font-medium">{t("walletBalance")}</p>
+                  <p className="text-sm font-medium text-foreground">{t("walletBalance")}</p>
                 </div>
-                <p className="text-3xl font-bold leading-none tracking-tight tabular-nums">
+                <p className="text-3xl font-bold leading-none tracking-tight text-foreground tabular-nums">
                   {money(balance)}
                 </p>
-                <p className="mt-1 text-[11px] text-white/60">{t("availableBalance")}</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">{t("availableBalance")}</p>
+                <p className="mt-2 text-xs font-medium text-foreground">
+                  {t("pendingRequestsNote", {
+                    amount: money(pendingWithdrawalTotal),
+                    count: pendingWithdrawals.length,
+                  })}
+                </p>
               </div>
             </div>
           </section>
 
           {/* উত্তোলন কার্ড */}
-          <section id="withdraw" className="border-t border-white/10 p-5 pt-4">
+          <section id="withdraw" className="border-t p-5 pt-4">
+            <h2 className="mb-3 text-sm font-semibold text-foreground">{t("withdrawSectionTitle")}</h2>
             <WithdrawalForm
               balance={balance}
               numbers={withdrawNumbers}
@@ -583,14 +681,13 @@ export default async function SellerEarningsPage({
               rocketNumber={profile.rocketNumber}
               upayNumber={profile.upayNumber}
               bankName={profile.bankName}
-                            bankAccountNo={profile.bankAccountNo}
+              bankAccountNo={profile.bankAccountNo}
             />
           </section>
 
-          <section className="border-t border-white/10 p-5 pt-4">
+          <section className="border-t p-5 pt-4">
             <SettlementCalculator />
           </section>
-
         </div>
       </div>
     </div>

@@ -80,8 +80,6 @@ export const productSchema = z
     // দারাজ স্টাইলের ঐচ্ছিক তথ্য — না দিলেও প্রোডাক্ট তৈরি হয়
     highlights: z.string().max(500, "হাইলাইটস সর্বোচ্চ ৫০০ অক্ষর").optional().or(z.literal("")),
     videoUrl: z.string().trim().max(500).optional().or(z.literal("")),
-    promotionImageUrl: z.string().trim().max(500).optional().or(z.literal("")),
-    promotionLongImageUrl: z.string().trim().max(500).optional().or(z.literal("")),
     packageLength: z.preprocess(
       (v) => (v === "" || v === null || v === undefined ? undefined : Number(v)),
       z.number().min(0, "সঠিক মাপ দিন").max(10000).optional()
@@ -97,8 +95,9 @@ export const productSchema = z
     dangerousGoods: z.string().optional(),
     warrantyType: z.string().trim().max(30).optional().or(z.literal("")),
     warrantyDuration: z.string().trim().max(30).optional().or(z.literal("")),
-    warrantyPolicy: z.string().trim().max(500).optional().or(z.literal("")),
-    returnPolicy: z.string().trim().max(500).optional().or(z.literal("")),
+    warrantyPolicy: z.string().trim().max(500, "সর্বোচ্চ ৫০০ অক্ষর").optional().or(z.literal("")),
+    returnPolicy: z.string().trim().max(500, "সর্বোচ্চ ৫০০ অক্ষর").optional().or(z.literal("")),
+    freeDelivery: z.string().optional(),
     isFlashSale: z.string().optional(),
     flashSalePrice: optionalPrice.optional(),
     // অ্যাডমিন ফর্মে "নিষ্ক্রিয়" অপশনও আছে — INACTIVE বাদ দিলে বাছাই করে সেভ করলে ফেল করত
@@ -108,16 +107,6 @@ export const productSchema = z
     (d) =>
       !d.videoUrl || /^(https?:\/\/|\/(?!\/))/i.test(d.videoUrl),
     { message: "ভিডিওর লিংক http(s):// বা / দিয়ে শুরু হতে হবে", path: ["videoUrl"] }
-  )
-  .refine(
-    (d) =>
-      !d.promotionImageUrl || /^(https?:\/\/|\/(?!\/))/i.test(d.promotionImageUrl),
-    { message: "ছবির লিংক http(s):// বা / দিয়ে শুরু হতে হবে", path: ["promotionImageUrl"] }
-  )
-  .refine(
-    (d) =>
-      !d.promotionLongImageUrl || /^(https?:\/\/|\/(?!\/))/i.test(d.promotionLongImageUrl),
-    { message: "ছবির লিংক http(s):// বা / দিয়ে শুরু হতে হবে", path: ["promotionLongImageUrl"] }
   )
   .refine((d) => !d.isFlashSale || typeof d.flashSalePrice === "number", {
     message: "ফ্ল্যাশ সেল চালু করলে ফ্ল্যাশ সেল দাম দিতে হবে",
@@ -283,6 +272,16 @@ export const siteSettingsSchema = z.object({
   paymentRocket: z.string().optional(),
   paymentUpay: z.string().optional(),
   paymentBank: z.string().optional(),
+});
+
+export const sellerPanelSettingsSchema = z.object({
+  announcement: z.string().trim().max(200, "সর্বোচ্চ ২০০ অক্ষর").optional().or(z.literal("")),
+  autoApproveProducts: z.string().optional(),
+  minWithdrawal: z.coerce
+    .number({ message: "সঠিক পরিমাণ দিন" })
+    .int("পূর্ণ সংখ্যা দিন")
+    .min(100, "সর্বনিম্ন ১০০ টাকা")
+    .max(1000000, "সর্বোচ্চ ১০,০০,০০০ টাকা"),
 });
 
 export const paymentSetupSchema = z.object({

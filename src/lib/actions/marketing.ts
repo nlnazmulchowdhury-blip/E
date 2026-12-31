@@ -15,6 +15,29 @@ export type CampaignState = {
   message?: string;
 };
 
+export type FreeDeliveryState = {
+  ok?: boolean;
+  message?: string;
+};
+
+// পণ্যভিত্তিক ফ্রি ডেলিভারি চালু/বন্ধ — শুধু নিজের পণ্যে
+export async function setProductFreeDelivery(
+  productId: string,
+  freeDelivery: boolean
+): Promise<FreeDeliveryState> {
+  const profile = await requireSeller();
+  const updated = await prisma.product.updateMany({
+    where: { id: productId, sellerId: profile.id, deletedAt: null },
+    data: { freeDelivery: Boolean(freeDelivery) },
+  });
+  if (updated.count === 0) {
+    return { ok: false, message: "প্রোডাক্ট খুঁজে পাওয়া যায়নি" };
+  }
+  revalidatePath("/seller/marketing");
+  revalidatePath("/seller/products");
+  return { ok: true };
+}
+
 async function requireSeller() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");

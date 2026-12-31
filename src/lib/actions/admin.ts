@@ -6,7 +6,8 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { invalidateCache } from "@/lib/cache";
 import { hashPassword } from "@/lib/password";
-import { categorySchema, productSchema, couponSchema, bannerSchema, siteSettingsSchema, paymentSetupSchema, staffSchema, staffPermissionsSchema } from "@/lib/validation";
+import { categorySchema, productSchema, couponSchema, bannerSchema, siteSettingsSchema, sellerPanelSettingsSchema, paymentSetupSchema, staffSchema, staffPermissionsSchema } from "@/lib/validation";
+import { SELLER_PANEL_MODULES } from "@/lib/seller-panel";
 import { slugify, formatBDT } from "@/lib/format";
 import { stockOf } from "@/lib/inventory";
 import { COMMISSION_SETTING_KEY, SITE_SETTING_KEYS } from "@/lib/site-settings";
@@ -1218,6 +1219,56 @@ export async function saveSiteSettings(
   revalidatePath("/admin/settings");
   revalidatePath("/");
   return { message: "সেটিংস সেভ হয়েছে" };
+}
+
+// ===== সেলার প্যানেল নিয়ন্ত্রণ (মেনু/ফিচার চালু-বন্ধ ও ডিফল্ট সেটিংস) =====
+
+export async function saveSellerPanelSettings(
+  _prevState: AdminState,
+  formData: FormData
+): Promise<AdminState> {
+  const adminId = await requireAdmin("settings");
+
+  const parsed = sellerPanelSettingsSchema.safeParse({
+    announcement: formData.get("announcement") || "",
+    autoApproveProducts: formData.get("autoApproveProducts") || undefined,
+    minWithdrawal: formData.get("minWithdrawal"),
+  });
+
+  if (!parsed.success) {
+    return { errors: parsed.error.flatten().fieldErrors, message: "ফর্মে ভুল আছে" };
+  }
+
+  const d = parsed.data;
+  const modules: Record<string, boolean> = {};
+  for (const mod of SELLER_PANEL_MODULES) {
+    modules[mod.key] = !!formData.get(`module_${mod.key}`);
+  }
+
+  const entries: [string, Prisma.InputJsonValue | Prisma.JsonNullValueInput][] = [
+    [SITE_SETTING_KEYS.sellerPanelModules, modules],
+    [SITE_SETTING_KEYS.sellerPanelAnnouncement, d.announcement || Prisma.JsonNull],
+    [SITE_SETTING_KEYS.sellerPanelAutoApproveProducts, !!d.autoApproveProducts],
+    [SITE_SETTING_KEYS.sellerPanelMinWithdrawal, d.minWithdrawal],
+  ];
+
+  await prisma.$transaction(
+    entries.map(([key, value]) =>
+      prisma.siteSetting.upsert({
+        where: { key },
+        update: { value },
+        create: { key, value },
+      })
+    )
+  );
+  await logAudit(adminId, "UPDATE", "SETTING", undefined, {
+    keys: entries.map(([key]) => key),
+  });
+
+  invalidateCache("site-settings");
+  revalidatePath("/admin/seller-panel");
+  revalidatePath("/seller", "layout");
+  return { message: "সেলার প্যানেল সেটিংস সেভ হয়েছে" };
 }
 
 // ===== পেমেন্ট সেটআপ (প্ল্যাটফর্মের বিকাশ/নগদ/রকেট/উপায়/ব্যাংক বিবরণ) =====
